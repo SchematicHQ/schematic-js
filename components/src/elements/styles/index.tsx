@@ -19,6 +19,7 @@ import { withTokenDefaults } from "./tokens";
 import { tooltipCss } from "./tooltip";
 import { unsubscribeCss } from "./unsubscribe";
 import { upcomingBillCss } from "./upcoming-bill";
+import { usageControlsCss } from "./usage-controls";
 
 export { iconsCss } from "./icons";
 
@@ -468,6 +469,7 @@ ${creditLogCss}
 ${creditBundlesCss}
 ${creditBurndownCss}
 ${overageLimitCss}
+${usageControlsCss}
 ${planManagerCss}
 ${pricingTableCss}
 ${unsubscribeCss}
