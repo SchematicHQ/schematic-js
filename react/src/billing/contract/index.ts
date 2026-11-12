@@ -7,8 +7,8 @@
  * a newer schematic-js meant adopting whatever it added. A resource joins
  * this list with the hook that reads it. The catalog (the company's view and
  * the public one), invoices, upcoming-invoice, payment-methods,
- * feature-usage, credits, credit-ledger, usage-history, company and tax-ID
- * slices so far; the rest of the contract ships with its elements.
+ * feature-usage, credits, credit-ledger, usage-history, spend-policy, company
+ * and tax-ID slices so far; the rest of the contract ships with its elements.
  */
 import {
   normalizeCatalogQuery as normalizeCatalog,
@@ -95,6 +95,10 @@ export {
   type ResourceState,
   type ScheduledDowngrade,
   type SetupIntent,
+  type SpendPolicy,
+  type SpendPolicyChanges,
+  type SpendPolicyInput,
+  SpendWindowUnit,
   type TaxId,
   type TaxIdInput,
   type UpcomingInvoice,
@@ -111,6 +115,7 @@ export type BillingResourceName =
   | "featureUsage"
   | "creditBalances"
   | "creditLedger"
+  | "spendPolicies"
   | "company"
   | "taxIds";
 export type BillingResources = Pick<ContractResources, BillingResourceName>;
@@ -176,6 +181,10 @@ export type BillingProviderClient = Pick<
       | "fetchInvoiceLink"
       | "updateCreditOverdraft"
       | "resetCreditOverdraft"
+      | "fetchSpendPolicies"
+      | "createSpendPolicy"
+      | "updateSpendPolicy"
+      | "deleteSpendPolicy"
     >
   >;
 

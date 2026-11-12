@@ -36,6 +36,9 @@ import type {
   PaymentMethod,
   PublicCatalog,
   SetupIntent,
+  SpendPolicy,
+  SpendPolicyChanges,
+  SpendPolicyInput,
   TaxId,
   TaxIdInput,
   UpcomingInvoice,
@@ -64,9 +67,9 @@ import { hashKey } from "./store";
  * report pending on the server and load on the client. `useCatalog`,
  * `useInvoices`, `useUpcomingInvoice`, `usePaymentMethods`, `useFeatureUsage`,
  * `useFeatureUserUsage`, `useCreditBalances`, `useCreditLedger`, `useCreditUserUsage`,
- * `useCreditUsageHistory`, `useFeatureUsageHistory`, `useCompany`, `useTaxIds`
- * and `useOverageLimit` so far; the other resource hooks ship with their
- * elements.
+ * `useCreditUsageHistory`, `useFeatureUsageHistory`, `useCreditSpendPolicies`,
+ * `useCompany`, `useTaxIds` and `useOverageLimit` so far; the other resource
+ * hooks ship with their elements.
  */
 
 /** The same object until the hash of `params` changes. */
@@ -289,6 +292,84 @@ export function usePaymentMethods(): PaymentMethodsHandle {
       mutationError,
     }),
     [handle, isMutating, mutationError, remove, save, setDefault],
+  );
+}
+
+export interface CreditSpendPoliciesOptions {
+  /** Only these credits' policies, by id. Every credit's when omitted or empty. */
+  credits?: string[];
+}
+
+export interface CreditSpendPoliciesHandle extends ResourceHandle<
+  SpendPolicy[]
+> {
+  /**
+   * Adds a policy; `data` reloads once it has. Rejects with the failure
+   * and records it on `mutationError`, as `usePaymentMethods` does.
+   */
+  create: (input: SpendPolicyInput) => Promise<void>;
+  /** Changes policy `id`'s cap. Reloads and rejects as `create` does. */
+  update: (id: string, changes: SpendPolicyChanges) => Promise<void>;
+  /** Removes policy `id`. Reloads and rejects as `create` does. */
+  remove: (id: string) => Promise<void>;
+  /** A write is in flight. Distinct from `isPending`, which is the list loading. */
+  isMutating: boolean;
+  /** The last write's failure; cleared when the next write starts. */
+  mutationError: Error | undefined;
+}
+
+/**
+ * The spend policies that apply in the company — its own caps and its
+ * members' — with the writes on them. Window caps carry `consumed`,
+ * `headroom` and `resetsAt`. One list backs every call, so filtering by
+ * `credits` costs no request. Writes behave as `usePaymentMethods`'s do.
+ */
+export function useCreditSpendPolicies(
+  options: CreditSpendPoliciesOptions = {},
+): CreditSpendPoliciesHandle {
+  const source = useBillingDataSource();
+  const handle = useBillingResource("spendPolicies", SINGLETON);
+  const { run, isMutating, mutationError } = useMutation();
+  const credits = useStableParams(
+    options.credits === undefined || options.credits.length === 0
+      ? undefined
+      : [...new Set(options.credits)].sort(),
+  );
+
+  const data = useMemo(() => {
+    if (handle.data === undefined || credits === undefined) {
+      return handle.data;
+    }
+    const wanted = new Set(credits);
+    return handle.data.filter((policy) => wanted.has(policy.billingCreditId));
+  }, [credits, handle.data]);
+
+  const create = useCallback(
+    (input: SpendPolicyInput) =>
+      run(() => actionsOf(source).createSpendPolicy(input)),
+    [run, source],
+  );
+  const update = useCallback(
+    (id: string, changes: SpendPolicyChanges) =>
+      run(() => actionsOf(source).updateSpendPolicy(id, changes)),
+    [run, source],
+  );
+  const remove = useCallback(
+    (id: string) => run(() => actionsOf(source).removeSpendPolicy(id)),
+    [run, source],
+  );
+
+  return useMemo(
+    () => ({
+      ...handle,
+      data,
+      create,
+      update,
+      remove,
+      isMutating,
+      mutationError,
+    }),
+    [create, data, handle, isMutating, mutationError, remove, update],
   );
 }
 
