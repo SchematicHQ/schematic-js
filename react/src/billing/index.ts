@@ -23,6 +23,7 @@ export {
   type BillingDataStatus,
   type CatalogSource,
   type ResourceHandle,
+  type UsageHistoryFixture,
 } from "./context";
 export {
   pickOverageCredit,

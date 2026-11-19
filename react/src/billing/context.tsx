@@ -24,6 +24,7 @@ import type {
   TaxIdInput,
   UsageHistory,
   UsageHistoryParams,
+  UsageHistoryPeriod,
 } from "./contract";
 import type { SessionEvent } from "./client";
 
@@ -255,12 +256,15 @@ interface BillingDataProviderDataProps {
   /** Consumption by user, by credit id; a credit left out reports as pending. */
   creditUserUsage?: Record<string, CreditUserUsage>;
   /**
-   * History by credit id, whatever the period asked; a credit left out
-   * reports as pending.
+   * History by credit id: one answer for every period, or one per period
+   * (`billing`, `30d`, `7d`). A credit or period left out reports as pending.
    */
-  creditUsageHistory?: Record<string, CreditUsageHistory>;
+  creditUsageHistory?: Record<string, UsageHistoryFixture<CreditUsageHistory>>;
   /** As `creditUsageHistory`, by feature id. */
-  featureUsageHistory?: Record<string, FeatureUsageHistory>;
+  featureUsageHistory?: Record<
+    string,
+    UsageHistoryFixture<FeatureUsageHistory>
+  >;
   /** Simulated loading / failure per resource; wins over `data`. */
   status?: BillingDataStatus;
   onRefetch?: (name: BillingResourceName) => void;
@@ -283,6 +287,21 @@ interface BillingDataProviderDataProps {
  */
 export type BillingDataProviderProps = BillingDataProviderDataProps &
   SchematicI18nConfig;
+
+/** One history for every period, or one per period. */
+export type UsageHistoryFixture<T> = T | Partial<Record<UsageHistoryPeriod, T>>;
+
+function forPeriod<T extends object>(
+  fixture: T | Partial<Record<UsageHistoryPeriod, T>> | undefined,
+  period: UsageHistoryPeriod,
+): T | undefined {
+  if (fixture === undefined) {
+    return undefined;
+  }
+  return "days" in fixture
+    ? (fixture as T)
+    : (fixture as Partial<Record<UsageHistoryPeriod, T>>)[period];
+}
 
 export function BillingDataProvider({
   actions,
@@ -370,17 +389,18 @@ export function BillingDataProvider({
         return handle;
       },
       subscribeUsageHistory: () => () => {},
-      usageHistory: ({ credit, feature }) => {
-        const key =
-          credit !== undefined ? `credit:${credit}` : `feature:${feature}`;
+      usageHistory: ({ credit, feature, period = "billing" }) => {
+        const key = `${credit !== undefined ? `credit:${credit}` : `feature:${feature}`}:${period}`;
         const cached = historyHandles.get(key);
         if (cached !== undefined) {
           return cached;
         }
-        const value =
+        const value = forPeriod<UsageHistory>(
           credit !== undefined
             ? creditUsageHistory?.[credit]
-            : featureUsageHistory?.[feature];
+            : featureUsageHistory?.[feature],
+          period,
+        );
         const handle = {
           data: value,
           error: undefined,
