@@ -4,6 +4,7 @@ import { useId, useMemo, useState } from "react";
 import {
   StatusFrame,
   cx,
+  useHydrated,
   useResolvedLocale,
   useTranslator,
   type ElementProps,
@@ -115,6 +116,7 @@ export function CreditLog({
     refetch,
   } = useCreditLedger(query);
   const locale = useResolvedLocale(localeProp);
+  const hydrated = useHydrated();
   const t = useTranslator(strings, localeProp);
   const [full, setFull] = useState(false);
 
@@ -234,7 +236,7 @@ export function CreditLog({
                           key={row.id}
                         >
                           <td className="schematic-muted schematic-credit-log__cell schematic-credit-log__date">
-                            <WhenText row={row} t={t} />
+                            {hydrated && <WhenText row={row} t={t} />}
                           </td>
                           <td className="schematic-credit-log__cell schematic-credit-log__activity">
                             {actionText(row, t)}
@@ -293,7 +295,7 @@ export function CreditLog({
               >
                 {rows.slice(0, limit).map((row) => {
                   const detail = [
-                    whenText(row, t),
+                    hydrated ? whenText(row, t) : "",
                     showUser ? whoText(row.who, t) : undefined,
                     showCredit ? row.creditName : undefined,
                   ].filter((part) => part !== undefined && part !== "");

@@ -201,7 +201,7 @@ export function formatDate(
 export function formatDateTime(
   date: Date,
   locale: string,
-  options: { timeOnly?: boolean } = {},
+  options: { timeOnly?: boolean; timeZoneName?: boolean } = {},
 ): string {
   if (usableDate(date) === undefined) {
     return "";
@@ -211,6 +211,7 @@ export function formatDateTime(
     ...(options.timeOnly === true ? {} : { month: "short", day: "numeric" }),
     hour: "numeric",
     minute: "2-digit",
+    ...(options.timeZoneName === true ? { timeZoneName: "short" } : {}),
   }).format(date);
 }
 
