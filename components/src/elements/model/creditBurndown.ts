@@ -78,6 +78,8 @@ export interface CreditBurndownView {
   rangeStartText: string;
   /** "Nov 19, 2026", today, with its year. */
   rangeEndText: string;
+  /** "Nov 19", today without its year, for a narrow card. */
+  rangeEndShortText: string;
   /**
    * Day slots plotted after today, so the axis reaches the forecast's zero.
    * Never more than the days already plotted, or seven.
@@ -126,9 +128,10 @@ export interface FeatureBurndownForecast {
 export interface FeatureBurndownView {
   mode: "feature";
   days: FeatureBurndownDay[];
-  /** As for credits: the first day plotted, and today with its year. */
+  /** As for credits: the first day plotted, and today with and without its year. */
   rangeStartText: string;
   rangeEndText: string;
+  rangeEndShortText: string;
   /** Day slots plotted after today, to the forecast's limit day; capped as for credits. */
   extraDays: number;
   /** The axis's last label: the limit day when the axis reaches it. */
@@ -267,6 +270,7 @@ export function deriveCreditBurndown(
     days,
     rangeStartText: days[0]?.dateText ?? "",
     rangeEndText: formatUtcDay(today, locale, { withYear: true }),
+    rangeEndShortText: formatUtcDay(today, locale),
     empty: totalConsumed <= 0,
     endText: endLabel(
       days,
@@ -355,6 +359,8 @@ export function deriveFeatureBurndown(
       lastDay === undefined
         ? ""
         : formatUtcDay(lastDay, locale, { withYear: true }),
+    rangeEndShortText:
+      lastDay === undefined ? "" : formatUtcDay(lastDay, locale),
     empty: days.every((day) => day.usage <= 0),
     endText: endLabel(
       days,
@@ -441,6 +447,31 @@ export function formatUtcDay(
     timeZone: "UTC",
     year: withYear ? "numeric" : undefined,
   });
+}
+
+/**
+ * The axis with its reach past today cut to `maxExtraDays`, for a plot too
+ * narrow to give the forecast its full span. The end label falls back to the
+ * last slot's day when the forecast's day is cut off.
+ */
+export function capBurndownReach(
+  view: CreditBurndownView | FeatureBurndownView,
+  maxExtraDays: number,
+  locale: string,
+): { endText: string; endWarn: boolean; extraDays: number } {
+  if (view.extraDays <= maxExtraDays) {
+    return {
+      endText: view.endText,
+      endWarn: view.endWarn,
+      extraDays: view.extraDays,
+    };
+  }
+  const extraDays = Math.max(0, maxExtraDays);
+  return {
+    endText: endLabel(view.days, extraDays, undefined, locale),
+    endWarn: false,
+    extraDays,
+  };
 }
 
 /** The forecast's day when the axis reaches it, else the axis's last day. */

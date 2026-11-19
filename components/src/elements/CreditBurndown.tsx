@@ -4,7 +4,7 @@ import {
   useUsageHistory,
   type UsageHistoryPeriod,
 } from "@schematichq/schematic-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   StatusFrame,
@@ -15,6 +15,7 @@ import {
   type HeadingLevel,
 } from "./common";
 import {
+  capBurndownReach,
   deriveCreditBurndown,
   deriveFeatureBurndown,
   featureName,
@@ -128,7 +129,13 @@ function CreditMode({
       }
     >
       {view !== undefined && (
-        <CreditChart {...rest} showForecast={showForecast} t={t} view={view} />
+        <CreditChart
+          {...rest}
+          resolvedLocale={locale}
+          showForecast={showForecast}
+          t={t}
+          view={view}
+        />
       )}
     </Frame>
   );
@@ -178,7 +185,12 @@ function FeatureMode({
       }
     >
       {view !== undefined && (
-        <FeatureChart showForecast={showForecast} t={t} view={view} />
+        <FeatureChart
+          resolvedLocale={locale}
+          showForecast={showForecast}
+          t={t}
+          view={view}
+        />
       )}
     </Frame>
   );
@@ -201,7 +213,13 @@ function Frame({
   error: Error | undefined;
   hasData: boolean;
   isPending: boolean;
-  range: { rangeEndText: string; rangeStartText: string } | undefined;
+  range:
+    | {
+        rangeEndShortText: string;
+        rangeEndText: string;
+        rangeStartText: string;
+      }
+    | undefined;
   onRetry: () => void;
   t: Translator;
   title: string;
@@ -231,10 +249,18 @@ function Frame({
           <Heading className="schematic-header__title">{title}</Heading>
           {range !== undefined && range.rangeStartText !== "" && (
             <span className="schematic-muted schematic-small schematic-credit-burndown__range">
-              {t("creditBurndownRange", {
-                end: range.rangeEndText,
-                start: range.rangeStartText,
-              })}
+              <span className="schematic-credit-burndown__range-long">
+                {t("creditBurndownRange", {
+                  end: range.rangeEndText,
+                  start: range.rangeStartText,
+                })}
+              </span>
+              <span className="schematic-credit-burndown__range-short">
+                {t("creditBurndownRange", {
+                  end: range.rangeEndShortText,
+                  start: range.rangeStartText,
+                })}
+              </span>
             </span>
           )}
         </div>
@@ -253,6 +279,8 @@ interface Column {
 /** A labelled point over the plot, in plot units (x in days, y 0–100). */
 interface Marker {
   dot?: boolean;
+  /** The line's first value, which a narrow plot leaves unlabelled. */
+  start?: boolean;
   /** A grant's step up in the line, or a zero-out's step down. */
   step?: "up" | "down";
   label: string;
@@ -307,16 +335,20 @@ function CreditChart({
   addCreditsUrl,
   onAddCredits,
   showForecast,
+  resolvedLocale,
   showLegend = true,
   t,
   view,
 }: CreditBurndownCommonProps & {
+  resolvedLocale: string;
   showForecast: boolean;
   t: Translator;
   view: CreditBurndownView;
 }) {
   const { days, forecast, series } = view;
-  const extraDays = showForecast ? view.extraDays : 0;
+  const [ref, narrow] = useNarrow();
+  const axis = axisFor(view, showForecast, narrow, resolvedLocale);
+  const { extraDays } = axis;
   const slots = days.length + extraDays;
   const lineTop = headroom(view.maxBalance);
   const barTop = view.maxConsumed > 0 ? view.maxConsumed / BAR_SHARE : 1;
@@ -365,6 +397,7 @@ function CreditChart({
   if (first !== undefined && last !== undefined) {
     markers.push({
       label: fromOpening ? view.openingBalanceText : days[0].balanceText,
+      start: true,
       x: first[0],
       y: yOf(first[1], lineTop),
     });
@@ -413,11 +446,11 @@ function CreditChart({
       (forecast?.kind === "runsOut" && forecast.beforeReset));
 
   return (
-    <>
+    <div className="schematic-credit-burndown__body" ref={ref}>
       <Plot
         columns={columns}
-        endText={showForecast ? view.endText : (last?.dateText ?? "")}
-        endWarn={showForecast && view.endWarn}
+        endText={axis.endText}
+        endWarn={axis.endWarn}
         extraDays={extraDays}
         markers={markers}
         startText={days[0]?.dateText ?? ""}
@@ -523,21 +556,25 @@ function CreditChart({
           </p>
         )
       )}
-    </>
+    </div>
   );
 }
 
 function FeatureChart({
+  resolvedLocale,
   showForecast,
   t,
   view,
 }: {
+  resolvedLocale: string;
   showForecast: boolean;
   t: Translator;
   view: FeatureBurndownView;
 }) {
   const { days, forecast } = view;
-  const extraDays = showForecast ? view.extraDays : 0;
+  const [ref, narrow] = useNarrow();
+  const axis = axisFor(view, showForecast, narrow, resolvedLocale);
+  const { extraDays } = axis;
   const slots = days.length + extraDays;
   const lineTop = headroom(view.maxTotal);
   const barTop = view.maxUsage > 0 ? view.maxUsage / BAR_SHARE : 1;
@@ -605,11 +642,11 @@ function FeatureChart({
   }
 
   return (
-    <>
+    <div className="schematic-credit-burndown__body" ref={ref}>
       <Plot
         columns={columns}
-        endText={showForecast ? view.endText : (last?.dateText ?? "")}
-        endWarn={showForecast && view.endWarn}
+        endText={axis.endText}
+        endWarn={axis.endWarn}
         extraDays={extraDays}
         limit={
           view.limit === undefined || view.limitText === undefined
@@ -667,7 +704,7 @@ function FeatureChart({
           </span>
         ))}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -783,6 +820,7 @@ function Plot({
             className={cx(
               "schematic-credit-burndown__marker",
               marker.dot && "schematic-credit-burndown__marker--dot",
+              marker.start && "schematic-credit-burndown__marker--start",
               marker.step !== undefined &&
                 "schematic-credit-burndown__marker--step",
               marker.step === "up" && "schematic-credit-burndown__marker--up",
@@ -931,6 +969,50 @@ function BurndownSkeleton({ showHeader }: { showHeader: boolean }) {
       <div className="schematic-skeleton__cell schematic-credit-burndown__skeleton-plot" />
     </div>
   );
+}
+
+/** Below this width the plot keeps most of its axis for history. */
+const NARROW_PX = 384;
+
+/** A ref for the chart's box, and whether that box is narrow. */
+function useNarrow(): [React.RefObject<HTMLDivElement | null>, boolean] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const node = ref.current;
+    if (node === null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      setNarrow(entry.contentRect.width < NARROW_PX);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, narrow];
+}
+
+/**
+ * The axis past today: none without the forecast, and at most a quarter of
+ * the axis on a narrow plot, so the history keeps the width.
+ */
+function axisFor(
+  view: CreditBurndownView | FeatureBurndownView,
+  showForecast: boolean,
+  narrow: boolean,
+  locale: string,
+): { endText: string; endWarn: boolean; extraDays: number } {
+  const last = view.days[view.days.length - 1];
+  if (!showForecast) {
+    return { endText: last?.dateText ?? "", endWarn: false, extraDays: 0 };
+  }
+  return narrow
+    ? capBurndownReach(view, Math.ceil(view.days.length / 3), locale)
+    : {
+        endText: view.endText,
+        endWarn: view.endWarn,
+        extraDays: view.extraDays,
+      };
 }
 
 function slotClass(one: BurndownSeries): string {

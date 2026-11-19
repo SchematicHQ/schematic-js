@@ -109,6 +109,7 @@ export {
   FORECAST_WINDOW_DAYS,
   OVERAGE_LIMIT_CEILING,
   bundlePlanId,
+  capBurndownReach,
   cartReducer,
   catalogName,
   catalogPriceName,

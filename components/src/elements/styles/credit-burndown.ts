@@ -1,7 +1,38 @@
 export const creditBurndownCss = `
 .schematic-credit-burndown {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
+}
+
+.schematic-credit-burndown__range-short {
+  display: none;
+}
+
+@container (max-width: 24rem) {
+  .schematic-credit-burndown .schematic-header {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+
+  .schematic-credit-burndown__range {
+    text-align: start;
+  }
+
+  .schematic-credit-burndown__range-long,
+  .schematic-credit-burndown__marker--start,
+  .schematic-credit-burndown__marker--step .schematic-credit-burndown__marker-label {
+    display: none;
+  }
+
+  .schematic-credit-burndown__range-short {
+    display: inline;
+  }
+
+  .schematic-credit-burndown__plot,
+  .schematic-credit-burndown__skeleton-plot {
+    height: 10rem;
+  }
 }
 
 .schematic-credit-burndown__range {

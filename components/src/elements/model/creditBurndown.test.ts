@@ -7,6 +7,7 @@ import {
 
 import {
   BURNDOWN_SERIES_LIMIT,
+  capBurndownReach,
   deriveCreditBurndown,
   deriveFeatureBurndown,
 } from "./creditBurndown";
@@ -155,6 +156,24 @@ describe("deriveCreditBurndown", () => {
     expect(view.resetsAt).toBeUndefined();
     if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
     expect(view.forecast.beforeReset).toBe(false);
+  });
+});
+
+describe("capBurndownReach", () => {
+  test("cuts a long reach to the axis it is given, dropping the warning", () => {
+    const view = deriveCreditBurndown(creditUsageHistory({ burn: 60 }), {
+      locale: L,
+    });
+    expect(capBurndownReach(view, 5, L)).toEqual({
+      endText: "Aug 23",
+      endWarn: true,
+      extraDays: 3,
+    });
+    expect(capBurndownReach(view, 1, L)).toEqual({
+      endText: "Aug 22",
+      endWarn: false,
+      extraDays: 1,
+    });
   });
 });
 
