@@ -35,6 +35,29 @@ describe("deriveCreditBurndown", () => {
     expect(view.empty).toBe(false);
   });
 
+  test("sets a day's grants and zero-outs apart from its consumption", () => {
+    const history = creditUsageHistory();
+    history.events.push(
+      {
+        amount: 500,
+        eventAt: new Date(utcDayFromNow(-2).getTime() + 3_600_000),
+        grantReason: "purchased",
+        kind: "grant",
+      },
+      {
+        amount: -120,
+        eventAt: utcDayFromNow(-5),
+        kind: "zero_out",
+        zeroedOutReason: "expired",
+      },
+    );
+    const view = deriveCreditBurndown(history, { locale: L });
+    expect(view.days[0]).toMatchObject({ change: 1000, changeText: "+1,000" });
+    expect(view.days[12]).toMatchObject({ change: 500, changeText: "+500" });
+    expect(view.days[9]).toMatchObject({ change: -120, changeText: "−120" });
+    expect(view.days[10]).toMatchObject({ change: 0, changeText: "" });
+  });
+
   test("draws one series when not grouped", () => {
     const view = deriveCreditBurndown(creditUsageHistory(), {
       groupBy: "none",

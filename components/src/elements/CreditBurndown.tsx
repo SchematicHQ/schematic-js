@@ -238,6 +238,8 @@ interface Column {
 /** A labelled point over the plot, in plot units (x in days, y 0–100). */
 interface Marker {
   dot?: boolean;
+  /** A grant's step up in the line, or a zero-out's step down. */
+  step?: "up" | "down";
   label: string;
   x: number;
   y: number;
@@ -311,10 +313,26 @@ function CreditChart({
   // A window that opens on its first grant starts the line at that day, not
   // at the empty balance before it.
   const fromOpening = view.openingBalance > 0 || days.length === 0;
-  const linePoints = [
-    ...(fromOpening ? [[0, view.openingBalance] as const] : []),
-    ...days.map((day, i) => [i + 0.5, day.balance] as const),
-  ];
+  const linePoints: (readonly [number, number])[] = fromOpening
+    ? [[0, view.openingBalance]]
+    : [];
+  // A grant or zero-out steps the line at the day's start, so a top-up reads
+  // as credits added rather than as usage running backwards.
+  const steps: Marker[] = [];
+  days.forEach((day, i) => {
+    const before = i === 0 ? view.openingBalance : days[i - 1].balance;
+    if (day.change !== 0 && (i > 0 || fromOpening)) {
+      const after = Math.max(0, before + day.change);
+      linePoints.push([i, before], [i, after]);
+      steps.push({
+        label: day.changeText,
+        step: day.change > 0 ? "up" : "down",
+        x: i,
+        y: yOf((before + after) / 2, lineTop),
+      });
+    }
+    linePoints.push([i + 0.5, day.balance]);
+  });
   const points = linePoints
     .map(([x, value]) => `${x},${yOf(value, lineTop)}`)
     .join(" ");
@@ -335,6 +353,7 @@ function CreditChart({
       x: first[0],
       y: yOf(first[1], lineTop),
     });
+    markers.push(...steps);
     markers.push({
       dot: true,
       label: last.balanceText,
@@ -348,6 +367,18 @@ function CreditChart({
     lines: [
       { label: t("creditBurndownBalance"), value: day.balanceText },
       { label: t("creditBurndownUsedPerDay"), value: day.consumedText },
+      ...(day.change === 0
+        ? []
+        : [
+            {
+              label: t(
+                day.change > 0
+                  ? "creditBurndownAdded"
+                  : "creditBurndownRemoved",
+              ),
+              value: day.changeText,
+            },
+          ]),
       ...(series.length > 1
         ? day.segments.map((segment) => {
             const one = byKey.get(segment.seriesKey);
@@ -724,16 +755,19 @@ function Plot({
             {limit.label}
           </span>
         )}
-        {markers.map((marker) => (
+        {markers.map((marker, i) => (
           <span
             aria-hidden="true"
             className={cx(
               "schematic-credit-burndown__marker",
               marker.dot && "schematic-credit-burndown__marker--dot",
+              marker.step !== undefined &&
+                "schematic-credit-burndown__marker--step",
+              marker.step === "up" && "schematic-credit-burndown__marker--up",
               marker.x / slots > END_ZONE &&
                 "schematic-credit-burndown__marker--end",
             )}
-            key={`${marker.x}`}
+            key={i}
             style={{ insetInlineStart: at(marker.x), top: `${marker.y}%` }}
           >
             <span className="schematic-small schematic-credit-burndown__marker-label">

@@ -14,6 +14,7 @@ import {
   creditUsageHistory,
   featureUsage,
   featureUsageHistory,
+  utcDayFromNow,
 } from "./fixtures/builders";
 
 const L = "en-US";
@@ -122,6 +123,28 @@ describe("CreditBurndown, a credit", () => {
     ).toHaveTextContent("Aug 23");
     fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
     expect(onAddCredits).toHaveBeenCalledOnce();
+  });
+
+  test("steps the balance up on a mid-window grant, and names it on hover", () => {
+    const history = creditUsageHistory();
+    history.events.push({
+      amount: 500,
+      eventAt: utcDayFromNow(-2),
+      grantReason: "purchased",
+      kind: "grant",
+    });
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: history },
+    );
+    expect(
+      container.querySelector(".schematic-credit-burndown__marker--up"),
+    ).toHaveTextContent("+500");
+    const chart = screen.getByRole("group");
+    fireEvent.focus(chart);
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Added+500");
   });
 
   test("links to add credits when given a URL", () => {

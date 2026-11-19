@@ -155,6 +155,20 @@ function tree(
  */
 function burndowns() {
   const busy = creditUsageHistory({ burn: 60 });
+  busy.events.push(
+    {
+      amount: 200,
+      eventAt: daysFromNow(-6),
+      grantReason: "purchased",
+      kind: "grant",
+    },
+    {
+      amount: -50,
+      eventAt: daysFromNow(-9),
+      kind: "zero_out",
+      zeroedOutReason: "expired",
+    },
+  );
   busy.days = busy.days.map((day) => ({
     ...day,
     byFeature: Array.from({ length: 6 }, (_, i) => ({

@@ -243,6 +243,8 @@ export type ElementStrings = {
   creditBurndownUnavailable: string;
   creditBurndownEmpty: string;
   creditBurndownBalance: string;
+  creditBurndownAdded: string;
+  creditBurndownRemoved: string;
   creditBurndownUsedPerDay: string;
   creditBurndownPeriodTotal: string;
   creditBurndownLimit: string;
@@ -807,6 +809,8 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownUnavailable: "Usage history is not available for this account.",
   creditBurndownEmpty: "No usage this period",
   creditBurndownBalance: "Balance",
+  creditBurndownAdded: "Added",
+  creditBurndownRemoved: "Removed",
   creditBurndownUsedPerDay: "Used per day",
   creditBurndownPeriodTotal: "Used this period",
   creditBurndownLimit: "Limit {{limit}}",

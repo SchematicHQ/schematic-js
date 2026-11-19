@@ -41,6 +41,13 @@ export interface BurndownSegment {
 export interface CreditBurndownDay {
   balance: number;
   balanceText: string;
+  /**
+   * Credits granted, less credits zeroed out, during the day: the part of
+   * the balance's move that is not consumption. Zero on a day with neither.
+   */
+  change: number;
+  /** Signed, as "+500" or "−120"; empty when `change` is zero. */
+  changeText: string;
   consumed: number;
   consumedText: string;
   date: Date;
@@ -165,7 +172,17 @@ export function deriveCreditBurndown(
   const series = creditSeries(sorted, groupBy);
   const slotOf = new Map(series.map((one) => [one.key, one]));
 
+  const changes = new Map<number, number>();
+  for (const event of history.events) {
+    if (event.kind !== "grant" && event.kind !== "zero_out") {
+      continue;
+    }
+    const day = startOfUtcDay(event.eventAt).getTime();
+    changes.set(day, (changes.get(day) ?? 0) + event.amount);
+  }
+
   const days = sorted.map((day): CreditBurndownDay => {
+    const change = changes.get(startOfUtcDay(day.date).getTime()) ?? 0;
     const amounts = new Map<string, number>();
     if (groupBy === "none") {
       amounts.set("total", day.consumed);
@@ -185,6 +202,11 @@ export function deriveCreditBurndown(
     return {
       balance: day.balance,
       balanceText: formatCredits(day.balance, locale),
+      change,
+      changeText:
+        change === 0
+          ? ""
+          : `${change > 0 ? "+" : "−"}${formatCredits(Math.abs(change), locale)}`,
       consumed: day.consumed,
       consumedText: formatCredits(day.consumed, locale),
       date: day.date,
@@ -430,6 +452,12 @@ function futureDate(
   return usable !== undefined && usable.getTime() > after.getTime()
     ? usable
     : undefined;
+}
+
+function startOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
 }
 
 function capExtra(reach: number, plotted: number): number {

@@ -57,6 +57,16 @@ export const creditBurndownCss = `
   transform: translateX(-50%);
 }
 
+.schematic-credit-burndown__marker--step .schematic-credit-burndown__marker-label {
+  bottom: auto;
+  top: 0;
+  transform: translate(calc(-100% - 0.25rem), -50%);
+}
+
+.schematic-credit-burndown__marker--up .schematic-credit-burndown__marker-label {
+  color: var(--schematic-positive);
+}
+
 .schematic-credit-burndown__marker--end .schematic-credit-burndown__marker-label {
   left: auto;
   right: 0;
