@@ -7,6 +7,7 @@ import { vi } from "vitest";
 
 import { Checkout } from "../Checkout";
 import { CreditBundles } from "../CreditBundles";
+import { CreditBurndown } from "../CreditBurndown";
 import { CreditLog } from "../CreditLog";
 import { CreditUsage } from "../CreditUsage";
 import { IncludedFeatures } from "../IncludedFeatures";
@@ -26,9 +27,11 @@ import {
   creditGrant,
   creditLedgerEntry,
   creditOverdraft,
+  creditUsageHistory,
   creditUserUsage,
   daysFromNow,
   featureUsage,
+  featureUsageHistory,
   featureUserUsage,
   invoice,
   invoicePage,
@@ -65,7 +68,7 @@ import { SCHEMATIC_TOKENS, schematicStylesCss } from ".";
  * skipped.
  */
 const SHIPPED =
-  /schematic-(invoices|upcoming-bill|payment-methods|checkout|included-features|metered-features|credit-usage|credit-log|credit-bundles|overage-limit|plan-manager|pricing-table|plan-card|badge|toggle|select|unsubscribe|meter|usage-by-user|tooltip|tiers|dialog|row|chip|small|card|header|status|skeleton|muted|error|link-button)/;
+  /schematic-(invoices|upcoming-bill|payment-methods|checkout|included-features|metered-features|credit-usage|credit-log|credit-bundles|credit-burndown|overage-limit|plan-manager|pricing-table|plan-card|badge|toggle|select|unsubscribe|meter|usage-by-user|tooltip|tiers|dialog|row|chip|small|card|header|status|skeleton|muted|error|link-button)/;
 
 /**
  * The pending fallback for an element that passes no skeleton of its own —
@@ -144,6 +147,66 @@ function tree(
     </BillingDataProvider>,
   );
   return container.firstElementChild as HTMLElement;
+}
+
+/**
+ * Burndowns over six features (so "Other" draws) and five (so every hue does), running out
+ * before the reset with a day under the pointer, and a feature at its limit.
+ */
+function burndowns() {
+  const busy = creditUsageHistory({ burn: 60 });
+  busy.days = busy.days.map((day) => ({
+    ...day,
+    byFeature: Array.from({ length: 6 }, (_, i) => ({
+      amount: day.consumed / 6,
+      featureId: `feat_${i}`,
+      featureName: `Feature ${i}`,
+    })),
+  }));
+  const credit = render(
+    <BillingDataProvider creditUsageHistory={{ bcr_ai: busy }} data={{}}>
+      <CreditBurndown
+        creditId="bcr_ai"
+        locale="en-US"
+        onAddCredits={() => {}}
+      />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
+  fireEvent.focus(
+    credit.querySelector(".schematic-credit-burndown__chart") as Element,
+  );
+  const named = render(
+    <BillingDataProvider
+      data={{ featureUsage: [featureUsage({ featureId: "feat_api" })] }}
+      featureUsageHistory={{ feat_api: featureUsageHistory({ limit: 500 }) }}
+    >
+      <CreditBurndown featureId="feat_api" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
+  const five = creditUsageHistory();
+  five.days = five.days.map((day) => ({
+    ...day,
+    byFeature: Array.from({ length: 5 }, (_, i) => ({
+      amount: day.consumed / 5,
+      featureId: `feat_${i}`,
+      featureName: `Feature ${i}`,
+    })),
+  }));
+  const fiveHues = render(
+    <BillingDataProvider creditUsageHistory={{ bcr_ai: five }} data={{}}>
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
+  const idle = render(
+    <BillingDataProvider
+      creditUsageHistory={{ bcr_ai: creditUsageHistory({ burn: 0 }) }}
+      data={{}}
+    >
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
+  const pending = tree(<CreditBurndown creditId="bcr_ai" locale="en-US" />, {});
+  return [credit, fiveHues, named, idle, pending];
 }
 
 /** A default card expiring this month, judged against the real clock, so
@@ -803,6 +866,7 @@ async function everyCard() {
     tree(<OverageLimit locale="en-US" />, {}, {
       creditBalances: { error: boom },
     } as never),
+    ...burndowns(),
     tree(<CreditLog locale="en-US" />, {
       creditLedger: { entries: [] },
     }),

@@ -1,0 +1,167 @@
+import {
+  NOW,
+  creditUsageHistory,
+  featureUsageHistory,
+  utcDayFromNow,
+} from "../fixtures/builders";
+
+import {
+  BURNDOWN_SERIES_LIMIT,
+  deriveCreditBurndown,
+  deriveFeatureBurndown,
+} from "./creditBurndown";
+
+const L = "en-US";
+
+describe("deriveCreditBurndown", () => {
+  test("splits each day by feature, heaviest first, and keeps the balance", () => {
+    const view = deriveCreditBurndown(creditUsageHistory(), { locale: L });
+    expect(view.series.map((one) => one.name)).toEqual([
+      "Video generation",
+      "Chat",
+      "Search",
+    ]);
+    expect(view.days).toHaveLength(15);
+    expect(view.days[0]).toMatchObject({
+      balance: 970,
+      consumed: 30,
+      dateText: "Aug 7",
+    });
+    expect(view.days[0].segments.map((segment) => segment.amount)).toEqual([
+      18, 9, 3,
+    ]);
+    expect(view.maxBalance).toBe(970);
+    expect(view.maxConsumed).toBe(30);
+    expect(view.empty).toBe(false);
+  });
+
+  test("draws one series when not grouped", () => {
+    const view = deriveCreditBurndown(creditUsageHistory(), {
+      groupBy: "none",
+      locale: L,
+    });
+    expect(view.series).toEqual([
+      { key: "total", name: null, other: false, slot: 0 },
+    ]);
+    expect(view.days[3].segments).toEqual([
+      { amount: 30, amountText: "30", seriesKey: "total" },
+    ]);
+  });
+
+  test("folds features past the limit, and unsplit draws, into Other", () => {
+    const history = creditUsageHistory();
+    history.days = [
+      {
+        balance: 90,
+        byFeature: Array.from({ length: 6 }, (_, i) => ({
+          amount: 6 - i,
+          featureId: `feat_${i}`,
+          featureName: `Feature ${i}`,
+        })),
+        consumed: 25,
+        date: utcDayFromNow(0),
+      },
+    ];
+    const view = deriveCreditBurndown(history, { locale: L });
+    expect(view.series).toHaveLength(BURNDOWN_SERIES_LIMIT + 1);
+    expect(view.series[BURNDOWN_SERIES_LIMIT]).toMatchObject({
+      key: "other",
+      other: true,
+    });
+    const other = view.days[0].segments.find(
+      (segment) => segment.seriesKey === "other",
+    );
+    expect(other?.amount).toBe(7);
+  });
+
+  test("forecasts from the last seven days, after the reset at a light burn", () => {
+    const view = deriveCreditBurndown(creditUsageHistory(), { locale: L });
+    expect(view.forecast).toMatchObject({
+      beforeReset: false,
+      kind: "runsOut",
+    });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.ratePerDay).toBeCloseTo(195 / 7);
+    expect(view.resetText).toBe("Aug 31");
+    expect(view.extraDays).toBe(9);
+  });
+
+  test("warns when the balance runs out before the reset", () => {
+    const view = deriveCreditBurndown(creditUsageHistory({ burn: 60 }), {
+      locale: L,
+    });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.beforeReset).toBe(true);
+    expect(view.forecast.zeroText).toBe("Aug 23");
+  });
+
+  test("has no forecast with no recent burn, and says when nothing is left", () => {
+    const idle = deriveCreditBurndown(creditUsageHistory({ burn: 0 }), {
+      locale: L,
+    });
+    expect(idle.forecast).toBeNull();
+    expect(idle.empty).toBe(true);
+    expect(idle.extraDays).toBe(9);
+
+    const spent = deriveCreditBurndown(creditUsageHistory({ burn: 100 }), {
+      locale: L,
+    });
+    expect(spent.forecast).toEqual({ kind: "depleted" });
+  });
+
+  test("reaches out to the zero day when nothing resets", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 60, resetsAt: undefined }),
+      { locale: L },
+    );
+    expect(view.resetsAt).toBeUndefined();
+    expect(view.extraDays).toBe(3);
+  });
+
+  test("ignores a reset already past", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ resetsAt: new Date(NOW.getTime() - 1) }),
+      { locale: L },
+    );
+    expect(view.resetsAt).toBeUndefined();
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.beforeReset).toBe(false);
+  });
+});
+
+describe("deriveFeatureBurndown", () => {
+  test("reads usage and the period total against the limit, to the period's end", () => {
+    const view = deriveFeatureBurndown(featureUsageHistory(), { locale: L });
+    expect(view.days).toHaveLength(21);
+    expect(view.limitText).toBe("1,000");
+    expect(view.usedText).toBe("720");
+    expect(view.overLimit).toBe(false);
+    expect(view.resetText).toBe("Sep 1");
+    expect(view.extraDays).toBe(10);
+    expect(view.maxTotal).toBe(1000);
+    expect(view.maxUsage).toBe(40);
+  });
+
+  test("flags the limit reached, and stops at today for a trailing window", () => {
+    const view = deriveFeatureBurndown(
+      featureUsageHistory({ endTime: NOW, limit: 500 }),
+      { locale: L },
+    );
+    expect(view.overLimit).toBe(true);
+    expect(view.resetsAt).toBeUndefined();
+    expect(view.extraDays).toBe(0);
+  });
+
+  test("reads an unlimited feature with no usage", () => {
+    const history = featureUsageHistory({ limit: undefined });
+    history.days = history.days.map((day) => ({
+      ...day,
+      periodToDate: 0,
+      usage: 0,
+    }));
+    const view = deriveFeatureBurndown(history, { locale: L });
+    expect(view.limit).toBeUndefined();
+    expect(view.empty).toBe(true);
+    expect(view.maxTotal).toBe(0);
+  });
+});

@@ -19,4 +19,5 @@ export * from "./planManager";
 export * from "./pricingTable";
 export * from "./unsubscribe";
 export * from "./creditBundles";
+export * from "./creditBurndown";
 export * from "./overageLimit";

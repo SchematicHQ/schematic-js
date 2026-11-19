@@ -1,0 +1,370 @@
+import type {
+  CreditUsageHistory,
+  FeatureUsageHistory,
+} from "@schematichq/schematic-react";
+
+import { formatCredits, formatDate, formatNumber, usableDate } from "./format";
+
+/**
+ * `deriveCreditBurndown` and `deriveFeatureBurndown`: a usage history as the
+ * burndown charts it. Values are formatted here and days are counted as the
+ * server buckets them, in UTC; the element only maps them onto the plot.
+ */
+
+export type BurndownGroupBy = "feature" | "none";
+
+/** Features drawn in their own colour; the rest share "Other". */
+export const BURNDOWN_SERIES_LIMIT = 4;
+
+/** The days the forecast rate is averaged over. */
+export const FORECAST_WINDOW_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface BurndownSeries {
+  /** A feature id, `"other"`, or `"total"` when the days are not split. */
+  key: string;
+  /** `null` for "Other" and the unsplit total, which the element names. */
+  name: string | null;
+  /** The colour slot, in order of each series' total; "Other" takes the last. */
+  slot: number;
+  /** Whether this is the "Other" fold. */
+  other: boolean;
+}
+
+export interface BurndownSegment {
+  amount: number;
+  amountText: string;
+  seriesKey: string;
+}
+
+export interface CreditBurndownDay {
+  balance: number;
+  balanceText: string;
+  consumed: number;
+  consumedText: string;
+  date: Date;
+  dateText: string;
+  /** In series order, the zero ones left out. */
+  segments: BurndownSegment[];
+}
+
+export type CreditBurndownForecast =
+  | {
+      kind: "runsOut";
+      /** The day the balance reaches zero at the trailing rate. */
+      zeroAt: Date;
+      zeroText: string;
+      /** Days from today until zero, fractional. */
+      daysLeft: number;
+      ratePerDay: number;
+      rateText: string;
+      /** Zero lands before the credit's next reset. */
+      beforeReset: boolean;
+    }
+  | { kind: "depleted" };
+
+export interface CreditBurndownView {
+  mode: "credit";
+  days: CreditBurndownDay[];
+  /**
+   * Day slots plotted after today, so the axis reaches the reset or the
+   * forecast's zero. Never more than the days already plotted, or seven.
+   */
+  extraDays: number;
+  /** No consumption anywhere in the window. */
+  empty: boolean;
+  /** `null` when the trailing burn is zero. */
+  forecast: CreditBurndownForecast | null;
+  /** The highest balance plotted, opening included; the balance axis's top. */
+  maxBalance: number;
+  /** The largest day's consumption; the bars' axis top. */
+  maxConsumed: number;
+  openingBalance: number;
+  resetsAt: Date | undefined;
+  resetText: string | undefined;
+  series: BurndownSeries[];
+  totalConsumedText: string;
+}
+
+export interface FeatureBurndownDay {
+  date: Date;
+  dateText: string;
+  periodToDate: number;
+  periodToDateText: string;
+  usage: number;
+  usageText: string;
+}
+
+export interface FeatureBurndownView {
+  mode: "feature";
+  days: FeatureBurndownDay[];
+  /** Day slots plotted after today, up to the period's end; capped as for credits. */
+  extraDays: number;
+  empty: boolean;
+  /** `undefined` when the allocation is unlimited. */
+  limit: number | undefined;
+  limitText: string | undefined;
+  /** The highest period total plotted, or the limit when higher. */
+  maxTotal: number;
+  maxUsage: number;
+  /** The latest period total has reached the limit. */
+  overLimit: boolean;
+  resetsAt: Date | undefined;
+  resetText: string | undefined;
+  usedText: string;
+}
+
+export interface DeriveCreditBurndownOptions {
+  locale: string;
+  groupBy?: BurndownGroupBy;
+}
+
+export interface DeriveFeatureBurndownOptions {
+  locale: string;
+}
+
+/**
+ * The days by UTC date, oldest first, with each day's draws split by feature
+ * when `groupBy` is `feature`. The forecast takes the mean consumption over
+ * the last seven days plotted, today's so far included, and runs the latest
+ * balance down to zero along it.
+ */
+export function deriveCreditBurndown(
+  history: CreditUsageHistory,
+  { groupBy = "feature", locale }: DeriveCreditBurndownOptions,
+): CreditBurndownView {
+  const sorted = [...history.days].sort(
+    (a, b) => a.date.getTime() - b.date.getTime(),
+  );
+  const series = creditSeries(sorted, groupBy);
+  const slotOf = new Map(series.map((one) => [one.key, one]));
+
+  const days = sorted.map((day): CreditBurndownDay => {
+    const amounts = new Map<string, number>();
+    if (groupBy === "none") {
+      amounts.set("total", day.consumed);
+    } else {
+      let named = 0;
+      for (const part of day.byFeature) {
+        const key = slotOf.has(part.featureId) ? part.featureId : "other";
+        amounts.set(key, (amounts.get(key) ?? 0) + part.amount);
+        named += part.amount;
+      }
+      // Draws sent without a feature count toward the day but not the split.
+      const unsplit = day.consumed - named;
+      if (unsplit > 1e-9) {
+        amounts.set("other", (amounts.get("other") ?? 0) + unsplit);
+      }
+    }
+    return {
+      balance: day.balance,
+      balanceText: formatCredits(day.balance, locale),
+      consumed: day.consumed,
+      consumedText: formatCredits(day.consumed, locale),
+      date: day.date,
+      dateText: formatUtcDay(day.date, locale),
+      segments: series
+        .filter((one) => (amounts.get(one.key) ?? 0) > 0)
+        .map((one) => {
+          const amount = amounts.get(one.key) ?? 0;
+          return {
+            amount,
+            amountText: formatCredits(amount, locale),
+            seriesKey: one.key,
+          };
+        }),
+    };
+  });
+
+  const today = history.endTime;
+  const resetsAt = futureDate(history.resetsAt, today);
+  const balance = days[days.length - 1]?.balance ?? history.openingBalance;
+  const trailing = days.slice(-FORECAST_WINDOW_DAYS);
+  const rate =
+    trailing.length === 0
+      ? 0
+      : trailing.reduce((sum, day) => sum + day.consumed, 0) / trailing.length;
+
+  let forecast: CreditBurndownForecast | null = null;
+  if (balance <= 0 && days.length > 0) {
+    forecast = { kind: "depleted" };
+  } else if (rate > 0) {
+    const daysLeft = balance / rate;
+    const zeroAt = new Date(today.getTime() + daysLeft * DAY_MS);
+    forecast = {
+      beforeReset:
+        resetsAt !== undefined && zeroAt.getTime() < resetsAt.getTime(),
+      daysLeft,
+      kind: "runsOut",
+      ratePerDay: rate,
+      rateText: formatCredits(roundRate(rate), locale),
+      zeroAt,
+      zeroText: formatUtcDay(zeroAt, locale),
+    };
+  }
+
+  const reach =
+    resetsAt !== undefined
+      ? daysBetween(startOfUtcDay(today), resetsAt) - 1
+      : forecast?.kind === "runsOut"
+        ? Math.ceil(forecast.daysLeft)
+        : 0;
+  const totalConsumed = days.reduce((sum, day) => sum + day.consumed, 0);
+
+  return {
+    days,
+    empty: totalConsumed <= 0,
+    extraDays: capExtra(reach, days.length),
+    forecast,
+    maxBalance: Math.max(
+      history.openingBalance,
+      ...days.map((day) => day.balance),
+      0,
+    ),
+    maxConsumed: Math.max(0, ...days.map((day) => day.consumed)),
+    mode: "credit",
+    openingBalance: history.openingBalance,
+    resetsAt,
+    resetText:
+      resetsAt === undefined ? undefined : formatUtcDay(resetsAt, locale),
+    series,
+    totalConsumedText: formatCredits(totalConsumed, locale),
+  };
+}
+
+/**
+ * The days by UTC date, oldest first, through today; the plot runs on to
+ * the period's end, which `endTime` names for the billing period.
+ */
+export function deriveFeatureBurndown(
+  history: FeatureUsageHistory,
+  { locale }: DeriveFeatureBurndownOptions,
+): FeatureBurndownView {
+  const days = [...history.days]
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map((day): FeatureBurndownDay => ({
+      date: day.date,
+      dateText: formatUtcDay(day.date, locale),
+      periodToDate: day.periodToDate,
+      periodToDateText: formatNumber(day.periodToDate, locale),
+      usage: day.usage,
+      usageText: formatNumber(day.usage, locale),
+    }));
+  const limit = history.limit ?? undefined;
+  const used = days[days.length - 1]?.periodToDate ?? 0;
+  const lastDay = days[days.length - 1]?.date;
+  const resetsAt =
+    lastDay === undefined
+      ? undefined
+      : futureDate(history.endTime, new Date(lastDay.getTime() + DAY_MS - 1));
+
+  return {
+    days,
+    empty: days.every((day) => day.usage <= 0),
+    extraDays:
+      resetsAt === undefined || lastDay === undefined
+        ? 0
+        : capExtra(daysBetween(lastDay, resetsAt) - 1, days.length),
+    limit,
+    limitText: limit === undefined ? undefined : formatNumber(limit, locale),
+    maxTotal: Math.max(limit ?? 0, ...days.map((day) => day.periodToDate), 0),
+    maxUsage: Math.max(0, ...days.map((day) => day.usage)),
+    mode: "feature",
+    overLimit: limit !== undefined && used >= limit,
+    resetsAt,
+    resetText:
+      resetsAt === undefined ? undefined : formatUtcDay(resetsAt, locale),
+    usedText: formatNumber(used, locale),
+  };
+}
+
+/**
+ * Each feature that drew in the window, heaviest first, the lightest folded
+ * into "Other" past `BURNDOWN_SERIES_LIMIT`. Feature order is by total over
+ * the window, so a feature keeps its colour from day to day.
+ */
+function creditSeries(
+  days: CreditUsageHistory["days"],
+  groupBy: BurndownGroupBy,
+): BurndownSeries[] {
+  if (groupBy === "none") {
+    return [{ key: "total", name: null, other: false, slot: 0 }];
+  }
+  const totals = new Map<string, { amount: number; name: string }>();
+  let unsplit = false;
+  for (const day of days) {
+    let named = 0;
+    for (const part of day.byFeature) {
+      const held = totals.get(part.featureId);
+      totals.set(part.featureId, {
+        amount: (held?.amount ?? 0) + part.amount,
+        name: part.featureName,
+      });
+      named += part.amount;
+    }
+    if (day.consumed - named > 1e-9) {
+      unsplit = true;
+    }
+  }
+  const ranked = [...totals.entries()]
+    .filter(([, total]) => total.amount > 0)
+    .sort(
+      ([aId, a], [bId, b]) => b.amount - a.amount || aId.localeCompare(bId),
+    );
+  const fold = ranked.length > BURNDOWN_SERIES_LIMIT + 1 || unsplit;
+  const shown = fold ? ranked.slice(0, BURNDOWN_SERIES_LIMIT) : ranked;
+  const series: BurndownSeries[] = shown.map(([key, total], slot) => ({
+    key,
+    name: total.name,
+    other: false,
+    slot,
+  }));
+  if (fold) {
+    series.push({
+      key: "other",
+      name: null,
+      other: true,
+      slot: BURNDOWN_SERIES_LIMIT,
+    });
+  }
+  return series;
+}
+
+/** "Nov 9", for a date the server bucketed in UTC. */
+export function formatUtcDay(date: Date, locale: string): string {
+  return formatDate(date, locale, {
+    month: "short",
+    timeZone: "UTC",
+    year: undefined,
+  });
+}
+
+function futureDate(
+  date: Date | null | undefined,
+  after: Date,
+): Date | undefined {
+  const usable = usableDate(date);
+  return usable !== undefined && usable.getTime() > after.getTime()
+    ? usable
+    : undefined;
+}
+
+function startOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
+  );
+}
+
+function daysBetween(from: Date, to: Date): number {
+  return Math.max(0, Math.ceil((to.getTime() - from.getTime()) / DAY_MS));
+}
+
+function capExtra(reach: number, plotted: number): number {
+  return Math.max(0, Math.min(reach, Math.max(FORECAST_WINDOW_DAYS, plotted)));
+}
+
+/** A rate to two significant places past the point, so "12.33" not "12.333…". */
+function roundRate(rate: number): number {
+  return rate >= 1 ? Math.round(rate * 100) / 100 : Number(rate.toPrecision(2));
+}

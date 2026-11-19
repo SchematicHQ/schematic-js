@@ -14,9 +14,11 @@ import type {
   CreditGrant,
   CreditLedgerEntry,
   CreditOverdraft,
+  CreditUsageHistory,
   CreditUserUsage,
   Discount,
   FeatureUsage,
+  FeatureUsageHistory,
   FeatureUserUsage,
   Invoice,
   InvoicePage,
@@ -554,6 +556,85 @@ export function companyCatalog(overrides: Partial<Catalog> = {}): Catalog {
     },
     plans: [],
     preventSelfServiceDowngrade: false,
+    ...overrides,
+  };
+}
+
+/** UTC midnight `days` from `NOW`'s UTC day. */
+export const utcDayFromNow = (days: number): Date =>
+  new Date(
+    Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate() + days),
+  );
+
+const BURN_FEATURES = [
+  { featureId: "feat_video", featureName: "Video generation", share: 0.6 },
+  { featureId: "feat_chat", featureName: "Chat", share: 0.3 },
+  { featureId: "feat_search", featureName: "Search", share: 0.1 },
+];
+
+/**
+ * AI credits over a billing period that began 14 days ago with a 1,000
+ * credit plan grant and resets in 10: `burn` credits a day, split across
+ * three features. At the default 30 the balance outlasts the reset.
+ */
+export function creditUsageHistory({
+  burn = 30,
+  ...overrides
+}: Partial<CreditUsageHistory> & { burn?: number } = {}): CreditUsageHistory {
+  const opening = 1000;
+  let balance = opening;
+  const days = Array.from({ length: 15 }, (_, i) => {
+    const consumed = i === 14 ? burn / 2 : burn;
+    balance -= consumed;
+    return {
+      balance,
+      byFeature: BURN_FEATURES.map(({ share, ...feature }) => ({
+        ...feature,
+        amount: consumed * share,
+      })),
+      consumed,
+      date: utcDayFromNow(i - 14),
+    };
+  });
+  return {
+    creditId: "bcr_ai",
+    days,
+    endTime: NOW,
+    events: [
+      {
+        amount: opening,
+        eventAt: utcDayFromNow(-14),
+        grantReason: "plan",
+        kind: "grant",
+      },
+    ],
+    external: false,
+    openingBalance: 0,
+    resetsAt: utcDayFromNow(10),
+    startTime: utcDayFromNow(-14),
+    ...overrides,
+  };
+}
+
+/**
+ * API calls over a month that began 20 days ago, 40 a day against a limit
+ * of 1,000, through today.
+ */
+export function featureUsageHistory(
+  overrides: Partial<FeatureUsageHistory> = {},
+): FeatureUsageHistory {
+  let total = 0;
+  const days = Array.from({ length: 21 }, (_, i) => {
+    const usage = i % 7 === 5 ? 0 : 40;
+    total += usage;
+    return { date: utcDayFromNow(i - 20), periodToDate: total, usage };
+  });
+  return {
+    days,
+    endTime: utcDayFromNow(11),
+    featureId: "feat_api",
+    limit: 1000,
+    startTime: utcDayFromNow(-20),
     ...overrides,
   };
 }

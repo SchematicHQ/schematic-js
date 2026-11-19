@@ -1,0 +1,230 @@
+import {
+  BillingDataProvider,
+  type BillingData,
+  type CreditUsageHistory,
+  type FeatureUsageHistory,
+} from "@schematichq/schematic-react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { vi } from "vitest";
+
+import { CreditBurndown, type CreditBurndownProps } from "./CreditBurndown";
+import {
+  NOW,
+  creditBalance,
+  creditUsageHistory,
+  featureUsage,
+  featureUsageHistory,
+} from "./fixtures/builders";
+
+const L = "en-US";
+
+function renderBurndown(
+  props: CreditBurndownProps,
+  {
+    credit,
+    data = {},
+    feature,
+  }: {
+    credit?: CreditUsageHistory;
+    data?: BillingData;
+    feature?: FeatureUsageHistory;
+  } = {},
+) {
+  return render(
+    <BillingDataProvider
+      creditUsageHistory={credit === undefined ? undefined : { bcr_ai: credit }}
+      data={data}
+      featureUsageHistory={
+        feature === undefined ? undefined : { feat_api: feature }
+      }
+    >
+      <CreditBurndown locale={L} {...props} />
+    </BillingDataProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("CreditBurndown, a credit", () => {
+  test("is a chart-shaped skeleton while it loads", () => {
+    const { container } = renderBurndown({ creditId: "bcr_ai" });
+    expect(
+      screen.getByText("Loading usage history").closest("[data-state]"),
+    ).toHaveAttribute("data-state", "pending");
+    expect(
+      container.querySelector(".schematic-credit-burndown__skeleton-plot"),
+    ).not.toBeNull();
+  });
+
+  test("plots the balance, the draws by feature, and a forecast past the reset", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      {
+        credit: creditUsageHistory(),
+        data: {
+          creditBalances: [
+            creditBalance({ creditId: "bcr_ai", creditName: "AI credit" }),
+          ],
+        },
+      },
+    );
+    expect(
+      screen.getByRole("heading", { name: "Credit burndown" }),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__name"),
+    ).toHaveTextContent("AI credits");
+    expect(
+      container.querySelectorAll(".schematic-credit-burndown__bar"),
+    ).toHaveLength(45);
+    expect(
+      container.querySelector(".schematic-credit-burndown__forecast"),
+    ).not.toBeNull();
+    expect(
+      screen.getByText("At this rate you have enough until the Aug 31 reset."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("A 7-day linear estimate of about 27.86 a day."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("listitem").map((item) => item.textContent),
+    ).toEqual(["Video generation", "Chat", "Search"]);
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.queryByText("Add credits")).toBeNull();
+  });
+
+  test("warns, and offers more, when the forecast runs out before the reset", () => {
+    const onAddCredits = vi.fn();
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai", onAddCredits },
+      { credit: creditUsageHistory({ burn: 60 }) },
+    );
+    expect(
+      container.querySelector(".schematic-credit-burndown__caption--warning"),
+    ).toHaveTextContent(
+      "At this rate you run out around Aug 23, before the Aug 31 reset.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(onAddCredits).toHaveBeenCalledOnce();
+  });
+
+  test("links to add credits when given a URL", () => {
+    renderBurndown(
+      { addCreditsUrl: "/credits", creditId: "bcr_ai" },
+      { credit: creditUsageHistory({ burn: 60 }) },
+    );
+    expect(screen.getByRole("link", { name: "Add credits" })).toHaveAttribute(
+      "href",
+      "/credits",
+    );
+  });
+
+  test("draws one series with no legend when not grouped, and hides the forecast on request", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai", groupBy: "none", showForecast: false },
+      { credit: creditUsageHistory({ burn: 60 }) },
+    );
+    expect(
+      container.querySelectorAll(".schematic-credit-burndown__bar"),
+    ).toHaveLength(15);
+    expect(
+      container.querySelector(".schematic-credit-burndown__legend"),
+    ).toBeNull();
+    expect(
+      container.querySelector(".schematic-credit-burndown__forecast"),
+    ).toBeNull();
+    expect(screen.queryByText(/At this rate/)).toBeNull();
+  });
+
+  test("says there was no usage", () => {
+    renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: creditUsageHistory({ burn: 0 }) },
+    );
+    expect(screen.getByText("No usage this period")).toBeInTheDocument();
+  });
+
+  test("renders nothing for a credit on the provider's ledger", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: creditUsageHistory({ days: [], external: true }) },
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  test("shows a day's numbers on hover and keeps them in a table", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: creditUsageHistory() },
+    );
+    const chart = screen.getByRole("group", {
+      name: "Usage by day, Aug 7 to Aug 31",
+    });
+    fireEvent.focus(chart);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Aug 21");
+    expect(tip).toHaveTextContent("Balance565");
+    fireEvent.keyDown(chart, { key: "ArrowLeft" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Aug 20");
+    fireEvent.blur(chart);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(15);
+  });
+});
+
+describe("CreditBurndown, a feature", () => {
+  test("plots usage against the limit, to the period's end", () => {
+    const { container } = renderBurndown(
+      { featureId: "feat_api" },
+      {
+        data: {
+          featureUsage: [
+            featureUsage({ featureId: "feat_api", featureName: "API calls" }),
+          ],
+        },
+        feature: featureUsageHistory(),
+      },
+    );
+    expect(
+      screen.getByRole("heading", { name: "Usage history" }),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__name"),
+    ).toHaveTextContent("API calls");
+    expect(
+      container.querySelector(".schematic-credit-burndown__limit"),
+    ).not.toBeNull();
+    expect(screen.getByText("720 of 1,000 used")).toBeInTheDocument();
+    expect(screen.getByText("Resets Sep 1")).toBeInTheDocument();
+  });
+
+  test("warns at the limit", () => {
+    const { container } = renderBurndown(
+      { featureId: "feat_api" },
+      { feature: featureUsageHistory({ limit: 500 }) },
+    );
+    expect(
+      container.querySelector(".schematic-credit-burndown__caption--warning"),
+    ).toHaveTextContent("720 of 500 used · Limit reached");
+    expect(
+      container.querySelector(".schematic-credit-burndown__limit--reached"),
+    ).not.toBeNull();
+  });
+
+  test("reads an unlimited feature without a limit line", () => {
+    const { container } = renderBurndown(
+      { featureId: "feat_api" },
+      { feature: featureUsageHistory({ limit: undefined }) },
+    );
+    expect(screen.getByText("720 used")).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__limit"),
+    ).toBeNull();
+  });
+});
