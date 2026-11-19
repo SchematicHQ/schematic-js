@@ -2978,6 +2978,35 @@ describe("useUsageHistory", () => {
       isPending: true,
     });
   });
+
+  it_("serves a fixture per period, pending for a period left out", () => {
+    const week = creditHistory("a");
+    const month = creditHistory("a");
+    const { result } = renderHook(
+      () =>
+        [
+          useUsageHistory({ credit: "a", period: "7d" }),
+          useUsageHistory({ credit: "a", period: "30d" }),
+          useUsageHistory({ credit: "a" }),
+        ] as const,
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <BillingDataProvider
+            creditUsageHistory={{ a: { "30d": month, "7d": week } }}
+            data={{}}
+          >
+            {children}
+          </BillingDataProvider>
+        ),
+      },
+    );
+    expect(result.current[0].data).toBe(week);
+    expect(result.current[1].data).toBe(month);
+    expect(result.current[2]).toMatchObject({
+      data: undefined,
+      isPending: true,
+    });
+  });
 });
 
 describe("useCompany", () => {
