@@ -40,19 +40,19 @@ function RunsOut() {
 <CreditBurndown featureId="feat_api_calls" period="30d" />
 ```
 
-| Prop                                | Default   | Effect                                                               |
-| ----------------------------------- | --------- | -------------------------------------------------------------------- |
-| `creditId` or `featureId`           | —         | Which credit or feature to chart; one is required.                   |
-| `period`                            | `billing` | `billing`, `30d` or `7d`.                                            |
-| `groupBy`                           | `feature` | For a credit, each day split by feature, or as one bar with `none`.  |
-| `showForecast`                      | `true`    | The projection, its dotted line, and the axis running on to its day. |
-| `showLegend`                        | `true`    | The key to the feature colours, when a day is split.                 |
-| `showHeader`                        | `true`    | The heading, with the credit or feature named beside it.             |
-| `onAddCredits`                      | —         | "Add credits", shown when the forecast runs out before the reset.    |
-| `addCreditsUrl`, `addCreditsTarget` | —         | "Add credits" links here when there is no `onAddCredits`.            |
-| `headingLevel`                      | `2`       | The heading's level.                                                 |
-| `className`, `locale`               | —         | Root class; BCP 47 tag for formatting.                               |
-| `strings`                           | —         | Copy for this element by key; wins over the provider's.              |
+| Prop                                | Default   | Effect                                                                       |
+| ----------------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `creditId` or `featureId`           | —         | Which credit or feature to chart; one is required.                           |
+| `period`                            | `billing` | `billing`, `30d` or `7d`.                                                    |
+| `groupBy`                           | `feature` | For a credit, each day split by feature, or as one bar with `none`.          |
+| `showForecast`                      | `true`    | The projection, its dotted line, and the axis running on to its day.         |
+| `showLegend`                        | `true`    | The key to the feature colours and the balance line.                         |
+| `showHeader`                        | `true`    | The heading, naming the credit or feature, with the dates plotted beside it. |
+| `onAddCredits`                      | —         | "Add credits", shown when the forecast runs out before the reset.            |
+| `addCreditsUrl`, `addCreditsTarget` | —         | "Add credits" links here when there is no `onAddCredits`.                    |
+| `headingLevel`                      | `2`       | The heading's level.                                                         |
+| `className`, `locale`               | —         | Root class; BCP 47 tag for formatting.                                       |
+| `strings`                           | —         | Copy for this element by key; wins over the provider's.                      |
 
 The chart draws each day's usage as bars, with the running line over them: the balance for a credit, the period total for a feature, its limit dashed in red. The bars take the lower part of the plot on a scale of their own, and only the line's values are labelled: where it starts, and today's, on a dot. Past today a dotted line follows the forecast, and the axis runs on to the day it lands on, in red when that comes before the reset. Hovering, or focusing the chart and pressing the arrow keys, shows a day's numbers; a visually hidden table carries all of them for screen readers. The caption gives the forecast, with its day in bold, in the warning colour with "Add credits" when a credit runs out before the reset; a feature's caption gives its usage against the limit first. A window with no usage says so. A credit kept on the billing provider's ledger renders nothing.
 

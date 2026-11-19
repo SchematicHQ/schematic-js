@@ -53,6 +53,13 @@ afterEach(() => {
 });
 
 describe("CreditBurndown, a credit", () => {
+  test("headed generically until the credit's name loads", () => {
+    renderBurndown({ creditId: "bcr_ai" }, { credit: creditUsageHistory() });
+    expect(
+      screen.getByRole("heading", { name: "Credit burndown" }),
+    ).toBeInTheDocument();
+  });
+
   test("is a chart-shaped skeleton while it loads", () => {
     const { container } = renderBurndown({ creditId: "bcr_ai" });
     expect(
@@ -76,11 +83,11 @@ describe("CreditBurndown, a credit", () => {
       },
     );
     expect(
-      screen.getByRole("heading", { name: "Credit burndown" }),
+      screen.getByRole("heading", { name: "AI credits" }),
     ).toBeInTheDocument();
     expect(
-      container.querySelector(".schematic-credit-burndown__name"),
-    ).toHaveTextContent("AI credits");
+      container.querySelector(".schematic-credit-burndown__range"),
+    ).toHaveTextContent("Aug 7 to Aug 21, 2026");
     expect(
       container.querySelectorAll(".schematic-credit-burndown__bar"),
     ).toHaveLength(45);
@@ -98,7 +105,7 @@ describe("CreditBurndown, a credit", () => {
     ).toHaveTextContent("565");
     expect(
       screen.getAllByRole("listitem").map((item) => item.textContent),
-    ).toEqual(["Video generation", "Chat", "Search"]);
+    ).toEqual(["Video generation", "Chat", "Search", "Balance"]);
     expect(
       container.querySelector(".schematic-credit-burndown__axis"),
     ).toHaveTextContent("Aug 7Aug 21Sep 5");
@@ -158,7 +165,7 @@ describe("CreditBurndown, a credit", () => {
     );
   });
 
-  test("draws one series with no legend when not grouped, and hides the forecast on request", () => {
+  test("keys only the balance when not grouped, and hides the forecast on request", () => {
     const { container } = renderBurndown(
       { creditId: "bcr_ai", groupBy: "none", showForecast: false },
       { credit: creditUsageHistory({ burn: 60 }) },
@@ -168,7 +175,7 @@ describe("CreditBurndown, a credit", () => {
     ).toHaveLength(15);
     expect(
       container.querySelector(".schematic-credit-burndown__legend"),
-    ).toBeNull();
+    ).toHaveTextContent("Balance");
     expect(
       container.querySelector(".schematic-credit-burndown__forecast"),
     ).toBeNull();
@@ -225,11 +232,11 @@ describe("CreditBurndown, a feature", () => {
       },
     );
     expect(
-      screen.getByRole("heading", { name: "Usage history" }),
+      screen.getByRole("heading", { name: "API calls" }),
     ).toBeInTheDocument();
     expect(
-      container.querySelector(".schematic-credit-burndown__name"),
-    ).toHaveTextContent("API calls");
+      container.querySelector(".schematic-credit-burndown__range"),
+    ).toHaveTextContent("Aug 1 to Aug 21, 2026");
     expect(
       container.querySelector(".schematic-credit-burndown__limit-label"),
     ).toHaveTextContent("Limit 1,000");

@@ -36,9 +36,9 @@ interface CreditBurndownCommonProps extends ElementProps {
   groupBy?: BurndownGroupBy;
   /** A credit's projected run-out from its last seven days. Default true. */
   showForecast?: boolean;
-  /** The key to the feature colours, when a day is split. Default true. */
+  /** The key to the feature colours and the balance line. Default true. */
   showLegend?: boolean;
-  /** The heading, with the credit or feature named beside it. Default true. */
+  /** The heading, naming the credit or feature, with the dates plotted. Default true. */
   showHeader?: boolean;
   /** Heading level, so the card fits the host's outline. Default 2. */
   headingLevel?: HeadingLevel;
@@ -110,9 +110,12 @@ function CreditMode({
       error={handle.error}
       hasData={view !== undefined}
       isPending={handle.isPending}
-      name={
+      onRetry={handle.refetch}
+      range={view}
+      t={t}
+      title={
         balance === undefined
-          ? undefined
+          ? t("creditBurndownHeader")
           : featureName(
               {
                 name: balance.creditName,
@@ -123,9 +126,6 @@ function CreditMode({
               locale,
             )
       }
-      onRetry={handle.refetch}
-      t={t}
-      title={t("creditBurndownHeader")}
     >
       {view !== undefined && (
         <CreditChart {...rest} showForecast={showForecast} t={t} view={view} />
@@ -160,10 +160,22 @@ function FeatureMode({
       error={handle.error}
       hasData={view !== undefined}
       isPending={handle.isPending}
-      name={feature?.featureName}
       onRetry={handle.refetch}
+      range={view}
       t={t}
-      title={t("creditBurndownFeatureHeader")}
+      title={
+        feature === undefined
+          ? t("creditBurndownFeatureHeader")
+          : featureName(
+              {
+                name: feature.featureName,
+                pluralName: feature.featurePluralName,
+                singularName: feature.featureSingularName,
+              },
+              2,
+              locale,
+            )
+      }
     >
       {view !== undefined && (
         <FeatureChart showForecast={showForecast} t={t} view={view} />
@@ -179,8 +191,8 @@ function Frame({
   hasData,
   headingLevel = 2,
   isPending,
-  name,
   onRetry,
+  range,
   showHeader = true,
   t,
   title,
@@ -189,7 +201,7 @@ function Frame({
   error: Error | undefined;
   hasData: boolean;
   isPending: boolean;
-  name: string | undefined;
+  range: { rangeEndText: string; rangeStartText: string } | undefined;
   onRetry: () => void;
   t: Translator;
   title: string;
@@ -217,9 +229,12 @@ function Frame({
       {showHeader && (
         <div className="schematic-header">
           <Heading className="schematic-header__title">{title}</Heading>
-          {name !== undefined && (
-            <span className="schematic-muted schematic-small schematic-credit-burndown__name">
-              {name}
+          {range !== undefined && range.rangeStartText !== "" && (
+            <span className="schematic-muted schematic-small schematic-credit-burndown__range">
+              {t("creditBurndownRange", {
+                end: range.rangeEndText,
+                start: range.rangeStartText,
+              })}
             </span>
           )}
         </div>
@@ -423,8 +438,8 @@ function CreditChart({
                 )}
                 height={height}
                 key={segment.seriesKey}
-                width={0.7}
-                x={i + 0.15}
+                width={0.8}
+                x={i + 0.1}
                 y={100 - base}
               />
             );
@@ -438,9 +453,9 @@ function CreditChart({
           />
         )}
       </Plot>
-      {showLegend && series.length > 1 && (
+      {showLegend && (
         <ul className="schematic-credit-burndown__legend">
-          {series.map((one) => (
+          {(series.length > 1 ? series : []).map((one) => (
             <li
               className="schematic-credit-burndown__legend-item"
               key={one.key}
@@ -452,6 +467,13 @@ function CreditChart({
               {seriesName(one)}
             </li>
           ))}
+          <li className="schematic-credit-burndown__legend-item">
+            <span
+              aria-hidden="true"
+              className="schematic-credit-burndown__swatch schematic-credit-burndown__swatch--line"
+            />
+            {t("creditBurndownBalance")}
+          </li>
         </ul>
       )}
       {view.empty ? (
@@ -608,8 +630,8 @@ function FeatureChart({
               className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
               height={height}
               key={day.date.getTime()}
-              width={0.7}
-              x={i + 0.15}
+              width={0.8}
+              x={i + 0.1}
               y={100 - height}
             />
           );

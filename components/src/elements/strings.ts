@@ -263,6 +263,7 @@ export type ElementStrings = {
   creditBurndownResets: string;
   creditBurndownChartLabel: string;
   creditBurndownColumnDate: string;
+  creditBurndownRange: string;
 
   planManagerLoading: string;
   planManagerError: string;
@@ -832,6 +833,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownResets: "Resets {{date}}",
   creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
   creditBurndownColumnDate: "Date",
+  creditBurndownRange: "{{start}} to {{end}}",
 
   planManagerLoading: "Loading your plan",
   planManagerError: "There was a problem retrieving your plan.",

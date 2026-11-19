@@ -165,6 +165,7 @@ const KEYS = [
   "creditBurndownLoading",
   "creditBurndownOther",
   "creditBurndownPeriodTotal",
+  "creditBurndownRange",
   "creditBurndownRemoved",
   "creditBurndownResets",
   "creditBurndownTotal",

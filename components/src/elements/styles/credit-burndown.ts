@@ -4,7 +4,7 @@ export const creditBurndownCss = `
   flex-direction: column;
 }
 
-.schematic-credit-burndown__name {
+.schematic-credit-burndown__range {
   text-align: end;
 }
 
@@ -92,7 +92,7 @@ export const creditBurndownCss = `
 
 .schematic-credit-burndown__plot {
   display: block;
-  height: 10rem;
+  height: 12.5rem;
   overflow: visible;
   width: 100%;
 }
@@ -260,6 +260,13 @@ export const creditBurndownCss = `
   width: 0.625rem;
 }
 
+.schematic-credit-burndown__swatch--line {
+  background: var(--schematic-accent);
+  border-radius: 1px;
+  height: 2px;
+  width: 0.875rem;
+}
+
 .schematic-credit-burndown__caption {
   margin: calc(var(--schematic-space) / 2) 0 0;
 }
@@ -275,7 +282,7 @@ export const creditBurndownCss = `
 }
 
 .schematic-credit-burndown__skeleton-plot {
-  height: 10rem;
+  height: 12.5rem;
   width: 100%;
 }
 

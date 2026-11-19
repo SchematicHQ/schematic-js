@@ -74,6 +74,10 @@ export type CreditBurndownForecast =
 export interface CreditBurndownView {
   mode: "credit";
   days: CreditBurndownDay[];
+  /** "Oct 30", the first day plotted. */
+  rangeStartText: string;
+  /** "Nov 19, 2026", today, with its year. */
+  rangeEndText: string;
   /**
    * Day slots plotted after today, so the axis reaches the forecast's zero.
    * Never more than the days already plotted, or seven.
@@ -122,6 +126,9 @@ export interface FeatureBurndownForecast {
 export interface FeatureBurndownView {
   mode: "feature";
   days: FeatureBurndownDay[];
+  /** As for credits: the first day plotted, and today with its year. */
+  rangeStartText: string;
+  rangeEndText: string;
   /** Day slots plotted after today, to the forecast's limit day; capped as for credits. */
   extraDays: number;
   /** The axis's last label: the limit day when the axis reaches it. */
@@ -258,6 +265,8 @@ export function deriveCreditBurndown(
 
   return {
     days,
+    rangeStartText: days[0]?.dateText ?? "",
+    rangeEndText: formatUtcDay(today, locale, { withYear: true }),
     empty: totalConsumed <= 0,
     endText: endLabel(
       days,
@@ -341,6 +350,11 @@ export function deriveFeatureBurndown(
 
   return {
     days,
+    rangeStartText: days[0]?.dateText ?? "",
+    rangeEndText:
+      lastDay === undefined
+        ? ""
+        : formatUtcDay(lastDay, locale, { withYear: true }),
     empty: days.every((day) => day.usage <= 0),
     endText: endLabel(
       days,
@@ -416,12 +430,16 @@ function creditSeries(
   return series;
 }
 
-/** "Nov 9", for a date the server bucketed in UTC. */
-export function formatUtcDay(date: Date, locale: string): string {
+/** "Nov 9", or "Nov 9, 2026" `withYear`, for a date the server bucketed in UTC. */
+export function formatUtcDay(
+  date: Date,
+  locale: string,
+  { withYear = false }: { withYear?: boolean } = {},
+): string {
   return formatDate(date, locale, {
     month: "short",
     timeZone: "UTC",
-    year: undefined,
+    year: withYear ? "numeric" : undefined,
   });
 }
 
