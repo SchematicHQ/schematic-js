@@ -26,8 +26,10 @@ import type {
   CreditLedgerQuery,
   CreditOverdraft,
   CreditOverdraftUpdate,
+  CreditUsageHistory,
   CreditUserUsage,
   FeatureUsage,
+  FeatureUsageHistory,
   FeatureUserUsage,
   InvoicePage,
   InvoiceQuery,
@@ -37,6 +39,9 @@ import type {
   TaxId,
   TaxIdInput,
   UpcomingInvoice,
+  UsageHistory,
+  UsageHistoryParams,
+  UsageHistoryPeriod,
 } from "./contract";
 import {
   CheckoutDraft,
@@ -47,6 +52,7 @@ import {
   normalizeCatalogQuery,
   normalizeCreditLedgerQuery,
   normalizeInvoiceQuery,
+  normalizeUsageHistoryParams,
 } from "./contract";
 import {
   actionsOf,
@@ -61,8 +67,8 @@ import { hashKey } from "./store";
  * report pending on the server and load on the client. `useCatalog`,
  * `useInvoices`, `useUpcomingInvoice`, `usePaymentMethods`, `useFeatureUsage`,
  * `useFeatureUserUsage`, `useCreditBalances`, `useCreditLedger`, `useCreditUserUsage`,
- * `useCompany`, `useTaxIds` and `useOverageLimit` so far; the other resource
- * hooks ship with their elements.
+ * `useUsageHistory`, `useCompany`, `useTaxIds` and `useOverageLimit` so far; the
+ * other resource hooks ship with their elements.
  */
 
 /** The same object until the hash of `params` changes. */
@@ -415,6 +421,40 @@ export function useCreditUserUsage(
   const getSnapshot = useCallback(
     () => source.creditUserUsage(creditId),
     [creditId, source],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+/**
+ * One credit's balance and consumption by UTC day, or one event-based
+ * feature's usage by UTC day, over `period` (`billing` when omitted). For a
+ * credit, `billing` spans its live grants; for a feature, its current metric
+ * period. A feature the company has no event-based entitlement to fails with
+ * a 404.
+ */
+export function useUsageHistory(options: {
+  credit: string;
+  period?: UsageHistoryPeriod;
+}): ResourceHandle<CreditUsageHistory>;
+export function useUsageHistory(options: {
+  feature: string;
+  period?: UsageHistoryPeriod;
+}): ResourceHandle<FeatureUsageHistory>;
+export function useUsageHistory(
+  options: UsageHistoryParams,
+): ResourceHandle<UsageHistory>;
+export function useUsageHistory(
+  options: UsageHistoryParams,
+): ResourceHandle<UsageHistory> {
+  const source = useBillingDataSource();
+  const params = useStableParams(normalizeUsageHistoryParams(options));
+  const subscribe = useCallback(
+    (listener: () => void) => source.subscribeUsageHistory(params, listener),
+    [params, source],
+  );
+  const getSnapshot = useCallback(
+    () => source.usageHistory(params),
+    [params, source],
   );
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
