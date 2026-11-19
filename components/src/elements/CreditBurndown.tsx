@@ -24,7 +24,7 @@ import {
   type CreditBurndownView,
   type FeatureBurndownView,
 } from "./model";
-import type { Translator } from "./strings";
+import type { StringKey, Translator } from "./strings";
 
 interface CreditBurndownCommonProps extends ElementProps {
   /** `billing` (the default), `30d` or `7d`. */
@@ -137,6 +137,7 @@ function CreditMode({
 function FeatureMode({
   featureId,
   period,
+  showForecast = true,
   ...rest
 }: CreditBurndownCommonProps & { featureId: string }) {
   const handle = useUsageHistory({ feature: featureId, period });
@@ -164,7 +165,9 @@ function FeatureMode({
       t={t}
       title={t("creditBurndownFeatureHeader")}
     >
-      {view !== undefined && <FeatureChart t={t} view={view} />}
+      {view !== undefined && (
+        <FeatureChart showForecast={showForecast} t={t} view={view} />
+      )}
     </Frame>
   );
 }
@@ -232,6 +235,56 @@ interface Column {
   lines: { label: string; value: string; slot?: string }[];
 }
 
+/** A labelled point over the plot, in plot units (x in days, y 0–100). */
+interface Marker {
+  dot?: boolean;
+  label: string;
+  x: number;
+  y: number;
+}
+
+/** The share of the plot's height the tallest bar takes, under the line. */
+const BAR_SHARE = 0.55;
+
+/** Past this share of the width, a marker's label ends at its point. */
+const END_ZONE = 0.85;
+
+/** Today's axis label is left out when it would crowd the last one. */
+const LABEL_GAP = 0.25;
+
+/** Stand-ins for the bold parts of a caption, swapped back after `t`. */
+const BOLD_OPEN = "\uE000";
+const BOLD_CLOSE = "\uE001";
+
+/**
+ * A sentence from `t` with each value in `bold` set in `<strong>`. The values
+ * go through `t` wrapped in private-use marks, so a translation can move them.
+ */
+function rich(
+  t: Translator,
+  key: StringKey,
+  vars: Record<string, string | undefined>,
+  bold: string[],
+): React.ReactNode {
+  const marked = Object.fromEntries(
+    Object.entries(vars).map(([name, value]) => [
+      name,
+      bold.includes(name) && value !== undefined
+        ? `${BOLD_OPEN}${value}${BOLD_CLOSE}`
+        : value,
+    ]),
+  );
+  return t(key, marked)
+    .split(new RegExp(`(${BOLD_OPEN}[^${BOLD_CLOSE}]*${BOLD_CLOSE})`))
+    .map((part, i) =>
+      part.startsWith(BOLD_OPEN) ? (
+        <strong key={i}>{part.slice(1, -1)}</strong>
+      ) : (
+        part
+      ),
+    );
+}
+
 function CreditChart({
   addCreditsTarget,
   addCreditsUrl,
@@ -245,26 +298,49 @@ function CreditChart({
   t: Translator;
   view: CreditBurndownView;
 }) {
-  const { days, extraDays, forecast, series } = view;
+  const { days, forecast, series } = view;
+  const extraDays = showForecast ? view.extraDays : 0;
   const slots = days.length + extraDays;
-  const balanceTop = niceTop(view.maxBalance);
-  const barTop = niceTop(view.maxConsumed);
+  const lineTop = headroom(view.maxBalance);
+  const barTop = view.maxConsumed > 0 ? view.maxConsumed / BAR_SHARE : 1;
   const seriesName = (one: BurndownSeries): string =>
     one.name ?? t(one.other ? "creditBurndownOther" : "creditBurndownTotal");
   const byKey = new Map(series.map((one) => [one.key, one]));
+  const last = days[days.length - 1];
 
-  const balancePoints = [
-    `0,${yOf(view.openingBalance, balanceTop)}`,
-    ...days.map((day, i) => `${i + 0.5},${yOf(day.balance, balanceTop)}`),
-  ].join(" ");
+  // A window that opens on its first grant starts the line at that day, not
+  // at the empty balance before it.
+  const fromOpening = view.openingBalance > 0 || days.length === 0;
+  const linePoints = [
+    ...(fromOpening ? [[0, view.openingBalance] as const] : []),
+    ...days.map((day, i) => [i + 0.5, day.balance] as const),
+  ];
+  const points = linePoints
+    .map(([x, value]) => `${x},${yOf(value, lineTop)}`)
+    .join(" ");
 
   let forecastPoints: string | undefined;
-  if (showForecast && forecast?.kind === "runsOut" && days.length > 0) {
-    const last = days.length - 0.5;
-    const span = Math.min(forecast.daysLeft, slots - last);
-    const end =
-      (days[days.length - 1]?.balance ?? 0) - forecast.ratePerDay * span;
-    forecastPoints = `${last},${yOf(days[days.length - 1]?.balance ?? 0, balanceTop)} ${last + span},${yOf(Math.max(0, end), balanceTop)}`;
+  if (showForecast && forecast?.kind === "runsOut" && last !== undefined) {
+    const from = days.length - 0.5;
+    const span = Math.min(forecast.daysLeft, slots - from);
+    const end = Math.max(0, last.balance - forecast.ratePerDay * span);
+    forecastPoints = `${from},${yOf(last.balance, lineTop)} ${from + span},${yOf(end, lineTop)}`;
+  }
+
+  const first = linePoints[0];
+  const markers: Marker[] = [];
+  if (first !== undefined && last !== undefined) {
+    markers.push({
+      label: fromOpening ? view.openingBalanceText : days[0].balanceText,
+      x: first[0],
+      y: yOf(first[1], lineTop),
+    });
+    markers.push({
+      dot: true,
+      label: last.balanceText,
+      x: days.length - 0.5,
+      y: yOf(last.balance, lineTop),
+    });
   }
 
   const columns: Column[] = days.map((day) => ({
@@ -294,55 +370,43 @@ function CreditChart({
     <>
       <Plot
         columns={columns}
-        endText={view.resetText ?? days[days.length - 1]?.dateText ?? ""}
+        endText={showForecast ? view.endText : (last?.dateText ?? "")}
+        endWarn={showForecast && view.endWarn}
         extraDays={extraDays}
-        lower={{
-          label: t("creditBurndownUsedPerDay"),
-          top: barTop,
-          content: days.map((day, i) => {
-            let base = 0;
-            return day.segments.map((segment) => {
-              const one = byKey.get(segment.seriesKey);
-              const height = (segment.amount / barTop) * 100;
-              base += height;
-              return (
-                <rect
-                  className={cx(
-                    "schematic-credit-burndown__bar",
-                    one !== undefined &&
-                      `schematic-credit-burndown__bar--${slotClass(one)}`,
-                  )}
-                  height={height}
-                  key={segment.seriesKey}
-                  width={0.7}
-                  x={i + 0.15}
-                  y={100 - base}
-                />
-              );
-            });
-          }),
-        }}
+        markers={markers}
         startText={days[0]?.dateText ?? ""}
         t={t}
-        upper={{
-          label: t("creditBurndownBalance"),
-          top: balanceTop,
-          content: (
-            <>
-              <polyline
-                className="schematic-credit-burndown__line"
-                points={balancePoints}
+      >
+        {days.map((day, i) => {
+          let base = 0;
+          return day.segments.map((segment) => {
+            const one = byKey.get(segment.seriesKey);
+            const height = (segment.amount / barTop) * 100;
+            base += height;
+            return (
+              <rect
+                className={cx(
+                  "schematic-credit-burndown__bar",
+                  one !== undefined &&
+                    `schematic-credit-burndown__bar--${slotClass(one)}`,
+                )}
+                height={height}
+                key={segment.seriesKey}
+                width={0.7}
+                x={i + 0.15}
+                y={100 - base}
               />
-              {forecastPoints !== undefined && (
-                <polyline
-                  className="schematic-credit-burndown__forecast"
-                  points={forecastPoints}
-                />
-              )}
-            </>
-          ),
-        }}
-      />
+            );
+          });
+        })}
+        <polyline className="schematic-credit-burndown__line" points={points} />
+        {forecastPoints !== undefined && (
+          <polyline
+            className="schematic-credit-burndown__forecast"
+            points={forecastPoints}
+          />
+        )}
+      </Plot>
       {showLegend && series.length > 1 && (
         <ul className="schematic-credit-burndown__legend">
           {series.map((one) => (
@@ -366,41 +430,44 @@ function CreditChart({
       ) : (
         showForecast &&
         forecast !== null && (
-          <div
+          <p
             className={cx(
               "schematic-small",
               "schematic-credit-burndown__caption",
               warn && "schematic-credit-burndown__caption--warning",
             )}
           >
-            <p className="schematic-credit-burndown__forecast-text">
-              {forecast.kind === "depleted"
-                ? t("creditBurndownDepleted")
-                : forecast.beforeReset
-                  ? t("creditBurndownForecastBeforeReset", {
-                      date: forecast.zeroText,
-                      reset: view.resetText,
-                    })
-                  : view.resetText !== undefined
-                    ? t("creditBurndownForecastAfterReset", {
-                        reset: view.resetText,
-                      })
-                    : t("creditBurndownForecast", { date: forecast.zeroText })}
-              {warn && (
-                <AddCredits
-                  label={t("creditBurndownAddCredits")}
-                  onAddCredits={onAddCredits}
-                  target={addCreditsTarget}
-                  url={addCreditsUrl}
-                />
-              )}
-            </p>
-            {forecast.kind === "runsOut" && (
-              <p className="schematic-muted schematic-credit-burndown__note">
-                {t("creditBurndownForecastNote", { rate: forecast.rateText })}
-              </p>
+            {forecast.kind === "depleted"
+              ? t("creditBurndownDepleted")
+              : forecast.beforeReset
+                ? rich(
+                    t,
+                    "creditBurndownForecastBeforeReset",
+                    { date: forecast.zeroText, reset: view.resetText },
+                    ["date"],
+                  )
+                : view.resetText !== undefined
+                  ? rich(
+                      t,
+                      "creditBurndownForecastAfterReset",
+                      { reset: view.resetText },
+                      ["reset"],
+                    )
+                  : rich(
+                      t,
+                      "creditBurndownForecast",
+                      { date: forecast.zeroText },
+                      ["date"],
+                    )}
+            {warn && (
+              <AddCredits
+                label={t("creditBurndownAddCredits")}
+                onAddCredits={onAddCredits}
+                target={addCreditsTarget}
+                url={addCreditsUrl}
+              />
             )}
-          </div>
+          </p>
         )
       )}
     </>
@@ -408,18 +475,44 @@ function CreditChart({
 }
 
 function FeatureChart({
+  showForecast,
   t,
   view,
 }: {
+  showForecast: boolean;
   t: Translator;
   view: FeatureBurndownView;
 }) {
-  const { days, extraDays } = view;
-  const totalTop = niceTop(view.maxTotal);
-  const usageTop = niceTop(view.maxUsage);
+  const { days, forecast } = view;
+  const extraDays = showForecast ? view.extraDays : 0;
+  const slots = days.length + extraDays;
+  const lineTop = headroom(view.maxTotal);
+  const barTop = view.maxUsage > 0 ? view.maxUsage / BAR_SHARE : 1;
+  const last = days[days.length - 1];
   const points = days
-    .map((day, i) => `${i + 0.5},${yOf(day.periodToDate, totalTop)}`)
+    .map((day, i) => `${i + 0.5},${yOf(day.periodToDate, lineTop)}`)
     .join(" ");
+
+  let forecastPoints: string | undefined;
+  if (showForecast && forecast !== null && last !== undefined) {
+    const from = days.length - 0.5;
+    const span = Math.min(forecast.daysLeft + 0.5, slots - from);
+    const end = last.periodToDate + forecast.ratePerDay * span;
+    forecastPoints = `${from},${yOf(last.periodToDate, lineTop)} ${from + span},${yOf(Math.min(end, view.limit ?? end), lineTop)}`;
+  }
+
+  const markers: Marker[] =
+    last === undefined
+      ? []
+      : [
+          {
+            dot: true,
+            label: last.periodToDateText,
+            x: days.length - 0.5,
+            y: yOf(last.periodToDate, lineTop),
+          },
+        ];
+
   const columns: Column[] = days.map((day) => ({
     dateText: day.dateText,
     lines: [
@@ -427,114 +520,131 @@ function FeatureChart({
       { label: t("creditBurndownUsedPerDay"), value: day.usageText },
     ],
   }));
-  const slots = days.length + extraDays;
+
+  const sentences: React.ReactNode[] = [
+    view.empty
+      ? t("creditBurndownEmpty")
+      : view.limitText === undefined
+        ? t("creditBurndownFeatureUsedUnlimited", { used: view.usedText })
+        : t("creditBurndownFeatureUsed", {
+            limit: view.limitText,
+            used: view.usedText,
+          }),
+  ];
+  if (view.overLimit) {
+    sentences.push(t("creditBurndownLimitReached"));
+  } else if (showForecast && forecast !== null) {
+    sentences.push(
+      forecast.beforeReset
+        ? rich(
+            t,
+            "creditBurndownFeatureForecastBeforeReset",
+            { date: forecast.reachText, reset: view.resetText },
+            ["date"],
+          )
+        : rich(
+            t,
+            "creditBurndownFeatureForecast",
+            { date: forecast.reachText },
+            ["date"],
+          ),
+    );
+  }
 
   return (
     <>
       <Plot
         columns={columns}
-        endText={view.resetText ?? days[days.length - 1]?.dateText ?? ""}
+        endText={showForecast ? view.endText : (last?.dateText ?? "")}
+        endWarn={showForecast && view.endWarn}
         extraDays={extraDays}
-        lower={{
-          label: t("creditBurndownUsedPerDay"),
-          top: usageTop,
-          content: days.map((day, i) => {
-            const height = (day.usage / usageTop) * 100;
-            return (
-              <rect
-                className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
-                height={height}
-                key={day.date.getTime()}
-                width={0.7}
-                x={i + 0.15}
-                y={100 - height}
-              />
-            );
-          }),
-        }}
+        limit={
+          view.limit === undefined || view.limitText === undefined
+            ? undefined
+            : {
+                label: t("creditBurndownLimit", { limit: view.limitText }),
+                y: yOf(view.limit, lineTop),
+              }
+        }
+        markers={markers}
         startText={days[0]?.dateText ?? ""}
         t={t}
-        upper={{
-          label: t("creditBurndownPeriodTotal"),
-          top: totalTop,
-          content: (
-            <>
-              {view.limit !== undefined && (
-                <line
-                  className={cx(
-                    "schematic-credit-burndown__limit",
-                    view.overLimit &&
-                      "schematic-credit-burndown__limit--reached",
-                  )}
-                  x1={0}
-                  x2={slots}
-                  y1={yOf(view.limit, totalTop)}
-                  y2={yOf(view.limit, totalTop)}
-                />
-              )}
-              <polyline
-                className="schematic-credit-burndown__line"
-                points={points}
-              />
-            </>
-          ),
-        }}
-      />
-      <div
+      >
+        {days.map((day, i) => {
+          const height = (day.usage / barTop) * 100;
+          return (
+            <rect
+              className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
+              height={height}
+              key={day.date.getTime()}
+              width={0.7}
+              x={i + 0.15}
+              y={100 - height}
+            />
+          );
+        })}
+        {view.limit !== undefined && (
+          <line
+            className="schematic-credit-burndown__limit"
+            x1={0}
+            x2={slots}
+            y1={yOf(view.limit, lineTop)}
+            y2={yOf(view.limit, lineTop)}
+          />
+        )}
+        <polyline className="schematic-credit-burndown__line" points={points} />
+        {forecastPoints !== undefined && (
+          <polyline
+            className="schematic-credit-burndown__forecast"
+            points={forecastPoints}
+          />
+        )}
+      </Plot>
+      <p
         className={cx(
           "schematic-small",
           "schematic-credit-burndown__caption",
           view.overLimit && "schematic-credit-burndown__caption--warning",
         )}
       >
-        <p className="schematic-credit-burndown__forecast-text">
-          {view.empty
-            ? t("creditBurndownEmpty")
-            : view.limitText === undefined
-              ? t("creditBurndownFeatureUsedUnlimited", { used: view.usedText })
-              : t("creditBurndownFeatureUsed", {
-                  limit: view.limitText,
-                  used: view.usedText,
-                })}
-          {view.overLimit && ` · ${t("creditBurndownLimitReached")}`}
-        </p>
-        {view.resetText !== undefined && (
-          <p className="schematic-muted schematic-credit-burndown__note">
-            {t("creditBurndownResets", { date: view.resetText })}
-          </p>
-        )}
-      </div>
+        {sentences.map((sentence, i) => (
+          <span key={i}>
+            {i > 0 && " "}
+            {sentence}
+          </span>
+        ))}
+      </p>
     </>
   );
 }
 
-interface Panel {
-  content: React.ReactNode;
-  label: string;
-  top: number;
-}
-
 /**
- * Two plots on one day axis, each with its own scale: values of different
- * size never share an axis. Each day is one unit wide, and the plot is
- * stretched to the card, so strokes are kept from stretching with it.
+ * Daily bars with the running line over them. The bars take the lower part
+ * of the plot on a scale of their own, and their values are read from the
+ * tooltip; only the line's values are labelled. Each day is one unit wide
+ * and the plot stretches to the card, so strokes are kept from stretching
+ * with it and the points and labels sit over it in HTML.
  */
 function Plot({
+  children,
   columns,
   endText,
+  endWarn,
   extraDays,
-  lower,
+  limit,
+  markers,
   startText,
   t,
-  upper,
 }: {
+  children: React.ReactNode;
   columns: Column[];
   endText: string;
+  endWarn: boolean;
   extraDays: number;
-  lower: Panel;
+  limit?: { label: string; y: number };
+  markers: Marker[];
   startText: string;
   t: Translator;
-  upper: Panel;
 }) {
   const [active, setActive] = useState<number | undefined>(undefined);
   const tipId = useId();
@@ -545,47 +655,7 @@ function Plot({
     end: endText,
     start: startText,
   });
-
-  const panel = (part: Panel, kind: "upper" | "lower") => (
-    <div className="schematic-credit-burndown__panel">
-      <span className="schematic-muted schematic-small schematic-credit-burndown__panel-label">
-        {part.label}
-      </span>
-      <svg
-        aria-hidden="true"
-        className={`schematic-credit-burndown__plot schematic-credit-burndown__plot--${kind}`}
-        preserveAspectRatio="none"
-        viewBox={`0 0 ${slots} 100`}
-      >
-        <line
-          className="schematic-credit-burndown__baseline"
-          x1={0}
-          x2={slots}
-          y1={100}
-          y2={100}
-        />
-        {active !== undefined && (
-          <rect
-            className="schematic-credit-burndown__hover"
-            height={100}
-            width={1}
-            x={active}
-            y={0}
-          />
-        )}
-        {extraDays > 0 && (
-          <line
-            className="schematic-credit-burndown__today"
-            x1={today}
-            x2={today}
-            y1={0}
-            y2={100}
-          />
-        )}
-        {part.content}
-      </svg>
-    </div>
-  );
+  const at = (x: number) => `${(x / slots) * 100}%`;
 
   return (
     <figure className="schematic-credit-burndown__figure">
@@ -601,10 +671,10 @@ function Plot({
           if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
             event.preventDefault();
             const step = event.key === "ArrowLeft" ? -1 : 1;
-            setActive((at) =>
+            setActive((current) =>
               Math.min(
                 columns.length - 1,
-                Math.max(0, (at ?? columns.length - 1) + step),
+                Math.max(0, (current ?? columns.length - 1) + step),
               ),
             );
           }
@@ -615,14 +685,62 @@ function Plot({
           if (box.width === 0) {
             return;
           }
-          const at = Math.floor(
+          const slot = Math.floor(
             ((event.clientX - box.left) / box.width) * slots,
           );
-          setActive(at >= 0 && at < columns.length ? at : undefined);
+          setActive(slot >= 0 && slot < columns.length ? slot : undefined);
         }}
       >
-        {panel(upper, "upper")}
-        {panel(lower, "lower")}
+        <svg
+          aria-hidden="true"
+          className="schematic-credit-burndown__plot"
+          preserveAspectRatio="none"
+          viewBox={`0 0 ${slots} 100`}
+        >
+          <line
+            className="schematic-credit-burndown__baseline"
+            x1={0}
+            x2={slots}
+            y1={100}
+            y2={100}
+          />
+          {active !== undefined && (
+            <rect
+              className="schematic-credit-burndown__hover"
+              height={100}
+              width={1}
+              x={active}
+              y={0}
+            />
+          )}
+          {children}
+        </svg>
+        {limit !== undefined && (
+          <span
+            aria-hidden="true"
+            className="schematic-small schematic-credit-burndown__limit-label"
+            style={{ top: `${limit.y}%` }}
+          >
+            {limit.label}
+          </span>
+        )}
+        {markers.map((marker) => (
+          <span
+            aria-hidden="true"
+            className={cx(
+              "schematic-credit-burndown__marker",
+              marker.dot && "schematic-credit-burndown__marker--dot",
+              marker.x / slots > END_ZONE &&
+                "schematic-credit-burndown__marker--end",
+            )}
+            key={`${marker.x}`}
+            style={{ insetInlineStart: at(marker.x), top: `${marker.y}%` }}
+          >
+            <span className="schematic-small schematic-credit-burndown__marker-label">
+              {marker.label}
+            </span>
+          </span>
+        ))}
         {shown !== undefined && active !== undefined && (
           <div
             className={cx(
@@ -632,9 +750,7 @@ function Plot({
             )}
             id={tipId}
             role="tooltip"
-            style={{
-              insetInlineStart: `${((active + 0.5) / slots) * 100}%`,
-            }}
+            style={{ insetInlineStart: at(active + 0.5) }}
           >
             <span className="schematic-credit-burndown__tooltip-date">
               {shown.dateText}
@@ -663,16 +779,27 @@ function Plot({
         aria-hidden="true"
         className="schematic-muted schematic-small schematic-credit-burndown__axis"
       >
-        <span>{startText}</span>
-        {extraDays > 0 && (
-          <span
-            className="schematic-credit-burndown__axis-today"
-            style={{ insetInlineStart: `${(today / slots) * 100}%` }}
-          >
-            {t("creditBurndownToday")}
-          </span>
-        )}
-        <span>{endText}</span>
+        <span className="schematic-credit-burndown__axis-label">
+          {startText}
+        </span>
+        {extraDays > 0 &&
+          columns.length > 1 &&
+          extraDays / slots > LABEL_GAP && (
+            <span
+              className="schematic-credit-burndown__axis-label schematic-credit-burndown__axis-today"
+              style={{ insetInlineStart: at(today - 0.5) }}
+            >
+              {columns[columns.length - 1].dateText}
+            </span>
+          )}
+        <span
+          className={cx(
+            "schematic-credit-burndown__axis-label",
+            endWarn && "schematic-credit-burndown__axis-label--warning",
+          )}
+        >
+          {endText}
+        </span>
       </div>
       <table className="schematic-hidden">
         <caption>{label}</caption>
@@ -746,7 +873,6 @@ function BurndownSkeleton({ showHeader }: { showHeader: boolean }) {
     <div className="schematic-skeleton">
       {showHeader && <div className="schematic-skeleton__heading" />}
       <div className="schematic-skeleton__cell schematic-credit-burndown__skeleton-plot" />
-      <div className="schematic-skeleton__cell schematic-credit-burndown__skeleton-bars" />
     </div>
   );
 }
@@ -760,18 +886,9 @@ function yOf(value: number, top: number): number {
   return 100 - (Math.max(0, value) / top) * 100;
 }
 
-/** A round axis top a little above `max`: 1, 2 or 5 times a power of ten. */
-function niceTop(max: number): number {
-  if (!(max > 0)) {
-    return 1;
-  }
-  const power = 10 ** Math.floor(Math.log10(max));
-  for (const step of [1, 2, 5, 10]) {
-    if (step * power >= max) {
-      return step * power;
-    }
-  }
-  return 10 * power;
+/** The line's scale: its highest point a little under the top, for its label. */
+function headroom(max: number): number {
+  return max > 0 ? max * 1.15 : 1;
 }
 
 /** What the element reads, for `fetchBillingData` on a server-rendered page. */

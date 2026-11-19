@@ -248,15 +248,15 @@ export type ElementStrings = {
   creditBurndownLimit: string;
   creditBurndownOther: string;
   creditBurndownTotal: string;
-  creditBurndownToday: string;
   creditBurndownForecast: string;
   creditBurndownForecastBeforeReset: string;
   creditBurndownForecastAfterReset: string;
-  creditBurndownForecastNote: string;
   creditBurndownDepleted: string;
   creditBurndownAddCredits: string;
   creditBurndownFeatureUsed: string;
   creditBurndownFeatureUsedUnlimited: string;
+  creditBurndownFeatureForecast: string;
+  creditBurndownFeatureForecastBeforeReset: string;
   creditBurndownLimitReached: string;
   creditBurndownResets: string;
   creditBurndownChartLabel: string;
@@ -809,22 +809,22 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownBalance: "Balance",
   creditBurndownUsedPerDay: "Used per day",
   creditBurndownPeriodTotal: "Used this period",
-  creditBurndownLimit: "Limit",
+  creditBurndownLimit: "Limit {{limit}}",
   creditBurndownOther: "Other",
   creditBurndownTotal: "Usage",
-  creditBurndownToday: "Today",
   creditBurndownForecast: "At this rate you run out around {{date}}.",
   creditBurndownForecastBeforeReset:
     "At this rate you run out around {{date}}, before the {{reset}} reset.",
   creditBurndownForecastAfterReset:
     "At this rate you have enough until the {{reset}} reset.",
-  creditBurndownForecastNote:
-    "A 7-day linear estimate of about {{rate}} a day.",
   creditBurndownDepleted: "None left.",
   creditBurndownAddCredits: "Add credits",
-  creditBurndownFeatureUsed: "{{used}} of {{limit}} used",
-  creditBurndownFeatureUsedUnlimited: "{{used}} used",
-  creditBurndownLimitReached: "Limit reached",
+  creditBurndownFeatureUsed: "{{used}} of {{limit}} used.",
+  creditBurndownFeatureUsedUnlimited: "{{used}} used.",
+  creditBurndownFeatureForecast: "At this rate you reach the limit {{date}}.",
+  creditBurndownFeatureForecastBeforeReset:
+    "At this rate you reach the limit {{date}}, before the {{reset}} reset.",
+  creditBurndownLimitReached: "Limit reached.",
   creditBurndownResets: "Resets {{date}}",
   creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
   creditBurndownColumnDate: "Date",

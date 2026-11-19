@@ -87,15 +87,20 @@ describe("CreditBurndown, a credit", () => {
       container.querySelector(".schematic-credit-burndown__forecast"),
     ).not.toBeNull();
     expect(
-      screen.getByText("At this rate you have enough until the Aug 31 reset."),
+      container.querySelector(".schematic-credit-burndown__caption"),
+    ).toHaveTextContent("At this rate you have enough until the Aug 31 reset.");
+    expect(
+      screen.getByText("Aug 31", { selector: "strong" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("A 7-day linear estimate of about 27.86 a day."),
-    ).toBeInTheDocument();
+      container.querySelector(".schematic-credit-burndown__marker--dot"),
+    ).toHaveTextContent("565");
     expect(
       screen.getAllByRole("listitem").map((item) => item.textContent),
     ).toEqual(["Video generation", "Chat", "Search"]);
-    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__axis"),
+    ).toHaveTextContent("Aug 7Aug 21Sep 5");
     expect(screen.queryByText("Add credits")).toBeNull();
   });
 
@@ -110,6 +115,11 @@ describe("CreditBurndown, a credit", () => {
     ).toHaveTextContent(
       "At this rate you run out around Aug 23, before the Aug 31 reset.",
     );
+    expect(
+      container.querySelector(
+        ".schematic-credit-burndown__axis-label--warning",
+      ),
+    ).toHaveTextContent("Aug 23");
     fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
     expect(onAddCredits).toHaveBeenCalledOnce();
   });
@@ -164,7 +174,7 @@ describe("CreditBurndown, a credit", () => {
       { credit: creditUsageHistory() },
     );
     const chart = screen.getByRole("group", {
-      name: "Usage by day, Aug 7 to Aug 31",
+      name: "Usage by day, Aug 7 to Sep 5",
     });
     fireEvent.focus(chart);
     const tip = screen.getByRole("tooltip");
@@ -179,7 +189,7 @@ describe("CreditBurndown, a credit", () => {
 });
 
 describe("CreditBurndown, a feature", () => {
-  test("plots usage against the limit, to the period's end", () => {
+  test("plots usage against the limit, forecast to the day it is reached", () => {
     const { container } = renderBurndown(
       { featureId: "feat_api" },
       {
@@ -198,10 +208,16 @@ describe("CreditBurndown, a feature", () => {
       container.querySelector(".schematic-credit-burndown__name"),
     ).toHaveTextContent("API calls");
     expect(
-      container.querySelector(".schematic-credit-burndown__limit"),
+      container.querySelector(".schematic-credit-burndown__limit-label"),
+    ).toHaveTextContent("Limit 1,000");
+    expect(
+      container.querySelector(".schematic-credit-burndown__caption"),
+    ).toHaveTextContent(
+      "720 of 1,000 used. At this rate you reach the limit Aug 30, before the Sep 1 reset.",
+    );
+    expect(
+      container.querySelector(".schematic-credit-burndown__forecast"),
     ).not.toBeNull();
-    expect(screen.getByText("720 of 1,000 used")).toBeInTheDocument();
-    expect(screen.getByText("Resets Sep 1")).toBeInTheDocument();
   });
 
   test("warns at the limit", () => {
@@ -211,10 +227,10 @@ describe("CreditBurndown, a feature", () => {
     );
     expect(
       container.querySelector(".schematic-credit-burndown__caption--warning"),
-    ).toHaveTextContent("720 of 500 used · Limit reached");
+    ).toHaveTextContent("720 of 500 used. Limit reached.");
     expect(
-      container.querySelector(".schematic-credit-burndown__limit--reached"),
-    ).not.toBeNull();
+      container.querySelector(".schematic-credit-burndown__forecast"),
+    ).toBeNull();
   });
 
   test("reads an unlimited feature without a limit line", () => {
@@ -222,7 +238,9 @@ describe("CreditBurndown, a feature", () => {
       { featureId: "feat_api" },
       { feature: featureUsageHistory({ limit: undefined }) },
     );
-    expect(screen.getByText("720 used")).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__caption"),
+    ).toHaveTextContent("720 used.");
     expect(
       container.querySelector(".schematic-credit-burndown__limit"),
     ).toBeNull();

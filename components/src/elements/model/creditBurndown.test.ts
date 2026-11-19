@@ -74,7 +74,7 @@ describe("deriveCreditBurndown", () => {
     expect(other?.amount).toBe(7);
   });
 
-  test("forecasts from the last seven days, after the reset at a light burn", () => {
+  test("forecasts from the last seven days, the axis running on to the zero day", () => {
     const view = deriveCreditBurndown(creditUsageHistory(), { locale: L });
     expect(view.forecast).toMatchObject({
       beforeReset: false,
@@ -83,7 +83,9 @@ describe("deriveCreditBurndown", () => {
     if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
     expect(view.forecast.ratePerDay).toBeCloseTo(195 / 7);
     expect(view.resetText).toBe("Aug 31");
-    expect(view.extraDays).toBe(9);
+    expect(view.extraDays).toBe(15);
+    expect(view.endText).toBe("Sep 5");
+    expect(view.endWarn).toBe(false);
   });
 
   test("warns when the balance runs out before the reset", () => {
@@ -93,6 +95,9 @@ describe("deriveCreditBurndown", () => {
     if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
     expect(view.forecast.beforeReset).toBe(true);
     expect(view.forecast.zeroText).toBe("Aug 23");
+    expect(view.extraDays).toBe(3);
+    expect(view.endText).toBe("Aug 23");
+    expect(view.endWarn).toBe(true);
   });
 
   test("has no forecast with no recent burn, and says when nothing is left", () => {
@@ -101,7 +106,8 @@ describe("deriveCreditBurndown", () => {
     });
     expect(idle.forecast).toBeNull();
     expect(idle.empty).toBe(true);
-    expect(idle.extraDays).toBe(9);
+    expect(idle.extraDays).toBe(0);
+    expect(idle.endText).toBe("Aug 21");
 
     const spent = deriveCreditBurndown(creditUsageHistory({ burn: 100 }), {
       locale: L,
@@ -130,14 +136,20 @@ describe("deriveCreditBurndown", () => {
 });
 
 describe("deriveFeatureBurndown", () => {
-  test("reads usage and the period total against the limit, to the period's end", () => {
+  test("reads usage against the limit and forecasts the day it is reached", () => {
     const view = deriveFeatureBurndown(featureUsageHistory(), { locale: L });
     expect(view.days).toHaveLength(21);
     expect(view.limitText).toBe("1,000");
     expect(view.usedText).toBe("720");
     expect(view.overLimit).toBe(false);
     expect(view.resetText).toBe("Sep 1");
-    expect(view.extraDays).toBe(10);
+    expect(view.forecast).toMatchObject({
+      beforeReset: true,
+      reachText: "Aug 30",
+    });
+    expect(view.extraDays).toBe(9);
+    expect(view.endText).toBe("Aug 30");
+    expect(view.endWarn).toBe(true);
     expect(view.maxTotal).toBe(1000);
     expect(view.maxUsage).toBe(40);
   });
@@ -148,6 +160,7 @@ describe("deriveFeatureBurndown", () => {
       { locale: L },
     );
     expect(view.overLimit).toBe(true);
+    expect(view.forecast).toBeNull();
     expect(view.resetsAt).toBeUndefined();
     expect(view.extraDays).toBe(0);
   });
@@ -161,6 +174,7 @@ describe("deriveFeatureBurndown", () => {
     }));
     const view = deriveFeatureBurndown(history, { locale: L });
     expect(view.limit).toBeUndefined();
+    expect(view.forecast).toBeNull();
     expect(view.empty).toBe(true);
     expect(view.maxTotal).toBe(0);
   });

@@ -17,10 +17,61 @@ export const creditBurndownCss = `
 
 .schematic-credit-burndown__chart {
   border-radius: calc(var(--schematic-radius) / 2);
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--schematic-space) / 2);
+  margin-top: 1.25rem;
   position: relative;
+}
+
+.schematic-credit-burndown__marker {
+  height: 0;
+  position: absolute;
+  width: 0;
+}
+
+.schematic-credit-burndown__marker--dot::before {
+  background: var(--schematic-accent);
+  border: 2px solid var(--schematic-background);
+  border-radius: 50%;
+  content: "";
+  height: 0.5rem;
+  left: -0.375rem;
+  position: absolute;
+  top: -0.375rem;
+  width: 0.5rem;
+}
+
+.schematic-credit-burndown__marker-label {
+  bottom: 0.375rem;
+  color: var(--schematic-muted);
+  text-shadow:
+    0 0 2px var(--schematic-background),
+    0 0 4px var(--schematic-background);
+  font-variant-numeric: tabular-nums;
+  left: 0;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.schematic-credit-burndown__marker--dot .schematic-credit-burndown__marker-label {
+  color: var(--schematic-accent);
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.schematic-credit-burndown__marker--end .schematic-credit-burndown__marker-label {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.schematic-credit-burndown__limit-label {
+  color: var(--schematic-danger);
+  text-shadow:
+    0 0 2px var(--schematic-background),
+    0 0 4px var(--schematic-background);
+  position: absolute;
+  right: 0;
+  transform: translateY(-100%);
+  white-space: nowrap;
 }
 
 .schematic-credit-burndown__chart:focus-visible {
@@ -28,25 +79,15 @@ export const creditBurndownCss = `
   outline-offset: 4px;
 }
 
-.schematic-credit-burndown__panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
 
 .schematic-credit-burndown__plot {
   display: block;
+  height: 10rem;
   overflow: visible;
   width: 100%;
 }
 
-.schematic-credit-burndown__plot--upper {
-  height: 7.5rem;
-}
 
-.schematic-credit-burndown__plot--lower {
-  height: 4rem;
-}
 
 .schematic-credit-burndown__baseline {
   stroke: var(--schematic-border);
@@ -58,12 +99,6 @@ export const creditBurndownCss = `
   fill: var(--schematic-inset);
 }
 
-.schematic-credit-burndown__today {
-  stroke: var(--schematic-border);
-  stroke-dasharray: 2 3;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-}
 
 .schematic-credit-burndown__line {
   fill: none;
@@ -83,15 +118,12 @@ export const creditBurndownCss = `
 }
 
 .schematic-credit-burndown__limit {
-  stroke: var(--schematic-muted);
+  stroke: var(--schematic-danger);
   stroke-dasharray: 4 4;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
 
-.schematic-credit-burndown__limit--reached {
-  stroke: var(--schematic-warning);
-}
 
 .schematic-credit-burndown__bar {
   stroke: var(--schematic-background);
@@ -180,6 +212,14 @@ export const creditBurndownCss = `
   position: relative;
 }
 
+.schematic-credit-burndown__axis-label {
+  white-space: nowrap;
+}
+
+.schematic-credit-burndown__axis-label--warning {
+  color: var(--schematic-danger);
+}
+
 .schematic-credit-burndown__axis-today {
   color: var(--schematic-muted);
   position: absolute;
@@ -211,20 +251,13 @@ export const creditBurndownCss = `
 }
 
 .schematic-credit-burndown__caption {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
   margin: calc(var(--schematic-space) / 2) 0 0;
 }
 
-.schematic-credit-burndown__caption--warning .schematic-credit-burndown__forecast-text {
+.schematic-credit-burndown__caption--warning {
   color: var(--schematic-warning);
 }
 
-.schematic-credit-burndown__forecast-text,
-.schematic-credit-burndown__note {
-  margin: 0;
-}
 
 .schematic-credit-burndown__add {
   font-size: inherit;
@@ -232,13 +265,8 @@ export const creditBurndownCss = `
 }
 
 .schematic-credit-burndown__skeleton-plot {
-  height: 7.5rem;
-  margin-bottom: calc(var(--schematic-space) / 2);
+  height: 10rem;
   width: 100%;
 }
 
-.schematic-credit-burndown__skeleton-bars {
-  height: 4rem;
-  width: 100%;
-}
 `;

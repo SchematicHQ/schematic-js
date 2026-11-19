@@ -68,10 +68,14 @@ export interface CreditBurndownView {
   mode: "credit";
   days: CreditBurndownDay[];
   /**
-   * Day slots plotted after today, so the axis reaches the reset or the
-   * forecast's zero. Never more than the days already plotted, or seven.
+   * Day slots plotted after today, so the axis reaches the forecast's zero.
+   * Never more than the days already plotted, or seven.
    */
   extraDays: number;
+  /** The axis's last label: the zero day when the axis reaches it. */
+  endText: string;
+  /** The axis ends on a zero day that comes before the reset. */
+  endWarn: boolean;
   /** No consumption anywhere in the window. */
   empty: boolean;
   /** `null` when the trailing burn is zero. */
@@ -81,6 +85,7 @@ export interface CreditBurndownView {
   /** The largest day's consumption; the bars' axis top. */
   maxConsumed: number;
   openingBalance: number;
+  openingBalanceText: string;
   resetsAt: Date | undefined;
   resetText: string | undefined;
   series: BurndownSeries[];
@@ -96,12 +101,32 @@ export interface FeatureBurndownDay {
   usageText: string;
 }
 
+export interface FeatureBurndownForecast {
+  /** The day the period total reaches the limit at the trailing rate. */
+  reachAt: Date;
+  reachText: string;
+  /** Days from the end of today until the limit, fractional. */
+  daysLeft: number;
+  ratePerDay: number;
+  /** The limit is reached before the metric period resets. */
+  beforeReset: boolean;
+}
+
 export interface FeatureBurndownView {
   mode: "feature";
   days: FeatureBurndownDay[];
-  /** Day slots plotted after today, up to the period's end; capped as for credits. */
+  /** Day slots plotted after today, to the forecast's limit day; capped as for credits. */
   extraDays: number;
+  /** The axis's last label: the limit day when the axis reaches it. */
+  endText: string;
+  /** The axis ends on a limit day that comes before the reset. */
+  endWarn: boolean;
   empty: boolean;
+  /**
+   * `null` with no limit, the limit already reached, or no usage in the
+   * last seven days.
+   */
+  forecast: FeatureBurndownForecast | null;
   /** `undefined` when the allocation is unlimited. */
   limit: number | undefined;
   limitText: string | undefined;
@@ -204,18 +229,22 @@ export function deriveCreditBurndown(
     };
   }
 
-  const reach =
-    resetsAt !== undefined
-      ? daysBetween(startOfUtcDay(today), resetsAt) - 1
-      : forecast?.kind === "runsOut"
-        ? Math.ceil(forecast.daysLeft)
-        : 0;
+  const reach = forecast?.kind === "runsOut" ? Math.ceil(forecast.daysLeft) : 0;
+  const extraDays = capExtra(reach, days.length);
+  const reached = forecast?.kind === "runsOut" && reach <= extraDays;
   const totalConsumed = days.reduce((sum, day) => sum + day.consumed, 0);
 
   return {
     days,
     empty: totalConsumed <= 0,
-    extraDays: capExtra(reach, days.length),
+    endText: endLabel(
+      days,
+      extraDays,
+      reached && forecast?.kind === "runsOut" ? forecast.zeroText : undefined,
+      locale,
+    ),
+    endWarn: reached && forecast?.kind === "runsOut" && forecast.beforeReset,
+    extraDays,
     forecast,
     maxBalance: Math.max(
       history.openingBalance,
@@ -225,6 +254,7 @@ export function deriveCreditBurndown(
     maxConsumed: Math.max(0, ...days.map((day) => day.consumed)),
     mode: "credit",
     openingBalance: history.openingBalance,
+    openingBalanceText: formatCredits(history.openingBalance, locale),
     resetsAt,
     resetText:
       resetsAt === undefined ? undefined : formatUtcDay(resetsAt, locale),
@@ -234,8 +264,9 @@ export function deriveCreditBurndown(
 }
 
 /**
- * The days by UTC date, oldest first, through today; the plot runs on to
- * the period's end, which `endTime` names for the billing period.
+ * The days by UTC date, oldest first, through today. The forecast takes the
+ * mean usage over the last seven days and runs the period total up to the
+ * limit along it; the period ends at `endTime` for the billing period.
  */
 export function deriveFeatureBurndown(
   history: FeatureUsageHistory,
@@ -259,13 +290,45 @@ export function deriveFeatureBurndown(
       ? undefined
       : futureDate(history.endTime, new Date(lastDay.getTime() + DAY_MS - 1));
 
+  const trailing = days.slice(-FORECAST_WINDOW_DAYS);
+  const rate =
+    trailing.length === 0
+      ? 0
+      : trailing.reduce((sum, day) => sum + day.usage, 0) / trailing.length;
+  let forecast: FeatureBurndownForecast | null = null;
+  if (
+    limit !== undefined &&
+    lastDay !== undefined &&
+    used < limit &&
+    rate > 0
+  ) {
+    const daysLeft = (limit - used) / rate;
+    const reachAt = new Date(lastDay.getTime() + (1 + daysLeft) * DAY_MS);
+    forecast = {
+      beforeReset:
+        resetsAt !== undefined && reachAt.getTime() < resetsAt.getTime(),
+      daysLeft,
+      ratePerDay: rate,
+      reachAt,
+      reachText: formatUtcDay(reachAt, locale),
+    };
+  }
+  const reach = forecast === null ? 0 : Math.ceil(forecast.daysLeft);
+  const extraDays = capExtra(reach, days.length);
+  const reached = forecast !== null && reach <= extraDays;
+
   return {
     days,
     empty: days.every((day) => day.usage <= 0),
-    extraDays:
-      resetsAt === undefined || lastDay === undefined
-        ? 0
-        : capExtra(daysBetween(lastDay, resetsAt) - 1, days.length),
+    endText: endLabel(
+      days,
+      extraDays,
+      reached ? forecast?.reachText : undefined,
+      locale,
+    ),
+    endWarn: reached && forecast?.beforeReset === true,
+    extraDays,
+    forecast,
     limit,
     limitText: limit === undefined ? undefined : formatNumber(limit, locale),
     maxTotal: Math.max(limit ?? 0, ...days.map((day) => day.periodToDate), 0),
@@ -340,6 +403,25 @@ export function formatUtcDay(date: Date, locale: string): string {
   });
 }
 
+/** The forecast's day when the axis reaches it, else the axis's last day. */
+function endLabel(
+  days: { date: Date; dateText: string }[],
+  extraDays: number,
+  forecastText: string | undefined,
+  locale: string,
+): string {
+  if (forecastText !== undefined) {
+    return forecastText;
+  }
+  const last = days[days.length - 1];
+  if (last === undefined) {
+    return "";
+  }
+  return extraDays === 0
+    ? last.dateText
+    : formatUtcDay(new Date(last.date.getTime() + extraDays * DAY_MS), locale);
+}
+
 function futureDate(
   date: Date | null | undefined,
   after: Date,
@@ -348,16 +430,6 @@ function futureDate(
   return usable !== undefined && usable.getTime() > after.getTime()
     ? usable
     : undefined;
-}
-
-function startOfUtcDay(date: Date): Date {
-  return new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-  );
-}
-
-function daysBetween(from: Date, to: Date): number {
-  return Math.max(0, Math.ceil((to.getTime() - from.getTime()) / DAY_MS));
 }
 
 function capExtra(reach: number, plotted: number): number {

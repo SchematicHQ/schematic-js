@@ -321,7 +321,7 @@ describe("end to end", () => {
       "tok",
     );
     expect(
-      await screen.findByText("A 7-day linear estimate of about 27.86 a day."),
+      await screen.findByText(/At this rate you have enough until the/),
     ).toBeInTheDocument();
     expect(
       document.querySelectorAll(".schematic-credit-burndown__bar"),
@@ -330,7 +330,7 @@ describe("end to end", () => {
 
   test("CreditBurndown, a feature", async () => {
     renderStack(<CreditBurndown featureId="feat_api" locale="en-US" />, "tok");
-    expect(await screen.findByText("720 of 1,000 used")).toBeInTheDocument();
+    expect(await screen.findByText("720 of 1,000 used.")).toBeInTheDocument();
   });
 
   test("CreditBurndown, an account off the flag", async () => {
