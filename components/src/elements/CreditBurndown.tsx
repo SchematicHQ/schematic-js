@@ -895,32 +895,36 @@ function Plot({
           {endText}
         </span>
       </div>
-      <table className="schematic-hidden">
-        <caption>{label}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t("creditBurndownColumnDate")}</th>
-            {columns[0]?.lines.map((line) => (
-              <th key={line.label} scope="col">
-                {line.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {columns.map((column) => (
-            <tr key={column.dateText}>
-              <th scope="row">{column.dateText}</th>
-              {columns[0]?.lines.map((head) => (
-                <td key={head.label}>
-                  {column.lines.find((line) => line.label === head.label)
-                    ?.value ?? ""}
-                </td>
+      {/* Hidden by its wrapper: Firefox draws a table's caption outside the
+          table box, so hiding the table itself leaves the caption showing. */}
+      <div className="schematic-hidden">
+        <table>
+          <caption>{label}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("creditBurndownColumnDate")}</th>
+              {columns[0]?.lines.map((line) => (
+                <th key={line.label} scope="col">
+                  {line.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {columns.map((column) => (
+              <tr key={column.dateText}>
+                <th scope="row">{column.dateText}</th>
+                {columns[0]?.lines.map((head) => (
+                  <td key={head.label}>
+                    {column.lines.find((line) => line.label === head.label)
+                      ?.value ?? ""}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
