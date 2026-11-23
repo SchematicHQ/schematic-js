@@ -13,3 +13,29 @@ export function httpStatus(error: Error | undefined): number | undefined {
   const { status } = error as Error & { status?: unknown };
   return typeof status === "number" ? status : undefined;
 }
+
+const NOT_A_REFUSAL = new Set([401, 403, 429]);
+
+/**
+ * The server's own words for a refused write, or `undefined` when the
+ * response carried none or the failure was about access, rate or the server
+ * itself, so the host's translated message shows instead of the API's generic
+ * English one.
+ */
+export function serverMessage(error: Error | undefined): string | undefined {
+  const status = httpStatus(error);
+  if (
+    status === undefined ||
+    status < 400 ||
+    status >= 500 ||
+    NOT_A_REFUSAL.has(status)
+  ) {
+    return undefined;
+  }
+  const { body } = error as Error & { body?: unknown };
+  if (typeof body !== "object" || body === null || !("error" in body)) {
+    return undefined;
+  }
+  const message = (body as { error: unknown }).error;
+  return typeof message === "string" && message !== "" ? message : undefined;
+}
