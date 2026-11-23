@@ -13,6 +13,7 @@ import type {
   CheckoutSelections,
   CheckoutWrite,
   CreditLedgerQuery,
+  CreditOverdraftUpdate,
   CreditUserUsage,
   FeatureUserUsage,
   InvoiceQuery,
@@ -47,6 +48,13 @@ export interface BillingActions {
   unsubscribe(): Promise<void>;
   /** Sets the company's tax ID and takes the list it answers with. */
   updateTaxId(taxId: TaxIdInput): Promise<void>;
+  /** Sets the company's own overage limit for a credit and reloads the balances. */
+  updateCreditOverdraft(
+    creditId: string,
+    update: CreditOverdraftUpdate,
+  ): Promise<void>;
+  /** Clears the company's own overage limit for a credit and reloads the balances. */
+  resetCreditOverdraft(creditId: string): Promise<void>;
   /** Opens a checkout; the store holds nothing of it, `useCheckout` does. */
   createCheckout(selections: CheckoutSelections): Promise<CheckoutWrite>;
   getCheckout(id: string): Promise<Checkout>;
@@ -111,6 +119,11 @@ export interface BillingDataSource {
    * `onSessionChange` says when to ask again. Absent, the company's view.
    */
   catalogSource?: () => CatalogSource;
+  /**
+   * Whether the overage limit can be saved and reset. Absent, it can when
+   * the source has `actions`.
+   */
+  canWriteOverdraft?: () => boolean;
 }
 
 /**
@@ -144,6 +157,8 @@ const ACTION_NAMES: readonly (keyof BillingActions)[] = [
   "fetchInvoiceLink",
   "unsubscribe",
   "updateTaxId",
+  "updateCreditOverdraft",
+  "resetCreditOverdraft",
   "createCheckout",
   "getCheckout",
   "updateCheckout",
@@ -199,6 +214,7 @@ export const missingBillingSource: BillingDataSource = {
   // The same error a read reports, so a write outside any provider names
   // the misconfiguration rather than a source that only reads.
   actions: rejectingActions(() => missingSourceError),
+  canWriteOverdraft: () => false,
 };
 
 export function useBillingDataSource(): BillingDataSource {
@@ -273,6 +289,9 @@ export function BillingDataProvider({
         (name) => new Error(BILLING_ACTION_UNAVAILABLE_MESSAGE(name)),
         actions,
       ),
+      canWriteOverdraft: () =>
+        actions?.updateCreditOverdraft !== undefined &&
+        actions.resetCreditOverdraft !== undefined,
       subscribe: () => () => {},
       handle: (name) => {
         const cached = handles.get(name);
