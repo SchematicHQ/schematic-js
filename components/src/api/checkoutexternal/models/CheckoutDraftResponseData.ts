@@ -77,6 +77,12 @@ export interface CheckoutDraftResponseData {
    * @type {string}
    * @memberof CheckoutDraftResponseData
    */
+  hostedPaymentUrl?: string | null;
+  /**
+   *
+   * @type {string}
+   * @memberof CheckoutDraftResponseData
+   */
   id: string;
   /**
    *
@@ -102,6 +108,18 @@ export interface CheckoutDraftResponseData {
    * @memberof CheckoutDraftResponseData
    */
   problems: Array<CheckoutProblemResponseData>;
+  /**
+   *
+   * @type {Date}
+   * @memberof CheckoutDraftResponseData
+   */
+  providerSessionExpiresAt?: Date | null;
+  /**
+   *
+   * @type {string}
+   * @memberof CheckoutDraftResponseData
+   */
+  providerSessionId?: string | null;
   /**
    *
    * @type {CheckoutSelectionsResponseData}
@@ -174,6 +192,10 @@ export function CheckoutDraftResponseDataFromJSONTyped(
     createdAt: new Date(json["created_at"]),
     expiresAt:
       json["expires_at"] == null ? undefined : new Date(json["expires_at"]),
+    hostedPaymentUrl:
+      json["hosted_payment_url"] == null
+        ? undefined
+        : json["hosted_payment_url"],
     id: json["id"],
     lastActivityAt: new Date(json["last_activity_at"]),
     priceSnapshot:
@@ -185,6 +207,14 @@ export function CheckoutDraftResponseDataFromJSONTyped(
     problems: (json["problems"] as Array<any>).map(
       CheckoutProblemResponseDataFromJSON,
     ),
+    providerSessionExpiresAt:
+      json["provider_session_expires_at"] == null
+        ? undefined
+        : new Date(json["provider_session_expires_at"]),
+    providerSessionId:
+      json["provider_session_id"] == null
+        ? undefined
+        : json["provider_session_id"],
     selections: CheckoutSelectionsResponseDataFromJSON(json["selections"]),
     shareToken: json["share_token"] == null ? undefined : json["share_token"],
     status: CheckoutStatusFromJSON(json["status"]),
@@ -218,6 +248,7 @@ export function CheckoutDraftResponseDataToJSONTyped(
       value["expiresAt"] == null
         ? undefined
         : (value["expiresAt"] as any).toISOString(),
+    hosted_payment_url: value["hostedPaymentUrl"],
     id: value["id"],
     last_activity_at: value["lastActivityAt"].toISOString(),
     price_snapshot: CheckoutPriceSnapshotToJSON(value["priceSnapshot"]),
@@ -228,6 +259,11 @@ export function CheckoutDraftResponseDataToJSONTyped(
     problems: (value["problems"] as Array<any>).map(
       CheckoutProblemResponseDataToJSON,
     ),
+    provider_session_expires_at:
+      value["providerSessionExpiresAt"] == null
+        ? undefined
+        : (value["providerSessionExpiresAt"] as any).toISOString(),
+    provider_session_id: value["providerSessionId"],
     selections: CheckoutSelectionsResponseDataToJSON(value["selections"]),
     share_token: value["shareToken"],
     status: CheckoutStatusToJSON(value["status"]),

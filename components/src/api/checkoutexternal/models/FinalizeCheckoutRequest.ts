@@ -13,12 +13,38 @@
  */
 
 import { mapValues } from "../runtime";
+import type { CheckoutCollect } from "./CheckoutCollect";
+import {
+  CheckoutCollectFromJSON,
+  CheckoutCollectFromJSONTyped,
+  CheckoutCollectToJSON,
+  CheckoutCollectToJSONTyped,
+} from "./CheckoutCollect";
+
 /**
  *
  * @export
  * @interface FinalizeCheckoutRequest
  */
 export interface FinalizeCheckoutRequest {
+  /**
+   *
+   * @type {string}
+   * @memberof FinalizeCheckoutRequest
+   */
+  cancelUrl?: string | null;
+  /**
+   *
+   * @type {CheckoutCollect}
+   * @memberof FinalizeCheckoutRequest
+   */
+  collect?: CheckoutCollect | null;
+  /**
+   *
+   * @type {string}
+   * @memberof FinalizeCheckoutRequest
+   */
+  successUrl?: string | null;
   /**
    *
    * @type {number}
@@ -51,6 +77,12 @@ export function FinalizeCheckoutRequestFromJSONTyped(
     return json;
   }
   return {
+    cancelUrl: json["cancel_url"] == null ? undefined : json["cancel_url"],
+    collect:
+      json["collect"] == null
+        ? undefined
+        : CheckoutCollectFromJSON(json["collect"]),
+    successUrl: json["success_url"] == null ? undefined : json["success_url"],
     version: json["version"],
   };
 }
@@ -70,6 +102,9 @@ export function FinalizeCheckoutRequestToJSONTyped(
   }
 
   return {
+    cancel_url: value["cancelUrl"],
+    collect: CheckoutCollectToJSON(value["collect"]),
+    success_url: value["successUrl"],
     version: value["version"],
   };
 }

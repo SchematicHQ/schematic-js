@@ -53,6 +53,8 @@ import type {
   ListCompanySpendPoliciesResponse,
   ListInvoicesResponse,
   PreviewCheckoutResponse,
+  ReconcileCheckoutRequest,
+  ReconcileCheckoutResponse,
   UpdateCheckoutFieldValuesRequestBody,
   UpdateCheckoutFieldValuesResponse,
   UpdateCheckoutRequest,
@@ -143,6 +145,10 @@ import {
   ListInvoicesResponseToJSON,
   PreviewCheckoutResponseFromJSON,
   PreviewCheckoutResponseToJSON,
+  ReconcileCheckoutRequestFromJSON,
+  ReconcileCheckoutRequestToJSON,
+  ReconcileCheckoutResponseFromJSON,
+  ReconcileCheckoutResponseToJSON,
   UpdateCheckoutFieldValuesRequestBodyFromJSON,
   UpdateCheckoutFieldValuesRequestBodyToJSON,
   UpdateCheckoutFieldValuesResponseFromJSON,
@@ -277,6 +283,11 @@ export interface ListInvoicesRequest {
 
 export interface PreviewCheckoutRequest {
   changeSubscriptionRequestBody: ChangeSubscriptionRequestBody;
+}
+
+export interface ReconcileCheckoutOperationRequest {
+  checkoutId: string;
+  reconcileCheckoutRequest: ReconcileCheckoutRequest;
 }
 
 export interface UpdateCheckoutOperationRequest {
@@ -2110,6 +2121,76 @@ export class CheckoutexternalApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<PreviewCheckoutResponse> {
     const response = await this.previewCheckoutRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Completes a checkout from the hosted session the shopper came back from, for a success page that does not want to wait on the provider\'s webhook. The session must be the one the checkout is waiting on. A checkout no longer waiting is returned as it is.
+   * Reconcile a checkout with its hosted session
+   */
+  async reconcileCheckoutRaw(
+    requestParameters: ReconcileCheckoutOperationRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ReconcileCheckoutResponse>> {
+    if (requestParameters["checkoutId"] == null) {
+      throw new runtime.RequiredError(
+        "checkoutId",
+        'Required parameter "checkoutId" was null or undefined when calling reconcileCheckout().',
+      );
+    }
+
+    if (requestParameters["reconcileCheckoutRequest"] == null) {
+      throw new runtime.RequiredError(
+        "reconcileCheckoutRequest",
+        'Required parameter "reconcileCheckoutRequest" was null or undefined when calling reconcileCheckout().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters["Content-Type"] = "application/json";
+
+    if (this.configuration && this.configuration.apiKey) {
+      headerParameters["X-Schematic-Api-Key"] = await this.configuration.apiKey(
+        "X-Schematic-Api-Key",
+      ); // ApiKeyAuth authentication
+    }
+
+    const response = await this.request(
+      {
+        path: `/checkouts/{checkout_id}/reconcile`.replace(
+          `{${"checkout_id"}}`,
+          encodeURIComponent(String(requestParameters["checkoutId"])),
+        ),
+        method: "POST",
+        headers: headerParameters,
+        query: queryParameters,
+        body: ReconcileCheckoutRequestToJSON(
+          requestParameters["reconcileCheckoutRequest"],
+        ),
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ReconcileCheckoutResponseFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Completes a checkout from the hosted session the shopper came back from, for a success page that does not want to wait on the provider\'s webhook. The session must be the one the checkout is waiting on. A checkout no longer waiting is returned as it is.
+   * Reconcile a checkout with its hosted session
+   */
+  async reconcileCheckout(
+    requestParameters: ReconcileCheckoutOperationRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ReconcileCheckoutResponse> {
+    const response = await this.reconcileCheckoutRaw(
       requestParameters,
       initOverrides,
     );
