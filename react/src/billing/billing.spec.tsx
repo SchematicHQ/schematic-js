@@ -1472,6 +1472,7 @@ describe("billing hooks", () => {
               add_ons: [],
               capabilities: { badge_visibility: false, checkout: false },
               credit_bundles: [],
+              custom_credit_amounts: [],
               custom_plan_cta: {},
               default_currency: "usd",
               id: "cat_1",
