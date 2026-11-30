@@ -20,6 +20,13 @@ import {
   CurrencyToJSON,
   CurrencyToJSONTyped,
 } from "./Currency";
+import type { DiscountTarget } from "./DiscountTarget";
+import {
+  DiscountTargetFromJSON,
+  DiscountTargetFromJSONTyped,
+  DiscountTargetToJSON,
+  DiscountTargetToJSONTyped,
+} from "./DiscountTarget";
 
 /**
  *
@@ -33,6 +40,18 @@ export interface PreviewSubscriptionDiscountResponseData {
    * @memberof PreviewSubscriptionDiscountResponseData
    */
   amountOff?: number | null;
+  /**
+   * For a discount Schematic bills, what it takes off a full period of the lines it reduces, in minor units. Usage billed in arrears is left out.
+   * @type {number}
+   * @memberof PreviewSubscriptionDiscountResponseData
+   */
+  amountOffPerPeriod?: number | null;
+  /**
+   * For a discount Schematic bills, what it reduces: the plan base price or the whole subscription.
+   * @type {DiscountTarget}
+   * @memberof PreviewSubscriptionDiscountResponseData
+   */
+  appliesTo?: DiscountTarget | null;
   /**
    *
    * @type {string}
@@ -124,6 +143,14 @@ export function PreviewSubscriptionDiscountResponseDataFromJSONTyped(
   }
   return {
     amountOff: json["amount_off"] == null ? undefined : json["amount_off"],
+    amountOffPerPeriod:
+      json["amount_off_per_period"] == null
+        ? undefined
+        : json["amount_off_per_period"],
+    appliesTo:
+      json["applies_to"] == null
+        ? undefined
+        : DiscountTargetFromJSON(json["applies_to"]),
     couponName: json["coupon_name"],
     currency:
       json["currency"] == null ? undefined : CurrencyFromJSON(json["currency"]),
@@ -163,6 +190,8 @@ export function PreviewSubscriptionDiscountResponseDataToJSONTyped(
 
   return {
     amount_off: value["amountOff"],
+    amount_off_per_period: value["amountOffPerPeriod"],
+    applies_to: DiscountTargetToJSON(value["appliesTo"]),
     coupon_name: value["couponName"],
     currency: CurrencyToJSON(value["currency"]),
     customer_facing_code: value["customerFacingCode"],

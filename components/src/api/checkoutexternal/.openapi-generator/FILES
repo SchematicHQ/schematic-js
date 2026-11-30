@@ -172,6 +172,7 @@ models/CustomPlanViewConfigResponseData.ts
 models/DeleteCompanySpendPolicyResponse.ts
 models/DeletePaymentMethodResponse.ts
 models/DeleteResponse.ts
+models/DiscountTarget.ts
 models/EntitlementCurrencyPricesResponseData.ts
 models/EntitlementPriceBehavior.ts
 models/EntitlementType.ts
