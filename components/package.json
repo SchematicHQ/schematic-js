@@ -82,7 +82,7 @@
     "@eslint/json": "^2.1.1",
     "@eslint/markdown": "^9.0.0",
     "@microsoft/api-extractor": "^7.60.1",
-    "@openapitools/openapi-generator-cli": "^2.42.2",
+    "@openapitools/openapi-generator-cli": "^2.43.0",
     "@schematichq/schematic-js": "^1.19.0",
     "@schematichq/schematic-react": "^1.19.0",
     "@stripe/react-stripe-js": "^6.12.0",
