@@ -170,6 +170,7 @@ export * from "./CustomPlanViewConfigResponseData";
 export * from "./DeleteCompanySpendPolicyResponse";
 export * from "./DeletePaymentMethodResponse";
 export * from "./DeleteResponse";
+export * from "./DiscountTarget";
 export * from "./EntitlementCurrencyPricesResponseData";
 export * from "./EntitlementPriceBehavior";
 export * from "./EntitlementType";
