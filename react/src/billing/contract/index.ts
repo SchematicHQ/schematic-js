@@ -44,6 +44,7 @@ export {
   type CatalogAutoTopup,
   type CatalogCheckoutField,
   type CatalogCreditBundle,
+  type CatalogCustomCreditAmount,
   type CatalogEntitlement,
   type CatalogPlan,
   type CatalogQuery,
