@@ -132,6 +132,12 @@ export interface CheckoutResponseData {
    * @type {string}
    * @memberof CheckoutResponseData
    */
+  hostedPaymentUrl?: string | null;
+  /**
+   *
+   * @type {string}
+   * @memberof CheckoutResponseData
+   */
   id: string;
   /**
    *
@@ -165,6 +171,12 @@ export interface CheckoutResponseData {
   pausedAt?: Date | null;
   /**
    *
+   * @type {boolean}
+   * @memberof CheckoutResponseData
+   */
+  paymentRequired?: boolean;
+  /**
+   *
    * @type {number}
    * @memberof CheckoutResponseData
    */
@@ -175,6 +187,12 @@ export interface CheckoutResponseData {
    * @memberof CheckoutResponseData
    */
   periodStart: number;
+  /**
+   *
+   * @type {string}
+   * @memberof CheckoutResponseData
+   */
+  providerSessionId?: string | null;
   /**
    *
    * @type {BillingProviderType}
@@ -299,6 +317,10 @@ export function CheckoutResponseDataFromJSONTyped(
         : json["default_payment_method_id"],
     expiredAt:
       json["expired_at"] == null ? undefined : new Date(json["expired_at"]),
+    hostedPaymentUrl:
+      json["hosted_payment_url"] == null
+        ? undefined
+        : json["hosted_payment_url"],
     id: json["id"],
     interval: json["interval"],
     metadata: json["metadata"] == null ? undefined : json["metadata"],
@@ -310,8 +332,14 @@ export function CheckoutResponseDataFromJSONTyped(
       json["pause_resumes_at"] == null ? undefined : json["pause_resumes_at"],
     pausedAt:
       json["paused_at"] == null ? undefined : new Date(json["paused_at"]),
+    paymentRequired:
+      json["payment_required"] == null ? undefined : json["payment_required"],
     periodEnd: json["period_end"],
     periodStart: json["period_start"],
+    providerSessionId:
+      json["provider_session_id"] == null
+        ? undefined
+        : json["provider_session_id"],
     providerType: BillingProviderTypeFromJSON(json["provider_type"]),
     scheduledChangeTime:
       json["scheduled_change_time"] == null
@@ -366,6 +394,7 @@ export function CheckoutResponseDataToJSONTyped(
       value["expiredAt"] == null
         ? undefined
         : (value["expiredAt"] as any).toISOString(),
+    hosted_payment_url: value["hostedPaymentUrl"],
     id: value["id"],
     interval: value["interval"],
     metadata: value["metadata"],
@@ -377,8 +406,10 @@ export function CheckoutResponseDataToJSONTyped(
       value["pausedAt"] == null
         ? undefined
         : (value["pausedAt"] as any).toISOString(),
+    payment_required: value["paymentRequired"],
     period_end: value["periodEnd"],
     period_start: value["periodStart"],
+    provider_session_id: value["providerSessionId"],
     provider_type: BillingProviderTypeToJSON(value["providerType"]),
     scheduled_change_time:
       value["scheduledChangeTime"] == null

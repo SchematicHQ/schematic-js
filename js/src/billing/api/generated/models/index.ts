@@ -35,6 +35,7 @@ export * from "./CatalogUsageViolationResponseData";
 export * from "./ChargeType";
 export * from "./CheckoutBundlePurchaseBehavior";
 export * from "./CheckoutChargeTiming";
+export * from "./CheckoutCollect";
 export * from "./CheckoutDraftResponseData";
 export * from "./CheckoutFieldValue";
 export * from "./CheckoutIntent";

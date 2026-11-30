@@ -38,6 +38,7 @@ models/CatalogUsageViolationResponseData.ts
 models/ChargeType.ts
 models/CheckoutBundlePurchaseBehavior.ts
 models/CheckoutChargeTiming.ts
+models/CheckoutCollect.ts
 models/CheckoutDraftResponseData.ts
 models/CheckoutFieldValue.ts
 models/CheckoutIntent.ts

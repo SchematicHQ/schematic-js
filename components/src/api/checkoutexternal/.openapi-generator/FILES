@@ -70,6 +70,7 @@ models/ChangeSubscriptionRequestBody.ts
 models/ChargeType.ts
 models/CheckoutBundlePurchaseBehavior.ts
 models/CheckoutChargeTiming.ts
+models/CheckoutCollect.ts
 models/CheckoutDraftResponseData.ts
 models/CheckoutFieldValue.ts
 models/CheckoutFieldWithValue.ts
@@ -272,6 +273,8 @@ models/PreviewSubscriptionProrationResponseData.ts
 models/PreviewSubscriptionUpcomingInvoiceLineItems.ts
 models/ProrationBehavior.ts
 models/ProrationLineKind.ts
+models/ReconcileCheckoutRequest.ts
+models/ReconcileCheckoutResponse.ts
 models/RenewalDestinationResponseData.ts
 models/RenewalPolicy.ts
 models/Rule.ts
