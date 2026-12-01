@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 
 import {
+  CatalogCustomCreditAmountResponseDataFromJSON,
   CheckoutBundlePurchaseBehavior,
   ComponentHydrateResponseDataFromJSON,
   type PreviewCheckoutResponse,
@@ -341,6 +342,207 @@ describe("`CheckoutDialog` credit-only purchases", () => {
 
     // The superseded response must not repopulate the cleared sidebar.
     expect(dueToday()).not.toBeInTheDocument();
+  });
+});
+
+describe("`CheckoutDialog` custom credit amounts", () => {
+  const CATALOG_ID = "catalog_custom";
+  const CREDIT_ID = "bilcr_custom";
+
+  const rule = CatalogCustomCreditAmountResponseDataFromJSON({
+    catalog_id: CATALOG_ID,
+    credit_id: CREDIT_ID,
+    credit_name: "Custom Token",
+    credit_plural_name: "custom tokens",
+    credit_singular_name: "custom token",
+    currency_prices: [],
+    expiry_type: "no_expiry",
+    min_quantity: 100,
+    max_quantity: 1000,
+    unit_price: {
+      currency: "usd",
+      id: "price_custom",
+      interval: "one-time",
+      interval_count: 1,
+      package_size: 1,
+      price: 5,
+      price_tiers: [],
+      scheme: "per_unit",
+    },
+  });
+
+  function withRule(
+    data: HydrateDataWithCompanyContext,
+    creditBundles = data.creditBundles,
+  ): HydrateDataWithCompanyContext {
+    return { ...data, creditBundles, customCreditAmounts: [rule] };
+  }
+
+  const customInput = () =>
+    screen.findByRole("spinbutton", { name: "custom tokens" });
+
+  const lastRequest = (previewCheckout: ReturnType<typeof vi.fn>) =>
+    previewCheckout.mock.lastCall?.[0] as {
+      newPlanId: string;
+      customCreditAmounts: unknown[];
+    };
+
+  it("buys a custom amount alone for a company with no paid plan", async () => {
+    const previewCheckout = vi.fn(async () => buildPreviewResponse());
+    renderCheckoutDialog({
+      data: withRule(
+        buildCreditOnlyData(CheckoutBundlePurchaseBehavior.Individual),
+      ),
+      previewCheckout,
+    });
+
+    fireEvent.change(await customInput(), { target: { value: "250" } });
+
+    await waitFor(() => {
+      expect(dueToday()).toBeInTheDocument();
+    });
+
+    expect(previewCheckout).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        newPlanId: "",
+        newPriceId: "",
+        addOnIds: [],
+        creditBundles: [],
+        customCreditAmounts: [
+          { catalogId: CATALOG_ID, creditId: CREDIT_ID, quantity: 250 },
+        ],
+      }),
+    );
+  });
+
+  it("never previews an out-of-range draft", async () => {
+    vi.useFakeTimers();
+    const previewCheckout = vi.fn(async () => buildPreviewResponse());
+    renderCheckoutDialog({
+      data: withRule(
+        buildCreditOnlyData(CheckoutBundlePurchaseBehavior.Individual),
+      ),
+      previewCheckout,
+    });
+
+    const input = screen.getByRole("spinbutton", { name: "custom tokens" });
+    fireEvent.change(input, { target: { value: "5" } });
+    await flushDebounce();
+
+    expect(previewCheckout).not.toHaveBeenCalled();
+
+    fireEvent.blur(input);
+    await flushDebounce();
+
+    expect(lastRequest(previewCheckout).customCreditAmounts).toEqual([
+      { catalogId: CATALOG_ID, creditId: CREDIT_ID, quantity: 100 },
+    ]);
+  });
+
+  it("clears the running total when the custom amount is set back to zero", async () => {
+    const previewCheckout = vi.fn(async () => buildPreviewResponse());
+    renderCheckoutDialog({
+      data: withRule(
+        buildCreditOnlyData(CheckoutBundlePurchaseBehavior.Individual),
+      ),
+      previewCheckout,
+    });
+
+    const input = await customInput();
+    fireEvent.change(input, { target: { value: "250" } });
+
+    await waitFor(() => {
+      expect(dueToday()).toBeInTheDocument();
+    });
+
+    fireEvent.change(input, { target: { value: "0" } });
+
+    await waitFor(() => {
+      expect(dueToday()).not.toBeInTheDocument();
+    });
+    expect(previewCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a preview that lands after the custom amount was zeroed out", async () => {
+    vi.useFakeTimers();
+
+    let resolvePreview:
+      ((response: PreviewCheckoutResponse) => void) | undefined;
+    const previewCheckout = vi.fn(
+      () =>
+        new Promise<PreviewCheckoutResponse>((resolve) => {
+          resolvePreview = resolve;
+        }),
+    );
+
+    renderCheckoutDialog({
+      data: withRule(
+        buildCreditOnlyData(CheckoutBundlePurchaseBehavior.Individual),
+      ),
+      previewCheckout,
+    });
+
+    const input = screen.getByRole("spinbutton", { name: "custom tokens" });
+    fireEvent.change(input, { target: { value: "250" } });
+    await flushDebounce();
+
+    expect(previewCheckout).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(input, { target: { value: "0" } });
+    await flushDebounce();
+
+    expect(previewCheckout).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolvePreview?.(buildPreviewResponse());
+    });
+
+    expect(dueToday()).not.toBeInTheDocument();
+  });
+
+  it("offers the credits stage when the catalog sells only custom amounts", async () => {
+    renderCheckoutDialog({
+      data: withRule(
+        buildCreditOnlyData(CheckoutBundlePurchaseBehavior.Individual),
+        [],
+      ),
+      previewCheckout: vi.fn(async () => buildPreviewResponse()),
+    });
+
+    expect(await customInput()).toBeInTheDocument();
+    expect(screen.getByText("Select credits")).toBeInTheDocument();
+    expect(
+      screen.getByText("Optionally add credits to your subscription"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Choose bundle")).not.toBeInTheDocument();
+  });
+
+  it("keeps the custom amount when another plan is chosen", async () => {
+    const raw = structuredClone(hydrateResponse.data) as unknown as Json;
+    raw.checkout_settings = {
+      ...(raw.checkout_settings as Json),
+      bundle_purchase_behavior: CheckoutBundlePurchaseBehavior.Individual,
+    };
+    const data = withRule(ComponentHydrateResponseDataFromJSON(raw));
+    const currentPlanId = data.company!.plan!.id;
+
+    const previewCheckout = vi.fn(async () => buildPreviewResponse());
+    renderCheckoutDialog({ data, previewCheckout });
+
+    fireEvent.change(await customInput(), { target: { value: "250" } });
+    await waitFor(() => {
+      expect(lastRequest(previewCheckout).customCreditAmounts).toHaveLength(1);
+    });
+
+    fireEvent.click(screen.getByText("1. Plan"));
+    fireEvent.click((await screen.findAllByText("Choose plan"))[0]);
+
+    await waitFor(() => {
+      expect(lastRequest(previewCheckout).newPlanId).not.toBe(currentPlanId);
+    });
+    expect(lastRequest(previewCheckout).customCreditAmounts).toEqual([
+      { catalogId: CATALOG_ID, creditId: CREDIT_ID, quantity: 250 },
+    ]);
   });
 });
 

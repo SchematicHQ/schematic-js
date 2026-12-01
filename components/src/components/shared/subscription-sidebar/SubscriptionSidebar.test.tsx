@@ -1,15 +1,21 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
 import {
+  CatalogCustomCreditAmountResponseDataFromJSON,
   ComponentHydrateResponseDataFromJSON,
   PlanEntitlementResponseDataFromJSON,
 } from "../../../api/checkoutexternal";
-import { EmbedContext, initialContext } from "../../../context";
+import {
+  EmbedContext,
+  initialContext,
+  type EmbedContextProps,
+} from "../../../context";
 import hydrateResponse from "../../../test/mocks/handlers/response/hydrate.json";
 import { render } from "../../../test/setup";
 import type {
   CreditBundle,
+  CustomCreditAmount,
   SelectedPlan,
   UsageBasedEntitlement,
 } from "../../../types";
@@ -141,6 +147,35 @@ function buildCreditBundles(count: number): CreditBundle[] {
   ).creditBundles.map((bundle) => ({ ...bundle, count }));
 }
 
+function buildCustomCreditAmount(quantity: number): CustomCreditAmount {
+  return {
+    ...CatalogCustomCreditAmountResponseDataFromJSON({
+      catalog_id: "catalog_custom",
+      credit_id: "bilcr_SEzUjtGmNaD",
+      credit_name: "Normal Token",
+      credit_plural_name: "normal tokens",
+      credit_singular_name: "normal token",
+      currency_prices: [],
+      expiry_type: "duration",
+      expiry_unit: "days",
+      expiry_unit_count: 30,
+      min_quantity: 100,
+      max_quantity: 1000,
+      unit_price: {
+        currency: "usd",
+        id: "price_custom",
+        interval: "one-time",
+        interval_count: 1,
+        package_size: 1,
+        price: 5,
+        price_tiers: [],
+        scheme: "per_unit",
+      },
+    }),
+    quantity,
+  };
+}
+
 function renderSidebar(
   addOns: SelectedPlan[],
   usageBasedEntitlements: UsageBasedEntitlement[] = [],
@@ -150,12 +185,18 @@ function renderSidebar(
     hydrateData = structuredClone(hydrateResponse.data),
     planPeriod = "month",
     creditBundles,
+    customCreditAmounts,
+    isCreditOnlyPurchase,
+    checkout,
     checkoutStage,
   }: {
     currency?: string;
     hydrateData?: unknown;
     planPeriod?: string;
     creditBundles?: CreditBundle[];
+    customCreditAmounts?: CustomCreditAmount[];
+    isCreditOnlyPurchase?: boolean;
+    checkout?: EmbedContextProps["checkout"];
     checkoutStage?: string;
   } = {},
 ) {
@@ -169,6 +210,7 @@ function renderSidebar(
         setCheckoutState: () => {},
         clearCheckoutState: () => {},
         debug: () => {},
+        ...(checkout && { checkout }),
       }}
     >
       <SubscriptionSidebar
@@ -176,6 +218,8 @@ function renderSidebar(
         selectedPlan={selectedPlan}
         addOns={addOns}
         creditBundles={creditBundles}
+        customCreditAmounts={customCreditAmounts}
+        isCreditOnlyPurchase={isCreditOnlyPurchase}
         checkoutStage={checkoutStage}
         usageBasedEntitlements={usageBasedEntitlements}
         isLoading={false}
@@ -206,6 +250,59 @@ beforeAll(() => {
 
 afterAll(() => {
   vi.unstubAllGlobals();
+});
+
+describe("`SubscriptionSidebar` custom credit amounts", () => {
+  it("lists a custom amount under Credits with its one-time total", () => {
+    renderSidebar([], [], buildSelectedPlan(), {
+      customCreditAmounts: [buildCustomCreditAmount(250)],
+    });
+
+    expect(screen.getByText("Credits")).toBeInTheDocument();
+    expect(screen.getByText("250 normal tokens")).toBeInTheDocument();
+    expect(
+      screen.getByText("expires 30 days after purchase"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("$12.50")).toBeInTheDocument();
+    expect(screen.getByText("one time")).toBeInTheDocument();
+  });
+
+  it("renders no Credits section for a custom amount that is not bought", () => {
+    renderSidebar([], [], buildSelectedPlan(), {
+      customCreditAmounts: [buildCustomCreditAmount(0)],
+    });
+
+    expect(screen.queryByText("Credits")).not.toBeInTheDocument();
+  });
+
+  it("checks out a credit-only custom amount without a plan", async () => {
+    const checkout = vi.fn(async () => undefined);
+    renderSidebar([], [], undefined, {
+      customCreditAmounts: [buildCustomCreditAmount(250)],
+      isCreditOnlyPurchase: true,
+      checkout,
+      checkoutStage: "checkout",
+    });
+
+    fireEvent.click(screen.getAllByText("Buy credits")[0]);
+
+    await waitFor(() => {
+      expect(checkout).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          newPlanId: "",
+          newPriceId: "",
+          creditBundles: [],
+          customCreditAmounts: [
+            {
+              catalogId: "catalog_custom",
+              creditId: "bilcr_SEzUjtGmNaD",
+              quantity: 250,
+            },
+          ],
+        }),
+      );
+    });
+  });
 });
 
 describe("`SubscriptionSidebar` one-time add-ons", () => {
@@ -338,6 +435,15 @@ describe("`SubscriptionSidebar` checkout button label", () => {
     expectLabel("Pay and close", "Subscribe and close");
   });
 
+  it("says 'Pay and close' when only a custom credit amount is bought on the current plan", () => {
+    renderSidebar([], [], buildSelectedPlan(), {
+      customCreditAmounts: [buildCustomCreditAmount(250)],
+      checkoutStage,
+    });
+
+    expectLabel("Pay and close", "Subscribe and close");
+  });
+
   it("says 'Subscribe and close' when a recurring add-on is also added", () => {
     renderSidebar(buildAddOns(), [], buildSelectedPlan(), { checkoutStage });
 
@@ -411,6 +517,18 @@ describe("`SubscriptionSidebar` during a trial of the current plan", () => {
 
     for (const button of checkoutButtons()) {
       expect(button).toBeEnabled();
+    }
+  });
+
+  it("enables checkout when a custom credit amount is added", () => {
+    renderSidebar([], [], buildSelectedPlan(), {
+      hydrateData: trialingHydrateData(),
+      customCreditAmounts: [buildCustomCreditAmount(250)],
+      checkoutStage,
+    });
+
+    for (const label of screen.getAllByText("Pay and close")) {
+      expect(label.closest("button")).toBeEnabled();
     }
   });
 

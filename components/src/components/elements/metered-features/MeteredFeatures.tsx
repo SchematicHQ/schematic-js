@@ -281,12 +281,17 @@ export const MeteredFeatures = forwardRef<
   );
 
   // Credits with at least one bundle purchasable on the company's current
-  // plan; "Buy More" shows for exactly these, so the button never opens a
-  // checkout the API would reject (and never shows when there is nothing
-  // compatible to buy).
+  // plan, or a custom amount rule; "Buy More" shows for exactly these, so the
+  // button never opens a checkout the API would reject (and never shows when
+  // there is nothing compatible to buy).
   const purchasableCreditIds = useMemo(
-    () => getPurchasableCreditIds(data?.creditBundles, data?.company?.plan?.id),
-    [data?.creditBundles, data?.company?.plan?.id],
+    () =>
+      getPurchasableCreditIds(
+        data?.creditBundles,
+        data?.company?.plan?.id,
+        data?.customCreditAmounts,
+      ),
+    [data?.creditBundles, data?.company?.plan?.id, data?.customCreditAmounts],
   );
 
   // Track expanded credits by id rather than seeding an array from creditGroups:

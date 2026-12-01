@@ -4,11 +4,13 @@ import {
   type UpdateAddOnRequestBody,
   type UpdateAutoTopupOverrideRequestBody,
   type UpdateCreditBundleRequestBody,
+  type UpdateCustomCreditAmountRequestBody,
   type UpdatePayInAdvanceRequestBody,
 } from "../../api/checkoutexternal";
 import type {
   AutoTopupConfig,
   CreditBundle,
+  CustomCreditAmount,
   SelectedPlan,
   UsageBasedEntitlement,
 } from "../../types";
@@ -151,12 +153,30 @@ export function buildCreditBundlesRequestBody(
   );
 }
 
+export function buildCustomCreditAmountsRequestBody(
+  customCreditAmounts: CustomCreditAmount[],
+): UpdateCustomCreditAmountRequestBody[] {
+  return customCreditAmounts.reduce(
+    (
+      acc: UpdateCustomCreditAmountRequestBody[],
+      { catalogId, creditId, quantity },
+    ) => {
+      if (quantity > 0) {
+        acc.push({ catalogId, creditId, quantity });
+      }
+
+      return acc;
+    },
+    [],
+  );
+}
+
 /**
- * Whether a checkout request buys credit bundles and nothing else, so the
- * backend can charge for them standalone instead of creating or changing a
- * subscription.
+ * Whether a checkout request buys credits (bundles or custom amounts) and
+ * nothing else, so the backend can charge for them standalone instead of
+ * creating or changing a subscription.
  *
- * Mirrors the API's `isCreditBundleOnlyCheckout`: bundles present, no add-ons,
+ * Mirrors the API's `isCreditBundleOnlyCheckout`: credits present, no add-ons,
  * no pay-in-advance, and no plan to send. A resolved `plan` stands in for the
  * API's "requested plan has a billing product", since the active plan list is
  * already filtered to plans that have one.
@@ -169,17 +189,22 @@ export function buildCreditBundlesRequestBody(
 export function isCreditOnlyCheckout(options: {
   plan?: SelectedPlan;
   creditBundles: CreditBundle[];
+  customCreditAmounts: CustomCreditAmount[];
   addOns: SelectedPlan[];
   period: string;
   currency?: string;
 }): boolean {
-  const { plan, creditBundles, addOns, period, currency } = options;
+  const { plan, creditBundles, customCreditAmounts, addOns, period, currency } =
+    options;
 
   if (plan) {
     return false;
   }
 
-  if (!creditBundles.some((bundle) => bundle.count > 0)) {
+  if (
+    !creditBundles.some((bundle) => bundle.count > 0) &&
+    !customCreditAmounts.some((amount) => amount.quantity > 0)
+  ) {
     return false;
   }
 

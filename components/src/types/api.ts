@@ -3,6 +3,7 @@ import {
   type BillingPriceResponseData,
   type BillingPriceView,
   type BillingProductPriceTierResponseData,
+  type CatalogCustomCreditAmountResponseData,
   type CompanyPlanCreditGrantView,
   type CompanyPlanDetailResponseData,
   type ComponentHydrateResponseData,
@@ -75,6 +76,10 @@ export type Credit = Omit<
 };
 
 export type CreditBundle = BillingCreditBundleView & { count: number };
+
+export type CustomCreditAmount = CatalogCustomCreditAmountResponseData & {
+  quantity: number;
+};
 
 export type Feature = FeatureResponseData;
 

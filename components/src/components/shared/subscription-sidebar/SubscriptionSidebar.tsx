@@ -21,6 +21,7 @@ import type {
   AutoTopupConfig,
   CreditBundle,
   CurrentUsageBasedEntitlement,
+  CustomCreditAmount,
   SelectedPlan,
   UsageBasedEntitlement,
 } from "../../../types";
@@ -29,8 +30,10 @@ import {
   buildAddOnRequestBody,
   buildAutoTopupRequestBody,
   buildCreditBundlesRequestBody,
+  buildCustomCreditAmountsRequestBody,
   buildPayInAdvanceRequestBody,
   calculateQuantityCost,
+  customCreditAmountPrice,
   entitlementHasCost,
   extractCurrentUsageBasedEntitlements,
   formatBundleExpiry,
@@ -67,6 +70,7 @@ interface SubscriptionSidebarProps extends Omit<BoxProps, "children"> {
   autoTopupConfigs?: Map<string, AutoTopupConfig>;
   addOns: SelectedPlan[];
   creditBundles?: CreditBundle[];
+  customCreditAmounts?: CustomCreditAmount[];
   customFieldValues?: Record<string, string>;
   hasIncompleteRequiredCustomFields?: boolean;
   /**
@@ -116,6 +120,7 @@ export const SubscriptionSidebar = forwardRef<
       autoTopupConfigs,
       addOns,
       creditBundles = [],
+      customCreditAmounts = [],
       customFieldValues = {},
       hasIncompleteRequiredCustomFields = false,
       ensureTaxIdSaved,
@@ -580,7 +585,12 @@ export const SubscriptionSidebar = forwardRef<
       [creditBundles],
     );
 
-    // Only one-time charges (one-time add-ons, credit bundles) and no change to
+    const addedCustomCreditAmounts = useMemo(
+      () => customCreditAmounts.filter((amount) => amount.quantity > 0),
+      [customCreditAmounts],
+    );
+
+    // Only one-time charges (one-time add-ons, credits) and no change to
     // the recurring subscription: same plan, same period, same recurring
     // add-ons, same pay-in-advance quantities. Nothing is being subscribed to,
     // so the button should not say "Subscribe".
@@ -598,7 +608,11 @@ export const SubscriptionSidebar = forwardRef<
         return false;
       }
 
-      return selectedOneTimeAddOns.length > 0 || addedCreditBundles.length > 0;
+      return (
+        selectedOneTimeAddOns.length > 0 ||
+        addedCreditBundles.length > 0 ||
+        addedCustomCreditAmounts.length > 0
+      );
     }, [
       selectedPlan,
       billingSubscription,
@@ -607,6 +621,7 @@ export const SubscriptionSidebar = forwardRef<
       updatedUsageBasedEntitlements.changed.length,
       selectedOneTimeAddOns.length,
       addedCreditBundles.length,
+      addedCustomCreditAmounts.length,
     ]);
 
     // A company trialing its current plan that changes nothing would only end
@@ -628,7 +643,8 @@ export const SubscriptionSidebar = forwardRef<
         !willAddOnsChange &&
         updatedUsageBasedEntitlements.changed.length === 0 &&
         selectedOneTimeAddOns.length === 0 &&
-        addedCreditBundles.length === 0
+        addedCreditBundles.length === 0 &&
+        addedCustomCreditAmounts.length === 0
       );
     }, [
       selectedPlan,
@@ -638,6 +654,7 @@ export const SubscriptionSidebar = forwardRef<
       updatedUsageBasedEntitlements.changed.length,
       selectedOneTimeAddOns.length,
       addedCreditBundles.length,
+      addedCustomCreditAmounts.length,
     ]);
 
     const discountApplied = useMemo(
@@ -730,7 +747,8 @@ export const SubscriptionSidebar = forwardRef<
             ? []
             : [...planPayInAdvanceRequestBody, ...addOnPayInAdvanceRequestBody],
           creditBundles: creditBundlesRequestBody,
-          customCreditAmounts: [],
+          customCreditAmounts:
+            buildCustomCreditAmountsRequestBody(customCreditAmounts),
           customFieldValues: Object.entries(customFieldValues).map(
             ([id, value]) => ({ id, value }),
           ),
@@ -826,6 +844,7 @@ export const SubscriptionSidebar = forwardRef<
       autoTopupConfigs,
       addOns,
       creditBundles,
+      customCreditAmounts,
       isCreditOnlyPurchase,
       setError,
       setIsLoading,
@@ -1371,7 +1390,8 @@ export const SubscriptionSidebar = forwardRef<
             </Flex>
           )}
 
-          {addedCreditBundles.length > 0 && (
+          {(addedCreditBundles.length > 0 ||
+            addedCustomCreditAmounts.length > 0) && (
             <Flex $flexDirection="column" $gap="0.5rem" $marginBottom="1.5rem">
               <Box $opacity="0.625">
                 <Text $size={14}>{t("Credits")}</Text>
@@ -1434,6 +1454,55 @@ export const SubscriptionSidebar = forwardRef<
                 },
                 [],
               )}
+
+              {addedCustomCreditAmounts.map((amount) => {
+                const price = customCreditAmountPrice(amount, currency);
+                const expiry = formatBundleExpiry(amount, t);
+
+                return (
+                  <Flex
+                    key={amount.creditId}
+                    $justifyContent="space-between"
+                    $alignItems="baseline"
+                    $gap="1rem"
+                  >
+                    <Box>
+                      <Box>
+                        <Text display="heading4">
+                          {formatNumber(amount.quantity, { locale })}{" "}
+                          {getFeatureName(
+                            {
+                              name: amount.creditName,
+                              singularName: amount.creditSingularName,
+                              pluralName: amount.creditPluralName,
+                            },
+                            locale,
+                            amount.quantity,
+                          )}
+                        </Text>
+                      </Box>
+
+                      {expiry && (
+                        <Box>
+                          <Text>{expiry}</Text>
+                        </Box>
+                      )}
+                    </Box>
+
+                    {price && (
+                      <Box $whiteSpace="nowrap">
+                        <Text>
+                          {formatCurrency(price.amount * amount.quantity, {
+                            locale,
+                            currency: price.currency,
+                          })}{" "}
+                          <sub>{t("one time")}</sub>
+                        </Text>
+                      </Box>
+                    )}
+                  </Flex>
+                );
+              })}
             </Flex>
           )}
 

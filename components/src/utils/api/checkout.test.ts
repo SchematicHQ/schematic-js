@@ -9,6 +9,7 @@ import {
 import type {
   AutoTopupConfig,
   CreditBundle,
+  CustomCreditAmount,
   SelectedPlan,
   UsageBasedEntitlement,
 } from "../../types";
@@ -17,8 +18,10 @@ import {
   buildAddOnRequestBody,
   buildAutoTopupRequestBody,
   buildCreditBundlesRequestBody,
+  buildCustomCreditAmountsRequestBody,
   buildPayInAdvanceRequestBody,
   isAddOnCompatibleWithLookup,
+  isCreditOnlyCheckout,
   isScheduledCheckoutConflictMessage,
 } from "./checkout";
 
@@ -120,6 +123,22 @@ function makeCreditBundle(overrides: Partial<CreditBundle> = {}): CreditBundle {
     status: "active" as any,
     updatedAt: new Date(),
     count: 0,
+    ...overrides,
+  };
+}
+
+function makeCustomCreditAmount(
+  overrides: Partial<CustomCreditAmount> = {},
+): CustomCreditAmount {
+  return {
+    catalogId: "catalog-1",
+    creditId: "credit-1",
+    creditName: "Credits",
+    currencyPrices: [],
+    expiryType: "never" as any,
+    minQuantity: 100,
+    maxQuantity: 1000,
+    quantity: 0,
     ...overrides,
   };
 }
@@ -761,6 +780,112 @@ describe("buildCreditBundlesRequestBody", () => {
     expect(result[0]).toHaveProperty("quantity", 42);
     expect(result[0]).not.toHaveProperty("id");
     expect(result[0]).not.toHaveProperty("count");
+  });
+});
+
+describe("buildCustomCreditAmountsRequestBody", () => {
+  it("returns an empty array for no custom amounts", () => {
+    expect(buildCustomCreditAmountsRequestBody([])).toEqual([]);
+  });
+
+  it("sends only amounts being bought, keyed by catalog and credit", () => {
+    const result = buildCustomCreditAmountsRequestBody([
+      makeCustomCreditAmount({ creditId: "credit-1", quantity: 0 }),
+      makeCustomCreditAmount({ creditId: "credit-2", quantity: 250 }),
+    ]);
+
+    expect(result).toEqual([
+      { catalogId: "catalog-1", creditId: "credit-2", quantity: 250 },
+    ]);
+  });
+});
+
+describe("isCreditOnlyCheckout", () => {
+  const pricedAddOn = (isSelected: boolean) =>
+    makeSelectedPlan({
+      isSelected,
+      monthlyPrice: {
+        id: "mp-1",
+        price: 500,
+        currency: "usd",
+        externalPriceId: "ext-1",
+        interval: "month" as any,
+        intervalCount: 1,
+        providerType: "stripe" as any,
+        scheme: "per_unit" as any,
+      },
+    });
+
+  const options = (
+    overrides: Partial<Parameters<typeof isCreditOnlyCheckout>[0]> = {},
+  ) => ({
+    creditBundles: [],
+    customCreditAmounts: [],
+    addOns: [],
+    period: "month",
+    ...overrides,
+  });
+
+  it("is true for bundles alone", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({ creditBundles: [makeCreditBundle({ count: 1 })] }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is true for a custom amount alone", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({
+          customCreditAmounts: [makeCustomCreditAmount({ quantity: 100 })],
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false when nothing is bought", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({
+          creditBundles: [makeCreditBundle({ count: 0 })],
+          customCreditAmounts: [makeCustomCreditAmount({ quantity: 0 })],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("is false with a plan", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({
+          plan: makeSelectedPlan({ planType: "plan" as any }),
+          customCreditAmounts: [makeCustomCreditAmount({ quantity: 100 })],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("is false with a priced add-on selected", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({
+          addOns: [pricedAddOn(true)],
+          customCreditAmounts: [makeCustomCreditAmount({ quantity: 100 })],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("ignores an unselected add-on", () => {
+    expect(
+      isCreditOnlyCheckout(
+        options({
+          addOns: [pricedAddOn(false)],
+          customCreditAmounts: [makeCustomCreditAmount({ quantity: 100 })],
+        }),
+      ),
+    ).toBe(true);
   });
 });
 

@@ -7,7 +7,9 @@ import {
   BillingCreditGrantReason,
   BillingPlanCreditGrantResetCadence,
   BillingPlanCreditGrantResetType,
+  Currency,
   PlanCreditGrantScaling,
+  type CatalogPriceResponseData,
   type CreditCompanyGrantView,
   type PlanCreditGrantView,
 } from "../../api/checkoutexternal";
@@ -22,7 +24,10 @@ import {
 import {
   aggregateActiveGrantsByBundle,
   aggregateActiveGrantsByCredit,
+  clampCustomCreditQuantity,
+  customCreditAmountPrice,
   deriveCreditBundles,
+  deriveCustomCreditAmounts,
   filterCreditBundles,
   findLicenseSource,
   findSoleLicenseSource,
@@ -223,6 +228,110 @@ describe("getPurchasableCreditIds", () => {
 
   it("is empty for missing bundles — no bundles means nothing to buy", () => {
     expect(getPurchasableCreditIds(undefined, "plan-1").size).toBe(0);
+  });
+
+  it("collects credits sold as a custom amount, with no plan gating", () => {
+    const ids = getPurchasableCreditIds(undefined, undefined, [
+      { creditId: "credit-custom" },
+    ]);
+    expect([...ids]).toEqual(["credit-custom"]);
+  });
+});
+
+describe("deriveCustomCreditAmounts", () => {
+  const rules = [{ creditId: "c1" }, { creditId: "c2" }];
+
+  it("applies quantities by credit id and defaults the rest to 0", () => {
+    expect(deriveCustomCreditAmounts(rules, { c2: 250 })).toEqual([
+      { creditId: "c1", quantity: 0 },
+      { creditId: "c2", quantity: 250 },
+    ]);
+  });
+
+  it("returns an empty list for missing rules", () => {
+    expect(deriveCustomCreditAmounts(undefined, { c1: 1 })).toEqual([]);
+  });
+});
+
+describe("customCreditAmountPrice", () => {
+  const price = (
+    currency: string,
+    amount: number,
+    priceDecimal?: string | null,
+  ) =>
+    ({
+      currency,
+      price: amount,
+      priceDecimal,
+    }) as unknown as CatalogPriceResponseData;
+
+  const rule = {
+    unitPrice: price("usd", 5),
+    currencyPrices: [
+      { currency: Currency.Usd, unitPrice: price("usd", 5) },
+      { currency: Currency.Eur, unitPrice: price("eur", 4) },
+    ],
+  };
+
+  it("uses the primary unit price when no currency is given", () => {
+    expect(customCreditAmountPrice(rule, undefined)).toEqual({
+      amount: 5,
+      currency: "usd",
+    });
+  });
+
+  it("matches the primary unit price's currency case-insensitively", () => {
+    expect(customCreditAmountPrice(rule, "USD")).toEqual({
+      amount: 5,
+      currency: "usd",
+    });
+  });
+
+  it("falls back to the currency price for another currency", () => {
+    expect(customCreditAmountPrice(rule, "EUR")).toEqual({
+      amount: 4,
+      currency: "eur",
+    });
+  });
+
+  it("is undefined when the currency has no price", () => {
+    expect(customCreditAmountPrice(rule, "GBP")).toBeUndefined();
+  });
+
+  it("prefers a positive decimal price over the integer price", () => {
+    expect(
+      customCreditAmountPrice(
+        { unitPrice: price("usd", 0, "0.5"), currencyPrices: [] },
+        undefined,
+      ),
+    ).toEqual({ amount: 0.5, currency: "usd" });
+  });
+
+  it("ignores a zero decimal price", () => {
+    expect(
+      customCreditAmountPrice(
+        { unitPrice: price("usd", 10, "0"), currencyPrices: [] },
+        undefined,
+      ),
+    ).toEqual({ amount: 10, currency: "usd" });
+  });
+});
+
+describe("clampCustomCreditQuantity", () => {
+  const rule = { minQuantity: 100, maxQuantity: 1000 };
+
+  it.each([
+    [0, 0],
+    [-5, 0],
+    [NaN, 0],
+    [1, 100],
+    [99, 100],
+    [100, 100],
+    [500, 500],
+    [1000, 1000],
+    [1001, 1000],
+  ])("clamps %s to %s", (quantity, expected) => {
+    expect(clampCustomCreditQuantity(rule, quantity)).toBe(expected);
   });
 });
 
