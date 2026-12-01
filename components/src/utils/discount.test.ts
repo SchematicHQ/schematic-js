@@ -291,6 +291,90 @@ describe("getBillingPreviewText", () => {
     expect(text).not.toContain("1 month");
   });
 
+  test("repeating discount on a yearly plan that covers one bill", () => {
+    expect(
+      getBillingPreviewText(
+        {
+          subscriptionPrice: "$1,499.90",
+          planPeriod: "year",
+          periodStart: JAN_3,
+          hasUsageBasedCosts: false,
+          locale: "en-US",
+          discount: {
+            duration: "repeating",
+            durationInMonths: 2,
+            discountedPrice: "$0.00",
+          },
+        },
+        t,
+      ),
+    ).toBe(
+      "You will be billed $0.00 for this subscription on your next bill, then $1,499.90 every year on the 3rd of January afterward, unless you unsubscribe.",
+    );
+  });
+
+  test("repeating discount on a yearly plan that covers several bills", () => {
+    const text = getBillingPreviewText(
+      {
+        subscriptionPrice: "$1,499.90",
+        planPeriod: "year",
+        periodStart: JAN_3,
+        hasUsageBasedCosts: false,
+        locale: "en-US",
+        discount: {
+          duration: "repeating",
+          durationInMonths: 18,
+          discountedPrice: "$0.00",
+        },
+      },
+      t,
+    );
+
+    expect(text).toContain("for the next 18 months");
+  });
+
+  test("repeating discount on a quarterly plan that covers one bill", () => {
+    const text = getBillingPreviewText(
+      {
+        subscriptionPrice: "$300.00",
+        planPeriod: "quarter",
+        periodStart: JAN_3,
+        hasUsageBasedCosts: false,
+        locale: "en-US",
+        discount: {
+          duration: "repeating",
+          durationInMonths: 3,
+          discountedPrice: "$150.00",
+        },
+      },
+      t,
+    );
+
+    expect(text).toContain("on your next bill");
+  });
+
+  test("repeating discount on a monthly plan keeps the window copy", () => {
+    expect(
+      getBillingPreviewText(
+        {
+          subscriptionPrice: "$200.00",
+          planPeriod: "month",
+          periodStart: JAN_3,
+          hasUsageBasedCosts: false,
+          locale: "en-US",
+          discount: {
+            duration: "repeating",
+            durationInMonths: 2,
+            discountedPrice: "$0.00",
+          },
+        },
+        t,
+      ),
+    ).toBe(
+      "You will be billed $0.00 for this subscription every month on the 3rd for the next 2 months, then $200.00 every month afterward, unless you unsubscribe.",
+    );
+  });
+
   test("forever discount: no full-price-afterward clause", () => {
     const text = getBillingPreviewText(
       {

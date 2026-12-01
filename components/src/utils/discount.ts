@@ -77,6 +77,11 @@ export function getSubscriptionDiscount(
   };
 }
 
+const MONTHS_PER_LONG_PERIOD: Record<string, number> = {
+  quarter: 3,
+  year: 12,
+};
+
 export interface BillingPreviewParams {
   subscriptionPrice?: string;
   planPeriod: string;
@@ -147,8 +152,15 @@ export function getBillingPreviewText(
     });
   }
 
-  // A repeating discount applies for a fixed number of months.
-  if (duration === "repeating" && durationInMonths) {
+  // Stripe applies a repeating coupon to every invoice raised within its
+  // window, so a 2-month coupon on a yearly plan covers only the first bill.
+  const monthsPerPeriod = MONTHS_PER_LONG_PERIOD[planPeriod];
+  const coversOneBill =
+    !!durationInMonths &&
+    !!monthsPerPeriod &&
+    durationInMonths <= monthsPerPeriod;
+
+  if (duration === "repeating" && durationInMonths && !coversOneBill) {
     return t("You will be billed with discount window", {
       price: discountedPrice,
       usage,
@@ -159,9 +171,10 @@ export function getBillingPreviewText(
     });
   }
 
-  // `once` (or a repeating discount with no month count): the discount applies
-  // to the next bill only, so pair it with "on your next bill" rather than the
-  // recurring "every {period} {schedule}" clause (which reads awkwardly here).
+  // `once`, a repeating discount with no month count, or one that covers a
+  // single bill: the discount applies to the next bill only, so pair it with
+  // "on your next bill" rather than the recurring "every {period} {schedule}"
+  // clause (which reads awkwardly here).
   return t("You will be billed next bill discount", {
     price: discountedPrice,
     usage,
