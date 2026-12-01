@@ -83,6 +83,13 @@ import {
   EntityKeyDetailResponseDataToJSON,
   EntityKeyDetailResponseDataToJSONTyped,
 } from "./EntityKeyDetailResponseData";
+import type { CompanyParentResponseData } from "./CompanyParentResponseData";
+import {
+  CompanyParentResponseDataFromJSON,
+  CompanyParentResponseDataFromJSONTyped,
+  CompanyParentResponseDataToJSON,
+  CompanyParentResponseDataToJSONTyped,
+} from "./CompanyParentResponseData";
 import type { Rule } from "./Rule";
 import {
   RuleFromJSON,
@@ -153,6 +160,18 @@ export interface CompanyDetailResponseData {
    * @memberof CompanyDetailResponseData
    */
   billingSubscriptions: Array<BillingSubscriptionView>;
+  /**
+   * How many companies have this company as their parent.
+   * @type {number}
+   * @memberof CompanyDetailResponseData
+   */
+  childrenCount: number;
+  /**
+   * A label for the kind of company this is, such as account or store.
+   * @type {string}
+   * @memberof CompanyDetailResponseData
+   */
+  companyType?: string | null;
   /**
    *
    * @type {Date}
@@ -226,6 +245,12 @@ export interface CompanyDetailResponseData {
    */
   name: string;
   /**
+   * The company this company belongs to. Null when it has no parent.
+   * @type {CompanyParentResponseData}
+   * @memberof CompanyDetailResponseData
+   */
+  parent?: CompanyParentResponseData | null;
+  /**
    *
    * @type {Array<PaymentMethodResponseData>}
    * @memberof CompanyDetailResponseData
@@ -293,6 +318,8 @@ export function instanceOfCompanyDetailResponseData(
     value["billingSubscriptions"] === undefined
   )
     return false;
+  if (!("childrenCount" in value) || value["childrenCount"] === undefined)
+    return false;
   if (!("createdAt" in value) || value["createdAt"] === undefined) return false;
   if (
     !("customPlanBillings" in value) ||
@@ -358,6 +385,9 @@ export function CompanyDetailResponseDataFromJSONTyped(
     billingSubscriptions: (json["billing_subscriptions"] as Array<any>).map(
       BillingSubscriptionViewFromJSON,
     ),
+    childrenCount: json["children_count"],
+    companyType:
+      json["company_type"] == null ? undefined : json["company_type"],
     createdAt: new Date(json["created_at"]),
     customPlanBillings: (json["custom_plan_billings"] as Array<any>).map(
       CustomPlanBillingResponseDataFromJSON,
@@ -382,6 +412,10 @@ export function CompanyDetailResponseDataFromJSONTyped(
       CompanyEventPeriodMetricsResponseDataFromJSON,
     ),
     name: json["name"],
+    parent:
+      json["parent"] == null
+        ? undefined
+        : CompanyParentResponseDataFromJSON(json["parent"]),
     paymentMethods: (json["payment_methods"] as Array<any>).map(
       PaymentMethodResponseDataFromJSON,
     ),
@@ -440,6 +474,8 @@ export function CompanyDetailResponseDataToJSONTyped(
     billing_subscriptions: (value["billingSubscriptions"] as Array<any>).map(
       BillingSubscriptionViewToJSON,
     ),
+    children_count: value["childrenCount"],
+    company_type: value["companyType"],
     created_at: value["createdAt"].toISOString(),
     custom_plan_billings: (value["customPlanBillings"] as Array<any>).map(
       CustomPlanBillingResponseDataToJSON,
@@ -465,6 +501,7 @@ export function CompanyDetailResponseDataToJSONTyped(
       CompanyEventPeriodMetricsResponseDataToJSON,
     ),
     name: value["name"],
+    parent: CompanyParentResponseDataToJSON(value["parent"]),
     payment_methods: (value["paymentMethods"] as Array<any>).map(
       PaymentMethodResponseDataToJSON,
     ),

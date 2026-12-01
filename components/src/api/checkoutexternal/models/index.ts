@@ -118,6 +118,7 @@ export * from "./CompanyInvoiceResponseData";
 export * from "./CompanyInvoicesResponseData";
 export * from "./CompanyOverrideNoteResponseData";
 export * from "./CompanyOverrideResponseData";
+export * from "./CompanyParentResponseData";
 export * from "./CompanyPaymentMethodResponseData";
 export * from "./CompanyPaymentMethodsResponseData";
 export * from "./CompanyPlanCreditGrantView";
