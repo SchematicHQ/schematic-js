@@ -394,12 +394,15 @@ const en = {
   "for cost": "for cost",
   "Invalid currency filter: {{entries}}":
     "Invalid currency filter: {{entries}}",
+  "Min–max quantity": "{{min}}–{{max}}",
   "No supported currencies are available.":
     "No supported currencies are available.",
   "No {{currency}} price for the {{period}} billing period.":
     "No {{currency}} price for the {{period}} billing period.",
   "Optionally add credit bundles to your subscription":
     "Optionally add credit bundles to your subscription",
+  "Optionally add credits to your subscription":
+    "Optionally add credits to your subscription",
   "Quantity is required.": "Quantity is required.",
   "Schedule downgrade": "Schedule downgrade",
   "Select credits": "Select credits",

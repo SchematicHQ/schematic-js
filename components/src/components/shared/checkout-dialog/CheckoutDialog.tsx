@@ -36,6 +36,7 @@ import { useTranslation } from "../../../localization";
 import type {
   AutoTopupConfig,
   CreditBundle,
+  CustomCreditAmount,
   SelectedPlan,
   UsageBasedEntitlement,
 } from "../../../types";
@@ -45,8 +46,10 @@ import {
   buildAddOnRequestBody,
   buildAutoTopupRequestBody,
   buildCreditBundlesRequestBody,
+  buildCustomCreditAmountsRequestBody,
   buildPayInAdvanceRequestBody,
   deriveCreditBundles,
+  deriveCustomCreditAmounts,
   emptyTaxIdValues,
   filterCreditBundles,
   getDefaultPlanPeriod,
@@ -163,6 +166,7 @@ interface PreviewCheckoutUpdates {
   payInAdvanceEntitlements?: UsageBasedEntitlement[];
   addOnPayInAdvanceEntitlements?: UsageBasedEntitlement[];
   creditBundles?: CreditBundle[];
+  customCreditAmounts?: CustomCreditAmount[];
   promoCode?: string | null;
 }
 
@@ -516,6 +520,20 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
     );
   }, [bundleGatingPlanId, data?.creditBundles, bundleCounts]);
 
+  const [customCreditQuantities, setCustomCreditQuantities] = useState<
+    Record<string, number>
+  >({});
+  const customCreditQuantitiesRef = useRef(customCreditQuantities);
+
+  const customCreditAmounts = useMemo<CustomCreditAmount[]>(
+    () =>
+      deriveCustomCreditAmounts(
+        data?.customCreditAmounts,
+        customCreditQuantities,
+      ),
+    [data?.customCreditAmounts, customCreditQuantities],
+  );
+
   // Whether the company already had a payment method when the dialog opened.
   // Captured once at mount (lazy useState init) so entering a card mid-flow
   // doesn't retroactively drop the checkout stage the user is standing on.
@@ -527,7 +545,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
       ),
   );
 
-  // A purchase of credit bundles and nothing else: there is no subscription to
+  // A purchase of credits and nothing else: there is no subscription to
   // create or change, so the backend charges for the credits standalone. This
   // covers a company on a free plan and a company whose plan is no longer live,
   // which has a subscription but no plan the dialog can select.
@@ -536,6 +554,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
       isCreditOnlyCheckout({
         plan: selectedPlan,
         creditBundles,
+        customCreditAmounts,
         addOns,
         period: planPeriod,
         currency: hasCurrency ? effectiveCurrency : undefined,
@@ -543,6 +562,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
     [
       selectedPlan,
       creditBundles,
+      customCreditAmounts,
       addOns,
       planPeriod,
       hasCurrency,
@@ -824,12 +844,15 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
       });
     }
 
-    if (creditBundles.length > 0) {
+    if (creditBundles.length > 0 || customCreditAmounts.length > 0) {
       stages.push({
         id: "credits",
         name: t("Credits"),
         label: t("Select credits"),
-        description: t("Optionally add credit bundles to your subscription"),
+        description:
+          creditBundles.length > 0
+            ? t("Optionally add credit bundles to your subscription")
+            : t("Optionally add credits to your subscription"),
       });
     }
 
@@ -860,6 +883,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
     isSelectedPlanTrialable,
     shouldTrial,
     creditBundles,
+    customCreditAmounts,
     isPaymentMethodRequired,
     optInRequired,
     isCreditOnlyPurchase,
@@ -906,11 +930,11 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
     let id = checkoutStage;
 
     // `credits` is only registered as a stage when there are purchasable
-    // bundles. A caller can still ask to open on it (`setCheckoutState({
-    // credits: true })`), which would otherwise render an empty bundle grid
-    // with no breadcrumb entry to navigate away from. Fall back to the first
-    // real stage instead. This is a memo rather than part of the initial
-    // `checkoutStage` state so it resolves correctly once bundles load.
+    // bundles or custom amounts. A caller can still ask to open on it
+    // (`setCheckoutState({ credits: true })`), which would otherwise render an
+    // empty grid with no breadcrumb entry to navigate away from. Fall back to
+    // the first real stage instead. This is a memo rather than part of the
+    // initial `checkoutStage` state so it resolves correctly once data loads.
     if (id === "credits" && !checkoutStages.some((stage) => stage.id === id)) {
       id = checkoutStages[0]?.id ?? id;
     }
@@ -1030,12 +1054,15 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
         updates.creditBundles || creditBundles,
         plan?.id ?? data?.company?.plan?.id,
       );
+      const resolvedCustomCreditAmounts =
+        updates.customCreditAmounts || customCreditAmounts;
 
-      // A credit-bundle-only purchase has no plan or price to send; the backend
+      // A credit-only purchase has no plan or price to send; the backend
       // charges for the credits standalone.
       const isCreditOnly = isCreditOnlyCheckout({
         plan,
         creditBundles: resolvedCreditBundles,
+        customCreditAmounts: resolvedCustomCreditAmounts,
         addOns: updates.addOns || addOns,
         period,
         currency: resolvedCurrency,
@@ -1123,7 +1150,9 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
             ? []
             : [...planPayInAdvanceRequestBody, ...addOnPayInAdvanceRequestBody],
           creditBundles: creditBundlesRequestBody,
-          customCreditAmounts: [],
+          customCreditAmounts: buildCustomCreditAmountsRequestBody(
+            resolvedCustomCreditAmounts,
+          ),
           customFieldValues: Object.entries(customFieldValues).map(
             ([id, value]) => ({ id, value }),
           ),
@@ -1231,6 +1260,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
       addOnPayInAdvanceEntitlements,
       addOns,
       creditBundles,
+      customCreditAmounts,
       customFieldValues,
       shouldTrial,
       promoCode,
@@ -1637,6 +1667,25 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
       });
     },
     [bundleGatingPlanId, data?.creditBundles, debouncedPreviewCheckout],
+  );
+
+  const updateCustomCreditAmount = useCallback(
+    (creditId: string, quantity: number) => {
+      const nextQuantities = {
+        ...customCreditQuantitiesRef.current,
+        [creditId]: quantity,
+      };
+      customCreditQuantitiesRef.current = nextQuantities;
+      setCustomCreditQuantities(nextQuantities);
+
+      debouncedPreviewCheckout({
+        customCreditAmounts: deriveCustomCreditAmounts(
+          data?.customCreditAmounts,
+          nextQuantities,
+        ),
+      });
+    },
+    [data?.customCreditAmounts, debouncedPreviewCheckout],
   );
 
   const toggleCreditBundle = useCallback(
@@ -2087,8 +2136,10 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
             <Credits
               isLoading={isLoading}
               bundles={creditBundles}
+              customCreditAmounts={customCreditAmounts}
               isIndividualPurchase={isIndividualBundlePurchase}
               updateCount={updateCreditBundleCount}
+              updateCustomCreditAmount={updateCustomCreditAmount}
               toggle={toggleCreditBundle}
               currency={hasCurrency ? effectiveCurrency : undefined}
             />
@@ -2131,6 +2182,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
           addOnUsageBasedEntitlements={addOnUsageBasedEntitlements}
           addOnPayInAdvanceEntitlements={addOnPayInAdvanceEntitlements}
           creditBundles={creditBundles}
+          customCreditAmounts={customCreditAmounts}
           customFieldValues={customFieldValues}
           hasIncompleteRequiredCustomFields={hasIncompleteRequiredCustomFields}
           ensureTaxIdSaved={saveTaxId}

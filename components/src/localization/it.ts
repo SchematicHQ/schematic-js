@@ -402,12 +402,15 @@ const it: SchematicTranslations = {
   "for cost": "per il costo",
   "Invalid currency filter: {{entries}}":
     "Filtro valuta non valido: {{entries}}",
+  "Min–max quantity": "{{min}}–{{max}}",
   "No supported currencies are available.":
     "Non è disponibile nessuna valuta supportata.",
   "No {{currency}} price for the {{period}} billing period.":
     "Nessun prezzo in {{currency}} per il periodo di fatturazione {{period}}.",
   "Optionally add credit bundles to your subscription":
     "Aggiungi pacchetti di crediti al tuo abbonamento, se vuoi",
+  "Optionally add credits to your subscription":
+    "Aggiungi crediti al tuo abbonamento, se vuoi",
   "Quantity is required.": "La quantità è obbligatoria.",
   "Schedule downgrade": "Programma il downgrade",
   "Select credits": "Seleziona i crediti",

@@ -21,6 +21,7 @@ const PLAN_ID = "plan-1";
 const state = vi.hoisted(() => ({
   creditGrants: [] as unknown[],
   creditBundles: [] as unknown[],
+  customCreditAmounts: [] as unknown[],
   features: [] as unknown[],
   includedCreditGrants: [] as unknown[],
   planId: undefined as string | undefined,
@@ -48,6 +49,7 @@ vi.mock("../../../hooks", async (importOriginal) => {
         featureUsage: { features: state.features },
         creditGrants: state.creditGrants,
         creditBundles: state.creditBundles,
+        customCreditAmounts: state.customCreditAmounts,
         capabilities: { checkout: state.canCheckout },
         displaySettings: { showCredits: true },
       },
@@ -130,6 +132,7 @@ const grantRows = () => screen.queryAllByText(/bundle purchased/);
 beforeEach(() => {
   state.creditGrants = [];
   state.creditBundles = [];
+  state.customCreditAmounts = [];
   state.features = [];
   state.includedCreditGrants = [];
   state.planId = undefined;
@@ -231,6 +234,22 @@ describe("`MeteredFeatures` credit `Buy More`", () => {
     render(<MeteredFeatures />);
 
     expect(screen.getByText("Buy More")).toBeInTheDocument();
+  });
+
+  test("shows `Buy More` when the credit is sold only as a custom amount", () => {
+    state.customCreditAmounts = [{ creditId: CREDIT_ID }];
+
+    render(<MeteredFeatures />);
+
+    expect(screen.getByText("Buy More")).toBeInTheDocument();
+  });
+
+  test("hides `Buy More` when the only custom amount is for another credit", () => {
+    state.customCreditAmounts = [{ creditId: "other-credit" }];
+
+    render(<MeteredFeatures />);
+
+    expect(screen.queryByText("Buy More")).not.toBeInTheDocument();
   });
 
   test("hides `Buy More` when the catalog has no bundle for the credit", () => {

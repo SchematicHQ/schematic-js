@@ -9,6 +9,7 @@ import {
   BillingPlanCreditGrantResetCadence,
   PlanCreditGrantScaling,
   type BillingCreditBundleView,
+  type CatalogCustomCreditAmountResponseData,
   type CompanyPlanCreditGrantView,
   type CreditCompanyGrantView,
   type FeatureUsageResponseData,
@@ -480,16 +481,75 @@ export function deriveCreditBundles<
   }));
 }
 
+export function deriveCustomCreditAmounts<
+  T extends Pick<CatalogCustomCreditAmountResponseData, "creditId">,
+>(
+  rules: T[] | undefined,
+  quantities: Record<string, number>,
+): (T & { quantity: number })[] {
+  return (rules ?? []).map((rule) => ({
+    ...rule,
+    quantity: quantities[rule.creditId] ?? 0,
+  }));
+}
+
+export function customCreditAmountPrice(
+  rule: Pick<
+    CatalogCustomCreditAmountResponseData,
+    "unitPrice" | "currencyPrices"
+  >,
+  currency: string | undefined,
+): { amount: number; currency: string } | undefined {
+  const isCurrency = (other: string) =>
+    !currency || other.toLowerCase() === currency.toLowerCase();
+
+  const price =
+    rule.unitPrice && isCurrency(rule.unitPrice.currency)
+      ? rule.unitPrice
+      : rule.currencyPrices.find((cp) => isCurrency(cp.currency))?.unitPrice;
+  if (!price) {
+    return undefined;
+  }
+
+  // A mocked price can carry `priceDecimal: "0"` beside a real `price`.
+  const decimal = Number(price.priceDecimal);
+  return {
+    amount: decimal > 0 ? decimal : price.price,
+    currency: price.currency,
+  };
+}
+
+export function clampCustomCreditQuantity(
+  rule: Pick<
+    CatalogCustomCreditAmountResponseData,
+    "minQuantity" | "maxQuantity"
+  >,
+  quantity: number,
+): number {
+  if (!(quantity > 0)) {
+    return 0;
+  }
+  return Math.min(Math.max(quantity, rule.minQuantity), rule.maxQuantity);
+}
+
 /**
- * Credit ids with at least one bundle purchasable on the given plan — the
- * buy-more surfaces show for exactly these credits.
+ * Credit ids with at least one bundle purchasable on the given plan, or a
+ * custom amount rule — the buy-more surfaces show for exactly these credits.
  */
 export function getPurchasableCreditIds<
   T extends Pick<BillingCreditBundleView, "creditId"> & BundleCompatibility,
->(bundles: T[] | undefined, planId: string | undefined): Set<string> {
-  return new Set(
-    filterCreditBundles(bundles, planId).map((bundle) => bundle.creditId),
-  );
+>(
+  bundles: T[] | undefined,
+  planId: string | undefined,
+  customCreditAmounts: Pick<
+    CatalogCustomCreditAmountResponseData,
+    "creditId"
+  >[] = [],
+): Set<string> {
+  return new Set([
+    ...filterCreditBundles(bundles, planId).map((bundle) => bundle.creditId),
+    ...customCreditAmounts.map((rule) => rule.creditId),
+  ]);
 }
 
 export function getAutoTopupThresholdCredits(
@@ -529,10 +589,15 @@ export function mergeAutoTopupOverrides(
 }
 
 export function formatBundleExpiry(
-  bundle: Pick<
-    BillingCreditBundleView,
-    "expiryType" | "expiryUnit" | "expiryUnitCount"
-  >,
+  bundle:
+    | Pick<
+        BillingCreditBundleView,
+        "expiryType" | "expiryUnit" | "expiryUnitCount"
+      >
+    | Pick<
+        CatalogCustomCreditAmountResponseData,
+        "expiryType" | "expiryUnit" | "expiryUnitCount"
+      >,
   t: Translate,
 ): string | undefined {
   switch (bundle.expiryType) {

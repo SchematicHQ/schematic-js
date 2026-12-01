@@ -1,16 +1,24 @@
 import { TEXT_BASE_SIZE } from "../../../const";
 import { useEmbed } from "../../../hooks";
 import { useTranslation } from "../../../localization";
-import type { CreditBundle } from "../../../types";
-import { formatCurrency, formatNumber, getFeatureName } from "../../../utils";
+import type { CreditBundle, CustomCreditAmount } from "../../../types";
+import {
+  clampCustomCreditQuantity,
+  customCreditAmountPrice,
+  formatCurrency,
+  formatNumber,
+  getFeatureName,
+} from "../../../utils";
 import { cardBoxShadow } from "../../layout";
 import { Box, Button, Flex, Icon, Input, Text } from "../../ui";
 
 interface CreditsProps {
   isLoading: boolean;
   bundles: CreditBundle[];
+  customCreditAmounts?: CustomCreditAmount[];
   isIndividualPurchase: boolean;
   updateCount: (id: string, count: number) => void;
+  updateCustomCreditAmount?: (creditId: string, quantity: number) => void;
   toggle: (id: string) => void;
   currency?: string;
 }
@@ -18,8 +26,10 @@ interface CreditsProps {
 export const Credits = ({
   isLoading,
   bundles,
+  customCreditAmounts = [],
   isIndividualPurchase,
   updateCount,
+  updateCustomCreditAmount = () => {},
   toggle,
   currency,
 }: CreditsProps) => {
@@ -131,6 +141,102 @@ export const Credits = ({
                   }}
                 />
               )}
+            </Flex>
+          </Flex>
+        );
+      })}
+
+      {customCreditAmounts.map((amount, index) => {
+        const name = amount.creditPluralName || amount.creditName;
+        const price = customCreditAmountPrice(amount, currency);
+
+        return (
+          <Flex
+            key={amount.creditId}
+            $position="relative"
+            $flexDirection="column"
+            $gap="2rem"
+            $padding={`${cardPadding}rem`}
+            $backgroundColor={settings.theme.card.background}
+            $borderRadius={`${settings.theme.card.borderRadius / TEXT_BASE_SIZE}rem`}
+            {...(settings.theme.card.hasShadow && {
+              $boxShadow: cardBoxShadow,
+            })}
+          >
+            <Flex $flexDirection="column" $gap="0.75rem">
+              <Box>
+                <Text display="heading3">{name}</Text>
+              </Box>
+
+              {price && (
+                <Box $marginBottom="0.5rem">
+                  <Text>
+                    {t("$X per unit", {
+                      cost: formatCurrency(price.amount, {
+                        locale,
+                        currency: price.currency,
+                      }),
+                      unit: amount.creditSingularName || amount.creditName,
+                    })}
+                  </Text>
+                </Box>
+              )}
+            </Flex>
+
+            <Flex
+              $flexDirection="column"
+              $justifyContent="end"
+              $flexGrow={1}
+              $gap="0.5rem"
+            >
+              {/* Uncontrolled: typing 500 with a minimum of 100 passes through
+                  "5" and "50", which a controlled input would snap back. */}
+              <Input
+                $size="lg"
+                type="number"
+                aria-label={name}
+                defaultValue={amount.quantity}
+                min={0}
+                max={amount.maxQuantity}
+                autoFocus={bundles.length === 0 && index === 0}
+                onFocus={(event) => {
+                  event.target.select();
+                }}
+                onChange={(event) => {
+                  const value = parseInt(event.target.value);
+                  if (clampCustomCreditQuantity(amount, value) === value) {
+                    updateCustomCreditAmount(amount.creditId, value);
+                  }
+                }}
+                onBlur={(event) => {
+                  const value = clampCustomCreditQuantity(
+                    amount,
+                    parseInt(event.target.value),
+                  );
+                  event.target.value = String(value);
+                  if (value !== amount.quantity) {
+                    updateCustomCreditAmount(amount.creditId, value);
+                  }
+                }}
+              />
+
+              <Flex $justifyContent="space-between" $gap="1rem">
+                <Text style={{ opacity: 0.54 }}>
+                  {t("Min–max quantity", {
+                    min: formatNumber(amount.minQuantity, { locale }),
+                    max: formatNumber(amount.maxQuantity, { locale }),
+                  })}
+                </Text>
+
+                {amount.quantity > 0 && price && (
+                  <Text>
+                    {formatCurrency(amount.quantity * price.amount, {
+                      locale,
+                      currency: price.currency,
+                    })}
+                  </Text>
+                )}
+              </Flex>
             </Flex>
           </Flex>
         );
