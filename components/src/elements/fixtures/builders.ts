@@ -499,6 +499,7 @@ export function publicCatalog(
     addOns: [],
     capabilities: { badgeVisibility: false, checkout: false },
     creditBundles: [],
+    customCreditAmounts: [],
     defaultCurrency: "usd",
     id: nextId("cat"),
     name: "Default",

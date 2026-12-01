@@ -1,6 +1,6 @@
 # Checkout
 
-A purchase in a dialog: the plan and its billing period and currency, automatic top-ups, pay-in-advance quantities, add-ons and their quantities, credit bundles, then payment. The customer chooses; the server prices every change and says what is wrong with the cart; the dialog decides only the order the choices are asked in.
+A purchase in a dialog: the plan and its billing period and currency, automatic top-ups, pay-in-advance quantities, add-ons and their quantities, credit bundles and custom credit amounts, then payment. The customer chooses; the server prices every change and says what is wrong with the cart; the dialog decides only the order the choices are asked in.
 
 ```tsx
 import {
@@ -30,19 +30,19 @@ Nothing loads while the dialog is closed, and every opening starts a new cart fr
 
 ## Props
 
-| Prop                             | Meaning                                                                                                                                                                                                                       |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`, `onOpenChange(open)`     | Whether the dialog shows; called with `false` when the customer closes it or the purchase completes.                                                                                                                          |
-| `selection`                      | What the cart starts with: `planId` (`null` is no plan), `period`, `currency`, `addOnIds`, `quantities` by feature id, `creditBundles`, `autoTopup`, `promoCode`, `trial` (default true), `customFields`. See Configuring it. |
-| `steps`                          | `skip`, `hideSkipped`, `initial`. See The steps.                                                                                                                                                                              |
-| `display`                        | `showPeriodToggle`, `showCurrencySelector`, `showBillingDisclaimer`, `currencies`, `layout`, `summary`, `container`. See Layout.                                                                                              |
-| `catalogId`                      | Read `GET /catalogs/{catalog_id}/view` rather than the environment's catalog.                                                                                                                                                 |
-| `onComplete(result)`             | After the charge, and after the customer confirmed it where the payment needed that. The billing data it changed is already reloading.                                                                                        |
-| `onProblems(problems)`           | Each time the server's list of what is wrong with the cart changes. An empty list arrives before the first price.                                                                                                             |
-| `onStepChange(step)`             | Each step shown: `plan`, `autoTopup`, `usage`, `addOns`, `addOnUsage`, `credits`, `payment`.                                                                                                                                  |
-| `formatProblem(problem)`         | Your words for a problem, by `problem.code`; `undefined` shows the server's message. See Problems.                                                                                                                            |
-| `checkoutPrefill`                | Values the card form starts with, as `PaymentMethods` takes them.                                                                                                                                                             |
-| `className`, `locale`, `strings` | As on every element: a class on the root, a BCP 47 tag for formatting, and copy overrides by key.                                                                                                                             |
+| Prop                             | Meaning                                                                                                                                                                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`, `onOpenChange(open)`     | Whether the dialog shows; called with `false` when the customer closes it or the purchase completes.                                                                                                                                                              |
+| `selection`                      | What the cart starts with: `planId` (`null` is no plan), `period`, `currency`, `addOnIds`, `quantities` by feature id, `creditBundles`, `customCreditAmounts` by credit id, `autoTopup`, `promoCode`, `trial` (default true), `customFields`. See Configuring it. |
+| `steps`                          | `skip`, `hideSkipped`, `initial`. See The steps.                                                                                                                                                                                                                  |
+| `display`                        | `showPeriodToggle`, `showCurrencySelector`, `showBillingDisclaimer`, `currencies`, `layout`, `summary`, `container`. See Layout.                                                                                                                                  |
+| `catalogId`                      | Read `GET /catalogs/{catalog_id}/view` rather than the environment's catalog.                                                                                                                                                                                     |
+| `onComplete(result)`             | After the charge, and after the customer confirmed it where the payment needed that. The billing data it changed is already reloading.                                                                                                                            |
+| `onProblems(problems)`           | Each time the server's list of what is wrong with the cart changes. An empty list arrives before the first price.                                                                                                                                                 |
+| `onStepChange(step)`             | Each step shown: `plan`, `autoTopup`, `usage`, `addOns`, `addOnUsage`, `credits`, `payment`.                                                                                                                                                                      |
+| `formatProblem(problem)`         | Your words for a problem, by `problem.code`; `undefined` shows the server's message. See Problems.                                                                                                                                                                |
+| `checkoutPrefill`                | Values the card form starts with, as `PaymentMethods` takes them.                                                                                                                                                                                                 |
+| `className`, `locale`, `strings` | As on every element: a class on the root, a BCP 47 tag for formatting, and copy overrides by key.                                                                                                                                                                 |
 
 ## Opening it from anywhere
 
@@ -69,26 +69,26 @@ function PlanCard({ plan }: { plan: CatalogPlan }) {
 
 The props replace the embed's `initializeWithPlan(BypassConfig)`. They are read when the dialog opens; the customer edits from there, so an inline object is fine.
 
-| `BypassConfig` (embed)                          | `<Checkout />`                                                                                           |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `planId`                                        | `selection.planId` (`null` for no plan)                                                                  |
-| `period`                                        | `selection.period` (`"month"`, `"quarter"`, `"year"`)                                                    |
-| `addOnIds`                                      | `selection.addOnIds`                                                                                     |
-| `payInAdvanceQuantities`                        | `selection.quantities`, by feature id                                                                    |
-| `promoCode`                                     | `selection.promoCode`                                                                                    |
-| `startTrialIfAvailable`                         | `selection.trial` (default true)                                                                         |
-| `currency`                                      | `selection.currency`                                                                                     |
-| `skipped.planStage` … `addOnUsageStage`         | `steps.skip: ["plan", "addOns", "credits", "usage", "addOnUsage"]`                                       |
-| `hideSkipped`                                   | `steps.hideSkipped`                                                                                      |
-| `showCurrencySelector`, `showBillingDisclaimer` | `display.*`                                                                                              |
-| provider `currencyFilter`                       | `display.currencies`                                                                                     |
-| hydrate `showPeriodToggle`                      | `display.showPeriodToggle`                                                                               |
-| provider `checkoutPrefill`                      | `checkoutPrefill`                                                                                        |
-| `initializeWithPlan("plan_x")`                  | `selection={{ planId: "plan_x" }} steps={{ skip: ["plan"] }}`                                            |
-| —                                               | `selection.creditBundles`, `selection.autoTopup`, `selection.customFields`, `steps.initial`, `catalogId` |
-| —                                               | `display.layout`, `display.summary`                                                                      |
+| `BypassConfig` (embed)                          | `<Checkout />`                                                                                                                            |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `planId`                                        | `selection.planId` (`null` for no plan)                                                                                                   |
+| `period`                                        | `selection.period` (`"month"`, `"quarter"`, `"year"`)                                                                                     |
+| `addOnIds`                                      | `selection.addOnIds`                                                                                                                      |
+| `payInAdvanceQuantities`                        | `selection.quantities`, by feature id                                                                                                     |
+| `promoCode`                                     | `selection.promoCode`                                                                                                                     |
+| `startTrialIfAvailable`                         | `selection.trial` (default true)                                                                                                          |
+| `currency`                                      | `selection.currency`                                                                                                                      |
+| `skipped.planStage` … `addOnUsageStage`         | `steps.skip: ["plan", "addOns", "credits", "usage", "addOnUsage"]`                                                                        |
+| `hideSkipped`                                   | `steps.hideSkipped`                                                                                                                       |
+| `showCurrencySelector`, `showBillingDisclaimer` | `display.*`                                                                                                                               |
+| provider `currencyFilter`                       | `display.currencies`                                                                                                                      |
+| hydrate `showPeriodToggle`                      | `display.showPeriodToggle`                                                                                                                |
+| provider `checkoutPrefill`                      | `checkoutPrefill`                                                                                                                         |
+| `initializeWithPlan("plan_x")`                  | `selection={{ planId: "plan_x" }} steps={{ skip: ["plan"] }}`                                                                             |
+| —                                               | `selection.creditBundles`, `selection.customCreditAmounts`, `selection.autoTopup`, `selection.customFields`, `steps.initial`, `catalogId` |
+| —                                               | `display.layout`, `display.summary`                                                                                                       |
 
-Left out, `selection.planId` is the company's current plan, unless the company could start a trial on it, when it chooses. `selection.addOnIds` is the add-ons it holds, `selection.quantities` what it has now, `selection.period` the subscription's. A subscription fixes the currency: a change keeps it, whatever `selection.currency` says.
+Left out, `selection.planId` is the company's current plan, unless the company could start a trial on it, when it chooses. `selection.addOnIds` is the add-ons it holds, `selection.quantities` what it has now, `selection.period` the subscription's. A subscription fixes the currency: a change keeps it, whatever `selection.currency` says. A `selection.customCreditAmounts` count outside the catalog's range is clamped into it.
 
 What checkout collects — a tax ID, custom fields, an address, email or phone beside the card — and whether bundles are bought one at a time come from the catalog's checkout settings, not props.
 
@@ -113,10 +113,10 @@ The API has no steps. The dialog derives them from the catalog and the cart, in 
 3. **Quantity** — the plan has pay-in-advance entitlements.
 4. **Add-ons** — some add-on can be sold with the plan, and no trial is starting.
 5. **Add-on quantity** — a chosen add-on has pay-in-advance entitlements.
-6. **Credits** — some bundle is sold with the plan in the cart's currency.
+6. **Credits** — some bundle is sold with the plan in the cart's currency, or some custom credit amount is priced in it. A custom credit amount takes any count from its minimum to its maximum, or zero for none; a count outside them is clamped into them when the field is left.
 7. **Checkout** — always: the payment method, promo code, tax ID, custom fields and the agreement.
 
-A trial that needs no card goes from the plan (and its top-ups) to checkout. With no plan and some bundles the purchase is credits alone.
+A trial that needs no card goes from the plan (and its top-ups) to checkout. With no plan and some bundles or custom credit amounts the purchase is credits alone.
 
 `steps.skip` passes over those steps, except a plan step with no plan to fall back on and any step a blocking problem points at: a refused finalize takes the customer to the first step that can fix it. Skipped steps stay in the step list, where choosing one returns to it, unless `steps.hideSkipped`.
 
@@ -179,7 +179,7 @@ The root is `schematic-dialog schematic-checkout`, with `schematic-checkout--sta
 | `schematic-checkout__cards`, `__card`, `__card-name`, `__card-price`, `__card-period`                                 | Plan and add-on cards; `data-selected`, `data-valid`.                                                                                                                 |
 | `schematic-checkout__card-description`, `__card-badges`                                                               | A card's description and its trial, current and invalid badges.                                                                                                       |
 | `schematic-checkout__card--custom`, `__card-link`                                                                     | The catalog's custom plan, a card with a link to ask rather than a price; and the link to ask under a plan a downgrade rule blocks, when the catalog names somewhere. |
-| `schematic-checkout__rows`, `__row`, `__row-name`, `__row-detail`, `__row-amount`                                     | Quantity, bundle and auto top-up rows.                                                                                                                                |
+| `schematic-checkout__rows`, `__row`, `__row-name`, `__row-detail`, `__row-amount`                                     | Quantity, bundle, custom credit amount and auto top-up rows.                                                                                                          |
 | `schematic-checkout__input`, `__input--quantity`                                                                      | Text and number inputs; the quantity modifier narrows them.                                                                                                           |
 | `schematic-checkout__field`, `__field-label`, `__field-helper`, `__inline`                                            | A labelled control, its helper, and a row of them.                                                                                                                    |
 | `schematic-checkout__check`, `__opt-in-text`, `__opt-in-link`                                                         | The agreement checkbox, its text, and the links its Markdown carries.                                                                                                 |
@@ -188,7 +188,7 @@ The root is `schematic-dialog schematic-checkout`, with `schematic-checkout--sta
 | `schematic-checkout__summary`, `__summary-title`                                                                      | The right column, an `aside` with `aria-busy` while pricing.                                                                                                          |
 | `schematic-checkout__action`                                                                                          | Next, or Pay now and its error, under the summary; sticky to the bottom of what scrolls when stacked.                                                                 |
 | `schematic-checkout__lines`, `__line`, `__line-amount`                                                                | What the cart holds, one line each.                                                                                                                                   |
-| `schematic-checkout__lines--one-time`, `__line--one-time`, `__lines-caption`                                          | The lines charged once (a one-time plan or add-on, a bundle), after what renews, under a caption when both are there.                                                 |
+| `schematic-checkout__lines--one-time`, `__line--one-time`, `__lines-caption`                                          | The lines charged once (a one-time plan or add-on, a bundle, a custom credit amount), after what renews, under a caption when both are there.                         |
 | `schematic-checkout__totals`, `__total`, `__total--due`, `__total-amount`                                             | Proration, discount, tax, the period's total, the credit applied and the amount due now.                                                                              |
 | `schematic-checkout__total--proration`, `__proration-toggle`, `__proration`, `__proration-line`, `__proration-period` | The proration row when the price itemizes it: the Show/Hide details toggle (`aria-expanded`), and the credit and charge lines under it with their periods.            |
 | `schematic-checkout__disclaimer`                                                                                      | The renewal, trial-end, scheduled-change, next-invoice proration and remaining-credit lines under the totals.                                                         |

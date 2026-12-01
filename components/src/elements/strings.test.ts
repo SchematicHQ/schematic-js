@@ -38,6 +38,7 @@ const KEYS = [
   "checkoutCurrencyLabel",
   "checkoutCurrentPlan",
   "checkoutCurrentQuantity",
+  "checkoutCustomCreditRange",
   "checkoutCustomFields",
   "checkoutCustomPlan",
   "checkoutCustomPlanPrice",

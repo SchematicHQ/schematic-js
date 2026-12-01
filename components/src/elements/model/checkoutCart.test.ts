@@ -8,7 +8,9 @@ import {
   company,
   companyOn,
   creditBundle,
+  customCreditAmount,
   monthly,
+  oneTime,
   payInAdvanceEntitlement,
   subscription,
   yearly,
@@ -20,6 +22,7 @@ import {
   catalogName,
   catalogPriceName,
   checkoutCurrencies,
+  clampCustomCreditAmount,
   initialCart,
   type CheckoutCart,
 } from "./checkoutCart";
@@ -185,6 +188,49 @@ describe("initialCart", () => {
     expect(cart.bundles).toEqual({ bundle_1: 1 });
     expect(cart.customFields).toEqual({ [field.id]: "PO-1" });
   });
+
+  test("clamps custom credit amounts into their range, and drops zeros and credits the catalog does not sell", () => {
+    const low = customCreditAmount();
+    const high = customCreditAmount();
+    const none = customCreditAmount();
+    const cart = initialCart({
+      catalog: catalog({
+        customCreditAmounts: [low, high, none],
+        plans: [pro],
+      }),
+      config: {
+        selection: {
+          customCreditAmounts: {
+            [low.creditId]: 40,
+            [high.creditId]: 25000,
+            [none.creditId]: 0,
+            cred_unknown: 500,
+          },
+        },
+      },
+    });
+    expect(cart.customCredits).toEqual({
+      [low.creditId]: 100,
+      [high.creditId]: 10000,
+    });
+  });
+});
+
+describe("clampCustomCreditAmount", () => {
+  test.each([
+    [-5, 0],
+    [0, 0],
+    [0.5, 0],
+    [1, 100],
+    [99, 100],
+    [100, 100],
+    [150.7, 150],
+    [10000, 10000],
+    [10001, 10000],
+    [Number.NaN, 0],
+  ])("%s → %s", (quantity, clamped) => {
+    expect(clampCustomCreditAmount(quantity, 100, 10000)).toBe(clamped);
+  });
 });
 
 describe("checkoutCurrencies", () => {
@@ -237,6 +283,21 @@ describe("cartReducer", () => {
     expect(next.bundles).toEqual({});
   });
 
+  test("counts a custom credit amount, and drops one counted to zero", () => {
+    let next = cartReducer(cart, {
+      type: "customCredit",
+      creditId: "c",
+      quantity: 500,
+    });
+    expect(next.customCredits).toEqual({ c: 500 });
+    next = cartReducer(next, {
+      type: "customCredit",
+      creditId: "c",
+      quantity: 0,
+    });
+    expect(next.customCredits).toEqual({});
+  });
+
   test("merges a top-up choice and clears an empty promo code", () => {
     let next = cartReducer(cart, {
       type: "autoTopup",
@@ -275,6 +336,7 @@ describe("checkoutSelections", () => {
       autoTopupOverrides: [],
       creditBundles: [],
       currency: "usd",
+      customCreditAmounts: [],
       customFieldValues: [],
       optInAccepted: undefined,
       payInAdvance: [{ priceId: seats.meteredMonthlyPrice?.id, quantity: 4 }],
@@ -339,6 +401,31 @@ describe("checkoutSelections", () => {
     });
     expect(selections).not.toHaveProperty("planId");
     expect(checkoutSelections({ ...cart, bundles: {} }, cat)).toBeUndefined();
+  });
+
+  test("buys custom credit amounts on their own with no plan, and none unpriced in the currency", () => {
+    const tokens = customCreditAmount();
+    const euro = customCreditAmount({ unitPrice: oneTime(1, "eur") });
+    const cat = catalog({ customCreditAmounts: [tokens, euro], plans: [pro] });
+    const cart: CheckoutCart = {
+      ...initialCart({ catalog: cat, config: { selection: { planId: null } } }),
+      customCredits: { [tokens.creditId]: 500, [euro.creditId]: 500 },
+    };
+    const selections = checkoutSelections(cart, cat);
+    expect(selections).toMatchObject({
+      creditBundles: [],
+      customCreditAmounts: [
+        {
+          catalogId: tokens.catalogId,
+          creditId: tokens.creditId,
+          quantity: 500,
+        },
+      ],
+    });
+    expect(selections).not.toHaveProperty("planId");
+    expect(
+      checkoutSelections({ ...cart, customCredits: {} }, cat),
+    ).toBeUndefined();
   });
 
   test("overrides only the top-ups the company may choose", () => {

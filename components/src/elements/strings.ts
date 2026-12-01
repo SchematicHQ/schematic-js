@@ -356,6 +356,7 @@ export type ElementStrings = {
   checkoutCurrentQuantity: string;
   checkoutPerUnit: string;
   checkoutCreditsCount: string;
+  checkoutCustomCreditRange: string;
   checkoutAutoTopupEnable: string;
   checkoutAutoTopupThreshold: string;
   checkoutAutoTopupAmount: string;
@@ -832,6 +833,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   checkoutCurrentQuantity: "Currently {{count}}",
   checkoutPerUnit: "{{price}} each",
   checkoutCreditsCount: "{{count}} {{credits}}",
+  checkoutCustomCreditRange: "{{min}}–{{max}}",
   checkoutAutoTopupEnable: "Top up {{credits}} automatically",
   checkoutAutoTopupThreshold: "When the balance falls below",
   checkoutAutoTopupAmount: "Buy",

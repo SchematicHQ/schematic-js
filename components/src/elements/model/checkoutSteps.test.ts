@@ -5,6 +5,7 @@ import {
   catalogPlan,
   checkoutDraft,
   creditBundle,
+  customCreditAmount,
   payInAdvanceEntitlement,
   problem,
 } from "../fixtures/checkout";
@@ -29,6 +30,7 @@ const plan = catalogPlan({
 });
 const addOn = catalogAddOn({ entitlements: [addOnSeats] });
 const bundle = creditBundle();
+const tokens = customCreditAmount();
 const full = catalog({
   addOns: [addOn],
   creditBundles: [bundle],
@@ -77,6 +79,16 @@ describe("availableSteps", () => {
     ).toEqual(["credits", "payment"]);
   });
 
+  test("custom credit amounts alone make a credits step", () => {
+    const tokensOnly = catalog({ customCreditAmounts: [tokens] });
+    expect(
+      availableSteps({
+        catalog: tokensOnly,
+        cart: initialCart({ catalog: tokensOnly }),
+      }),
+    ).toEqual(["credits", "payment"]);
+  });
+
   test("a trial that needs no card goes from the plan to payment", () => {
     const trialable = catalogPlan({
       companyCanTrial: true,
@@ -86,6 +98,7 @@ describe("availableSteps", () => {
     const noCard = catalog({
       addOns: [addOn],
       creditBundles: [bundle],
+      customCreditAmounts: [tokens],
       plans: [trialable],
       trialPaymentMethodRequired: false,
     });
@@ -203,6 +216,8 @@ describe("stepOfProblem", () => {
     ["add_on_conflicts_with_plan", "addOns"],
     ["trial_excludes_add_ons", "addOns"],
     ["credit_bundle_incompatible", "credits"],
+    ["custom_credit_amount_out_of_range", "credits"],
+    ["custom_credit_amount_unavailable", "credits"],
     ["payment_method_required", "payment"],
     ["custom_field_required", "payment"],
     ["opt_in_required", "payment"],

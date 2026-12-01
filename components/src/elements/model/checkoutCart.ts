@@ -1,6 +1,7 @@
 import type {
   Catalog,
   CatalogCreditBundle,
+  CatalogCustomCreditAmount,
   CatalogEntitlement,
   CatalogPlan,
   Company,
@@ -17,6 +18,7 @@ import {
   CHECKOUT_PERIODS,
   bundlePrice,
   compatibleWith,
+  customCreditAmountPrice,
   entitlementPrice,
   isPayInAdvance,
   planCurrencies,
@@ -33,7 +35,7 @@ import { featureName } from "./format";
  * reads, and the server's answer is the only source of prices and problems.
  */
 export interface CheckoutCart {
-  /** `undefined` is no plan: none chosen yet, or a purchase of bundles alone. */
+  /** `undefined` is no plan: none chosen yet, or a purchase of credits alone. */
   planId: string | undefined;
   period: CheckoutPeriod;
   /** Lowercase ISO 4217. */
@@ -43,6 +45,7 @@ export interface CheckoutCart {
   quantities: Record<string, number>;
   /** Credit bundle counts by bundle id; zero is not bought. */
   bundles: Record<string, number>;
+  customCredits: Record<string, number>;
   /** The company's own top-ups, by plan credit grant id. */
   autoTopup: Record<string, AutoTopupChoice>;
   promoCode: string | undefined;
@@ -111,6 +114,21 @@ export interface InitialCartInput {
 export const clampQuantity = (quantity: number): number =>
   Number.isFinite(quantity) ? Math.max(0, Math.floor(quantity)) : 0;
 
+export function clampCustomCreditAmount(
+  quantity: number,
+  min: number,
+  max: number,
+): number {
+  const whole = clampQuantity(quantity);
+  return whole === 0 ? 0 : Math.min(max, Math.max(min, whole));
+}
+
+// The schematic-react peer is optional, and one before 1.20 parses the
+// catalog without the field.
+const catalogCustomCreditAmounts = (
+  catalog: Catalog,
+): CatalogCustomCreditAmount[] => catalog.customCreditAmounts ?? [];
+
 /**
  * The cart a checkout opens on: the host's selection over what the company
  * has now.
@@ -173,6 +191,18 @@ export function initialCart({
     }
   }
 
+  const customCredits: Record<string, number> = {};
+  for (const rule of catalogCustomCreditAmounts(catalog)) {
+    const quantity = clampCustomCreditAmount(
+      selection.customCreditAmounts?.[rule.creditId] ?? 0,
+      rule.minQuantity,
+      rule.maxQuantity,
+    );
+    if (quantity > 0) {
+      customCredits[rule.creditId] = quantity;
+    }
+  }
+
   const customFields: Record<string, string> = {};
   for (const field of catalog.checkoutSettings.customFields) {
     if (field.value != null) {
@@ -190,6 +220,7 @@ export function initialCart({
       catalog.addOns.filter((a) => a.current).map((a) => a.id),
     quantities,
     bundles,
+    customCredits,
     autoTopup: { ...selection.autoTopup },
     promoCode: selection.promoCode || undefined,
     trial: selection.trial ?? true,
@@ -206,12 +237,28 @@ export type CartAction =
   | { type: "addOn"; addOnId: string; selected: boolean }
   | { type: "quantity"; featureId: string; quantity: number }
   | { type: "bundle"; bundleId: string; quantity: number }
+  | { type: "customCredit"; creditId: string; quantity: number }
   | { type: "autoTopup"; grantId: string; choice: AutoTopupChoice }
   | { type: "promoCode"; promoCode: string | undefined }
   | { type: "trial"; trial: boolean }
   | { type: "customField"; fieldId: string; value: string }
   | { type: "paymentMethod"; paymentMethodId: string | undefined }
   | { type: "optIn"; accepted: boolean };
+
+function withCount(
+  counts: Record<string, number>,
+  id: string,
+  quantity: number,
+): Record<string, number> {
+  const next = { ...counts };
+  const whole = clampQuantity(quantity);
+  if (whole === 0) {
+    delete next[id];
+  } else {
+    next[id] = whole;
+  }
+  return next;
+}
 
 export function cartReducer(
   cart: CheckoutCart,
@@ -239,16 +286,20 @@ export function cartReducer(
           [action.featureId]: clampQuantity(action.quantity),
         },
       };
-    case "bundle": {
-      const bundles = { ...cart.bundles };
-      const quantity = clampQuantity(action.quantity);
-      if (quantity === 0) {
-        delete bundles[action.bundleId];
-      } else {
-        bundles[action.bundleId] = quantity;
-      }
-      return { ...cart, bundles };
-    }
+    case "bundle":
+      return {
+        ...cart,
+        bundles: withCount(cart.bundles, action.bundleId, action.quantity),
+      };
+    case "customCredit":
+      return {
+        ...cart,
+        customCredits: withCount(
+          cart.customCredits,
+          action.creditId,
+          action.quantity,
+        ),
+      };
     case "autoTopup":
       return {
         ...cart,
@@ -426,7 +477,25 @@ export function offeredBundles(
   );
 }
 
-/** No plan, and some bundles: a purchase of credits alone. */
+export function offeredCustomCreditAmounts(
+  cart: CheckoutCart,
+  catalog: Catalog,
+): CatalogCustomCreditAmount[] {
+  return catalogCustomCreditAmounts(catalog).filter(
+    (rule) => customCreditAmountPrice(rule, cart.currency) !== undefined,
+  );
+}
+
+export function cartCustomCreditAmounts(
+  cart: CheckoutCart,
+  catalog: Catalog,
+): CatalogCustomCreditAmount[] {
+  return offeredCustomCreditAmounts(cart, catalog).filter(
+    (rule) => (cart.customCredits[rule.creditId] ?? 0) > 0,
+  );
+}
+
+/** No plan, and some bundles or custom credit amounts: a purchase of credits alone. */
 export function isCreditOnly(
   cart: CheckoutCart,
   catalog: Catalog,
@@ -434,7 +503,8 @@ export function isCreditOnly(
 ): boolean {
   return (
     cartPlan(cart, catalog) === undefined &&
-    cartBundles(cart, catalog, company).length > 0
+    (cartBundles(cart, catalog, company).length > 0 ||
+      cartCustomCreditAmounts(cart, catalog).length > 0)
   );
 }
 

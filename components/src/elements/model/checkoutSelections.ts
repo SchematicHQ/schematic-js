@@ -7,6 +7,7 @@ import type {
 import {
   cartAddOns,
   cartBundles,
+  cartCustomCreditAmounts,
   cartPayInAdvance,
   cartPlan,
   quantityOf,
@@ -17,7 +18,7 @@ import { planPrice } from "./checkoutPrices";
 
 /**
  * The cart as the API reads it, or `undefined` when there is nothing to
- * price: no plan priced in the cart's period and currency, and no bundles
+ * price: no plan priced in the cart's period and currency, and no credits
  * to buy on their own.
  */
 export function checkoutSelections(
@@ -31,7 +32,11 @@ export function checkoutSelections(
       ? undefined
       : planPrice(plan, cart.period, cart.currency);
   const bundles = cartBundles(cart, catalog, company);
-  if (price === undefined && (plan !== undefined || bundles.length === 0)) {
+  const customCredits = cartCustomCreditAmounts(cart, catalog);
+  if (
+    price === undefined &&
+    (plan !== undefined || (bundles.length === 0 && customCredits.length === 0))
+  ) {
     return undefined;
   }
 
@@ -46,6 +51,11 @@ export function checkoutSelections(
       quantity: cart.bundles[bundle.id],
     })),
     currency: cart.currency,
+    customCreditAmounts: customCredits.map((rule) => ({
+      catalogId: rule.catalogId,
+      creditId: rule.creditId,
+      quantity: cart.customCredits[rule.creditId],
+    })),
     customFieldValues,
     optInAccepted: cart.optInAccepted || undefined,
     paymentMethodId: cart.paymentMethodId,

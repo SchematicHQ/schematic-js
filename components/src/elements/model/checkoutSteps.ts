@@ -11,6 +11,7 @@ import {
   cartPlan,
   offeredAddOns,
   offeredBundles,
+  offeredCustomCreditAmounts,
   trialActive,
   type CheckoutCart,
 } from "./checkoutCart";
@@ -91,7 +92,10 @@ export function availableSteps({
     ) {
       steps.add("addOnUsage");
     }
-    if (offeredBundles(cart, catalog, company).length > 0) {
+    if (
+      offeredBundles(cart, catalog, company).length > 0 ||
+      offeredCustomCreditAmounts(cart, catalog).length > 0
+    ) {
       steps.add("credits");
     }
   }
@@ -136,7 +140,10 @@ export function stepOfProblem(
   if (code.startsWith("add_on_") || code === "trial_excludes_add_ons") {
     return "addOns";
   }
-  if (code.startsWith("credit_bundle")) {
+  if (
+    code.startsWith("credit_bundle") ||
+    code.startsWith("custom_credit_amount")
+  ) {
     return "credits";
   }
   if (

@@ -9,7 +9,9 @@ import {
   company,
   companyOn,
   creditBundle,
+  customCreditAmount,
   monthly,
+  oneTime,
   payInAdvanceEntitlement,
   priceSnapshot,
   problem,
@@ -124,6 +126,50 @@ describe("deriveCheckout", () => {
       prorationText: "-$12.00",
       totalPerPeriodText: "$45.00",
     });
+  });
+
+  test("lines up a custom credit amount once, by count and name, with nothing to renew", () => {
+    const tokens = customCreditAmount();
+    const withTokens = catalog({ customCreditAmounts: [tokens], plans: [pro] });
+    const cart = initialCart({
+      catalog: withTokens,
+      config: {
+        selection: {
+          customCreditAmounts: { [tokens.creditId]: 2500 },
+          planId: null,
+        },
+      },
+    });
+    const model = deriveCheckout({
+      catalog: withTokens,
+      cart,
+      checkout: checkoutDraft({
+        priceSnapshot: priceSnapshot({ dueNow: 2500 }),
+      }),
+      locale: "en-US",
+    });
+    expect(
+      model.lines.map((l) => [
+        l.key,
+        l.label,
+        l.quantity,
+        l.amountText,
+        l.oneTime,
+      ]),
+    ).toEqual([
+      [
+        `custom-credit:${tokens.creditId}`,
+        "2,500 Tokens",
+        null,
+        "$25.00",
+        true,
+      ],
+    ]);
+    expect(model.totals).toMatchObject({
+      dueNowText: "$25.00",
+      totalPerPeriodText: null,
+    });
+    expect(model.priceable).toBe(true);
   });
 
   test("falls back to the longest period the plan sells", () => {
@@ -342,6 +388,42 @@ describe("deriveCheckout", () => {
       credits: 100,
       creditName: "Credits",
     });
+  });
+
+  test("offers the custom credit amounts priced in the cart's currency, whatever the plan", () => {
+    const tokens = customCreditAmount();
+    const euro = customCreditAmount({
+      currencyPrices: [{ currency: "eur", unitPrice: oneTime(2, "eur") }],
+      unitPrice: null,
+    });
+    const withTokens = catalog({
+      customCreditAmounts: [tokens, euro],
+      plans: [pro],
+    });
+    const model = deriveCheckout({
+      catalog: withTokens,
+      cart: cartOn({ customCredits: { [tokens.creditId]: 300 } }),
+      locale: "en-US",
+    });
+    expect(model.customCreditAmounts).toEqual([
+      {
+        creditId: tokens.creditId,
+        maxQuantity: 10000,
+        maxText: "10,000",
+        minQuantity: 100,
+        minText: "100",
+        name: "Tokens",
+        quantity: 300,
+        unitPriceText: "$0.01",
+      },
+    ]);
+    expect(
+      deriveCheckout({
+        catalog: withTokens,
+        cart: cartOn({ currency: "eur" }),
+        locale: "en-US",
+      }).customCreditAmounts.map((row) => [row.creditId, row.unitPriceText]),
+    ).toEqual([[euro.creditId, "€0.02"]]);
   });
 });
 
