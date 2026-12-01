@@ -20,6 +20,12 @@ import { mapValues } from "../runtime";
  */
 export interface CompanyResponseData {
   /**
+   * A label for the kind of company this is, such as account or store.
+   * @type {string}
+   * @memberof CompanyResponseData
+   */
+  companyType?: string | null;
+  /**
    *
    * @type {Date}
    * @memberof CompanyResponseData
@@ -90,6 +96,8 @@ export function CompanyResponseDataFromJSONTyped(
     return json;
   }
   return {
+    companyType:
+      json["company_type"] == null ? undefined : json["company_type"],
     createdAt: new Date(json["created_at"]),
     environmentId: json["environment_id"],
     id: json["id"],
@@ -114,6 +122,7 @@ export function CompanyResponseDataToJSONTyped(
   }
 
   return {
+    company_type: value["companyType"],
     created_at: value["createdAt"].toISOString(),
     environment_id: value["environmentId"],
     id: value["id"],

@@ -120,6 +120,7 @@ models/CompanyInvoiceResponseData.ts
 models/CompanyInvoicesResponseData.ts
 models/CompanyOverrideNoteResponseData.ts
 models/CompanyOverrideResponseData.ts
+models/CompanyParentResponseData.ts
 models/CompanyPaymentMethodResponseData.ts
 models/CompanyPaymentMethodsResponseData.ts
 models/CompanyPlanCreditGrantView.ts
