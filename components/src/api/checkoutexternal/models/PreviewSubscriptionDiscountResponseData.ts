@@ -47,7 +47,7 @@ export interface PreviewSubscriptionDiscountResponseData {
    */
   amountOffPerPeriod?: number | null;
   /**
-   * For a discount Schematic bills, what it reduces: the plan base price or the whole subscription.
+   * For a discount Schematic bills, what it reduces: the plan base price, one line, or the whole subscription.
    * @type {DiscountTarget}
    * @memberof PreviewSubscriptionDiscountResponseData
    */
@@ -94,6 +94,12 @@ export interface PreviewSubscriptionDiscountResponseData {
    * @memberof PreviewSubscriptionDiscountResponseData
    */
   isActive: boolean;
+  /**
+   * For a discount Schematic bills on one line, the line: feature:<feature_id>, addon:<add_on_id>, credit:<credit_id>:grant_billed or credit:<credit_id>:arrears.
+   * @type {string}
+   * @memberof PreviewSubscriptionDiscountResponseData
+   */
+  lineKey?: string | null;
   /**
    *
    * @type {number}
@@ -165,6 +171,7 @@ export function PreviewSubscriptionDiscountResponseDataFromJSONTyped(
         : json["duration_in_months"],
     endedAt: json["ended_at"] == null ? undefined : new Date(json["ended_at"]),
     isActive: json["is_active"],
+    lineKey: json["line_key"] == null ? undefined : json["line_key"],
     percentOff: json["percent_off"] == null ? undefined : json["percent_off"],
     promoCodeExternalId:
       json["promo_code_external_id"] == null
@@ -202,6 +209,7 @@ export function PreviewSubscriptionDiscountResponseDataToJSONTyped(
         ? undefined
         : (value["endedAt"] as any).toISOString(),
     is_active: value["isActive"],
+    line_key: value["lineKey"],
     percent_off: value["percentOff"],
     promo_code_external_id: value["promoCodeExternalId"],
     started_at: value["startedAt"].toISOString(),
