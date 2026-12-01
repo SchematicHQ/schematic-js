@@ -2,16 +2,18 @@ import type { CheckoutProblem } from "@schematichq/schematic-react";
 import React, { useId, useState } from "react";
 
 import { cx } from "../common";
-import type {
-  AutoTopupRow,
-  BundleRow,
-  CartAction,
-  CheckoutModel,
-  CheckoutPeriod,
-  CheckoutStep,
-  PlanRow,
-  QuantityRow,
-  StepPlan,
+import {
+  clampCustomCreditAmount,
+  type AutoTopupRow,
+  type BundleRow,
+  type CartAction,
+  type CheckoutModel,
+  type CheckoutPeriod,
+  type CheckoutStep,
+  type CustomCreditAmountRow,
+  type PlanRow,
+  type QuantityRow,
+  type StepPlan,
 } from "../model";
 import type { StringKey, Translator } from "../strings";
 
@@ -404,20 +406,29 @@ export function AddOnsStep({
   );
 }
 
+const parseQuantity = (text: string): number | undefined => {
+  const parsed = Number(text);
+  return text !== "" && Number.isFinite(parsed) ? parsed : undefined;
+};
+
 /**
  * A number field that holds what is typed while it is being edited, so
  * clearing it to type a new count does not snap back to zero mid-edit. What
  * it reports is whole and at least `min`; an empty field reports nothing.
+ * Given a `max`, it reports zero or a count from `min` to `max`, and clamps
+ * one outside them when the field is left.
  */
 function QuantityInput({
   id,
   label,
+  max,
   min = 0,
   onChange,
   value,
 }: {
   id?: string;
   label?: string;
+  max?: number;
   min?: number;
   onChange: (quantity: number) => void;
   value: number | null;
@@ -429,16 +440,30 @@ function QuantityInput({
       className="schematic-checkout__input schematic-checkout__input--quantity"
       id={id}
       inputMode="numeric"
+      max={max}
       min={min}
       step={1}
       type="number"
       value={draft ?? (value === null ? "" : String(value))}
-      onBlur={() => setDraft(null)}
+      onBlur={() => {
+        const parsed = draft === null ? undefined : parseQuantity(draft);
+        if (max !== undefined && parsed !== undefined) {
+          onChange(clampCustomCreditAmount(parsed, min, max));
+        }
+        setDraft(null);
+      }}
       onChange={(event) => {
         setDraft(event.target.value);
-        const parsed = Number(event.target.value);
-        if (event.target.value !== "" && Number.isFinite(parsed)) {
+        const parsed = parseQuantity(event.target.value);
+        if (parsed === undefined) {
+          return;
+        }
+        if (max === undefined) {
           onChange(Math.max(min, Math.floor(parsed)));
+        } else if (
+          clampCustomCreditAmount(parsed, min, max) === Math.floor(parsed)
+        ) {
+          onChange(Math.floor(parsed));
         }
       }}
     />
@@ -507,6 +532,7 @@ export function QuantityStep({
 }
 
 export function CreditsStep({
+  customCreditAmounts,
   dispatch,
   format,
   mode,
@@ -514,6 +540,7 @@ export function CreditsStep({
   rows,
   t,
 }: {
+  customCreditAmounts: CustomCreditAmountRow[];
   dispatch: Dispatch;
   format?: ProblemFormatter;
   mode: CheckoutModel["bundleMode"];
@@ -566,6 +593,37 @@ export function CreditsStep({
                 }
               />
             )}
+          </li>
+        ))}
+        {customCreditAmounts.map((row) => (
+          <li
+            className="schematic-checkout__row"
+            data-testid="schematic-checkout-custom-credit"
+            key={row.creditId}
+          >
+            <span className="schematic-checkout__row-name">
+              {row.name}
+              <span className="schematic-checkout__row-detail">
+                {" "}
+                {`${t("checkoutPerUnit", { price: row.unitPriceText ?? "" })} · ${t(
+                  "checkoutCustomCreditRange",
+                  { min: row.minText, max: row.maxText },
+                )}`}
+              </span>
+            </span>
+            <QuantityInput
+              label={t("checkoutQuantityLabel", { name: row.name })}
+              max={row.maxQuantity}
+              min={row.minQuantity}
+              value={row.quantity}
+              onChange={(quantity) =>
+                dispatch({
+                  type: "customCredit",
+                  creditId: row.creditId,
+                  quantity,
+                })
+              }
+            />
           </li>
         ))}
       </ul>

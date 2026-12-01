@@ -1,6 +1,7 @@
 import type {
   Catalog,
   CatalogCreditBundle,
+  CatalogCustomCreditAmount,
   CatalogPlan,
   Checkout,
   CheckoutPriceSnapshot,
@@ -12,6 +13,7 @@ import type {
 import {
   cartAddOns,
   cartBundles,
+  cartCustomCreditAmounts,
   cartPayInAdvance,
   cartPlan,
   catalogName,
@@ -20,6 +22,7 @@ import {
   isCreditOnly,
   offeredAddOns,
   offeredBundles,
+  offeredCustomCreditAmounts,
   quantityOf,
   trialActive,
   type CheckoutCart,
@@ -28,6 +31,7 @@ import type { CheckoutDisplay, CheckoutStep } from "./checkoutConfig";
 import {
   CHECKOUT_PERIODS,
   bundlePrice,
+  customCreditAmountPrice,
   isFree,
   isOneTime,
   planPeriods,
@@ -94,6 +98,17 @@ export interface BundleRow {
   credits: number | null;
   creditName: string;
   priceText: string | null;
+  quantity: number;
+}
+
+export interface CustomCreditAmountRow {
+  creditId: string;
+  name: string;
+  unitPriceText: string | null;
+  minQuantity: number;
+  maxQuantity: number;
+  minText: string;
+  maxText: string;
   quantity: number;
 }
 
@@ -217,6 +232,7 @@ export interface CheckoutModel {
   bundles: BundleRow[];
   /** One bundle at a time, or a count of each. */
   bundleMode: "individual" | "quantity";
+  customCreditAmounts: CustomCreditAmountRow[];
   autoTopups: AutoTopupRow[];
   /** What the cart holds, at catalog prices. */
   lines: SummaryLine[];
@@ -339,6 +355,41 @@ function bundleRow(
     ),
     priceText: priceText(bundlePrice(bundle, cart.currency), locale),
     quantity: cart.bundles[bundle.id] ?? 0,
+  };
+}
+
+const customCreditName = (
+  rule: CatalogCustomCreditAmount,
+  count: number,
+  locale: string,
+): string =>
+  featureName(
+    {
+      name: rule.creditName,
+      pluralName: rule.creditPluralName,
+      singularName: rule.creditSingularName,
+    },
+    count,
+    locale,
+  );
+
+function customCreditAmountRow(
+  rule: CatalogCustomCreditAmount,
+  cart: CheckoutCart,
+  locale: string,
+): CustomCreditAmountRow {
+  return {
+    creditId: rule.creditId,
+    name: customCreditName(rule, 2, locale),
+    unitPriceText: priceText(
+      customCreditAmountPrice(rule, cart.currency),
+      locale,
+    ),
+    minQuantity: rule.minQuantity,
+    maxQuantity: rule.maxQuantity,
+    minText: formatNumber(rule.minQuantity, locale),
+    maxText: formatNumber(rule.maxQuantity, locale),
+    quantity: cart.customCredits[rule.creditId] ?? 0,
   };
 }
 
@@ -591,6 +642,20 @@ export function deriveCheckout(input: DeriveCheckoutInput): CheckoutModel {
       oneTime: true,
     });
   }
+  for (const rule of cartCustomCreditAmounts(cart, catalog)) {
+    const count = cart.customCredits[rule.creditId];
+    lines.push({
+      key: `custom-credit:${rule.creditId}`,
+      label: `${formatNumber(count, locale)} ${customCreditName(rule, count, locale)}`,
+      quantity: null,
+      amountText: priceText(
+        customCreditAmountPrice(rule, cart.currency),
+        locale,
+        count,
+      ) as string,
+      oneTime: true,
+    });
+  }
 
   let totals: CheckoutTotals | null = null;
   if (snapshot !== undefined) {
@@ -675,6 +740,9 @@ export function deriveCheckout(input: DeriveCheckoutInput): CheckoutModel {
       catalog.checkoutSettings.bundlePurchaseBehavior === "individual"
         ? "individual"
         : "quantity",
+    customCreditAmounts: offeredCustomCreditAmounts(cart, catalog).map((rule) =>
+      customCreditAmountRow(rule, cart, locale),
+    ),
     autoTopups: (plan?.autoTopups ?? [])
       .filter((topup) => topup.availability === "user_controlled")
       .map((topup) => {

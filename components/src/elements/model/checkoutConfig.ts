@@ -23,7 +23,7 @@ export interface CheckoutSelection {
   /**
    * The plan to start on. Left out, the company's current plan — unless it
    * could start a trial on it, when it chooses. `null` is no plan: a
-   * purchase of credit bundles alone.
+   * purchase of credits alone.
    */
   planId?: string | null;
   /** The billing period. Left out, the subscription's, else monthly. */
@@ -42,6 +42,7 @@ export interface CheckoutSelection {
   quantities?: Record<string, number>;
   /** Credit bundles by bundle id; a bundle bought one at a time takes any count above zero as one. */
   creditBundles?: Record<string, number>;
+  customCreditAmounts?: Record<string, number>;
   /** Automatic top-ups the company chooses, by plan credit grant id. */
   autoTopup?: Record<string, AutoTopupChoice>;
   promoCode?: string;

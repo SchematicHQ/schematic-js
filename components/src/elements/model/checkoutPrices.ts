@@ -1,5 +1,6 @@
 import type {
   CatalogCreditBundle,
+  CatalogCustomCreditAmount,
   CatalogEntitlement,
   CatalogPlan,
 } from "@schematichq/schematic-react";
@@ -170,6 +171,18 @@ export function bundlePrice(
     sameCurrency(cp.currency, currency),
   );
   return bundle.quantity == null ? inCurrency?.unitPrice : inCurrency?.price;
+}
+
+export function customCreditAmountPrice(
+  rule: CatalogCustomCreditAmount,
+  currency: string,
+): CatalogPrice | undefined {
+  const top = rule.unitPrice ?? undefined;
+  if (top !== undefined && sameCurrency(top.currency, currency)) {
+    return top;
+  }
+  return rule.currencyPrices.find((cp) => sameCurrency(cp.currency, currency))
+    ?.unitPrice;
 }
 
 /**

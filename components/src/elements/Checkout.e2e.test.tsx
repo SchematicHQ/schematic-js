@@ -17,6 +17,7 @@ import {
   catalogPlan,
   companyOn,
   creditBundle,
+  customCreditAmount,
   monthly,
   payInAdvanceEntitlement,
 } from "./fixtures/checkout";
@@ -54,6 +55,7 @@ vi.mock("./PaymentMethodForm", () => ({
 const starter = catalogPlan({ current: true, name: "Starter" });
 const pro = catalogPlan({ name: "Pro" });
 const bundle = creditBundle();
+const tokens = customCreditAmount();
 const card = cardPaymentMethod({ isDefault: true });
 
 type ServerOptions = Partial<
@@ -74,7 +76,11 @@ type ServerOptions = Partial<
 function serve(options: ServerOptions = {}) {
   const { priced, ...rest } = options;
   const server = fakeBillingServer({
-    catalog: catalog({ creditBundles: [bundle], plans: [starter, pro] }),
+    catalog: catalog({
+      creditBundles: [bundle],
+      customCreditAmounts: [tokens],
+      plans: [starter, pro],
+    }),
     company: companyOn(starter),
     paymentMethods: [card],
     price: priced
@@ -234,6 +240,54 @@ describe("Checkout end to end on the server's own pricing", () => {
     expect(
       summary().querySelectorAll(".schematic-checkout__proration-period"),
     ).toHaveLength(2);
+  });
+
+  test("buys a custom credit amount alone, as the server reads it", async () => {
+    const { onComplete, seen } = priced(
+      {
+        selection: {
+          customCreditAmounts: { [tokens.creditId]: 500 },
+          planId: null,
+        },
+        steps: { initial: "credits" },
+      },
+      {
+        catalog: catalog({
+          customCreditAmounts: [tokens],
+          plans: [starter, premium],
+        }),
+      },
+    );
+    const lastWrite = () =>
+      [...seen]
+        .reverse()
+        .find((s) => s.path.startsWith("/checkouts") && s.method !== "GET")
+        ?.body as Record<string, unknown> | undefined;
+    await waitFor(() => expect(summary()).toHaveTextContent("Due today$5.00"));
+    expect(lastWrite()).toMatchObject({
+      custom_credit_amounts: [
+        {
+          catalog_id: tokens.catalogId,
+          credit_id: tokens.creditId,
+          quantity: 500,
+        },
+      ],
+    });
+    expect(lastWrite()).not.toHaveProperty("new_plan_id");
+    expect(summary()).toHaveTextContent("500 Tokens$5.00");
+
+    fireEvent.change(screen.getByLabelText("Quantity of Tokens"), {
+      target: { value: "2000" },
+    });
+    await waitFor(() => expect(summary()).toHaveTextContent("Due today$20.00"));
+    expect(lastWrite()).toMatchObject({
+      custom_credit_amounts: [expect.objectContaining({ quantity: 2000 })],
+    });
+
+    fireEvent.click(screen.getByTestId("schematic-checkout-next"));
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
   });
 
   test("says when the catalog bills the proration on the next invoice", async () => {

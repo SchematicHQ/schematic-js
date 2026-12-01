@@ -596,6 +596,7 @@ function CheckoutFlow({
         )}
         {step === "credits" && (
           <CreditsStep
+            customCreditAmounts={model.customCreditAmounts}
             dispatch={dispatch}
             format={formatProblem}
             mode={model.bundleMode}

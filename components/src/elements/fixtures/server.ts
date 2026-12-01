@@ -27,6 +27,11 @@ import { checkoutDraft, priceSnapshot, problem } from "./checkout";
 export interface WireSelections {
   add_on_ids?: { add_on_id: string; price_id?: string }[];
   credit_bundles?: { bundle_id: string; quantity: number }[];
+  custom_credit_amounts?: {
+    catalog_id: string;
+    credit_id: string;
+    quantity: number;
+  }[];
   custom_field_values?: { field_id: string; value: string }[];
   new_plan_id?: string;
   new_price_id?: string;
@@ -98,10 +103,10 @@ function planPrice(plan: CatalogPlan, priceId: string | undefined): number {
 /**
  * The price of what the cart holds, summed the way the summary's lines are.
  * - The plan on its period, each add-on on the same, each quantity bought
- *   ahead at its unit price, the bundles once.
+ *   ahead at its unit price, the bundles and custom credit amounts once.
  * - `SAVE10` takes a tenth off the recurring charge; any other code blocks
  *   the cart, as the server's does.
- * - A trial charges the bundles alone now.
+ * - A trial charges the credits alone now.
  * - A plan change prorates half the month on each side, itemized the way
  *   the server itemizes it; credit beyond the new charges is left for later.
  * - A charge with no card to take it from is a blocking problem.
@@ -142,6 +147,12 @@ export function priceSelections(
   for (const line of wire.credit_bundles ?? []) {
     const bundle = catalog.creditBundles.find((b) => b.id === line.bundle_id);
     oneTime += (bundle?.price?.price ?? 0) * line.quantity;
+  }
+  for (const line of wire.custom_credit_amounts ?? []) {
+    const rule = catalog.customCreditAmounts.find(
+      (r) => r.creditId === line.credit_id,
+    );
+    oneTime += (rule?.unitPrice?.price ?? 0) * line.quantity;
   }
 
   const problems: CheckoutProblem[] = [];

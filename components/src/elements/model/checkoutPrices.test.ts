@@ -1,6 +1,7 @@
 import {
   catalogPlan,
   creditBundle,
+  customCreditAmount,
   monthly,
   oneTime,
   payInAdvanceEntitlement,
@@ -12,6 +13,7 @@ import {
 import {
   bundlePrice,
   compatibleWith,
+  customCreditAmountPrice,
   entitlementPrice,
   periodOfPrice,
   planCurrencies,
@@ -88,6 +90,21 @@ describe("bundlePrice", () => {
     });
     expect(bundlePrice(custom, "usd")).toBe(custom.unitPrice);
     expect(bundlePrice(custom, "eur")).toBeUndefined();
+  });
+});
+
+describe("customCreditAmountPrice", () => {
+  test("prices per credit in the rule's own currency, else from its currency prices", () => {
+    const eur = oneTime(1, "eur");
+    const rule = customCreditAmount({
+      currencyPrices: [{ currency: "eur", unitPrice: eur }],
+    });
+    expect(customCreditAmountPrice(rule, "USD")).toBe(rule.unitPrice);
+    expect(customCreditAmountPrice(rule, "eur")).toBe(eur);
+    expect(customCreditAmountPrice(rule, "gbp")).toBeUndefined();
+    expect(
+      customCreditAmountPrice(customCreditAmount({ unitPrice: null }), "usd"),
+    ).toBeUndefined();
   });
 });
 

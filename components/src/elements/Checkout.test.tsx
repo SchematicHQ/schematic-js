@@ -32,6 +32,7 @@ import {
   company,
   companyOn,
   creditBundle,
+  customCreditAmount,
   monthly,
   oneTime,
   payInAdvanceEntitlement,
@@ -66,6 +67,7 @@ const starter = catalogPlan({ name: "Starter", current: true });
 const pro = catalogPlan({ entitlements: [seats], name: "Pro" });
 const addOn = catalogAddOn({ name: "Support" });
 const bundle = creditBundle();
+const tokens = customCreditAmount();
 const card = cardPaymentMethod({ isDefault: true });
 const charged = {
   id: "bilsub_1",
@@ -85,6 +87,7 @@ function fakeActions(
         addOnIds: selections.addOns ?? [],
         autoTopupOverrides: [],
         creditBundles: selections.creditBundles ?? [],
+        customCreditAmounts: selections.customCreditAmounts ?? [],
         customFieldValues: [],
         intent: "change",
         newPlanId: selections.planId,
@@ -429,6 +432,105 @@ describe("Checkout", () => {
     ).not.toHaveProperty("planId");
   });
 
+  test("buys a custom credit amount alone when no plan is chosen", async () => {
+    const data = baseData();
+    const { actions } = renderCheckout(
+      {
+        selection: {
+          customCreditAmounts: { [tokens.creditId]: 500 },
+          planId: null,
+        },
+      },
+      {
+        ...data,
+        catalog: catalog({
+          customCreditAmounts: [tokens],
+          plans: [starter, pro],
+        }),
+        company: company(),
+      },
+    );
+    expect(step()).toBe("plan");
+    expect(next()).toBeEnabled();
+    fireEvent.click(next());
+    expect(step()).toBe("credits");
+    await waitFor(() =>
+      expect(actions.createCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({
+          creditBundles: [],
+          customCreditAmounts: [
+            {
+              catalogId: tokens.catalogId,
+              creditId: tokens.creditId,
+              quantity: 500,
+            },
+          ],
+        }),
+      ),
+    );
+    expect(
+      vi.mocked(actions.createCheckout).mock.calls[0][0],
+    ).not.toHaveProperty("planId");
+  });
+
+  test("keeps a custom credit amount at zero or within its range, clamped when the field is left", async () => {
+    const { actions } = renderCheckout(
+      { steps: { initial: "credits" } },
+      {
+        ...baseData(),
+        catalog: catalog({
+          customCreditAmounts: [tokens],
+          plans: [starter, pro],
+        }),
+      },
+    );
+    await waitFor(() => expect(actions.createCheckout).toHaveBeenCalled());
+    const row = screen.getByTestId("schematic-checkout-custom-credit");
+    expect(row).toHaveTextContent("Tokens $0.01 each · 100–10,000");
+    const input = within(row).getByLabelText("Quantity of Tokens");
+    const sent = () =>
+      vi.mocked(actions.updateCheckout).mock.lastCall?.[2].customCreditAmounts;
+    const quantitiesSent = () =>
+      vi
+        .mocked(actions.updateCheckout)
+        .mock.calls.flatMap(([, , s]) => s.customCreditAmounts ?? [])
+        .map((c) => c.quantity);
+
+    fireEvent.change(input, { target: { value: "50" } });
+    expect(input).toHaveValue(50);
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(sent()).toEqual([
+        {
+          catalogId: tokens.catalogId,
+          creditId: tokens.creditId,
+          quantity: 100,
+        },
+      ]),
+    );
+    expect(input).toHaveValue(100);
+
+    fireEvent.change(input, { target: { value: "2500" } });
+    await waitFor(() =>
+      expect(sent()).toEqual([expect.objectContaining({ quantity: 2500 })]),
+    );
+
+    fireEvent.change(input, { target: { value: "25000" } });
+    expect(input).toHaveValue(25000);
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(sent()).toEqual([expect.objectContaining({ quantity: 10000 })]),
+    );
+    expect(input).toHaveValue(10000);
+
+    fireEvent.change(input, { target: { value: "-3" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(sent()).toEqual([]));
+    expect(input).toHaveValue(0);
+    expect(quantitiesSent()).not.toContain(50);
+    expect(quantitiesSent()).not.toContain(25000);
+  });
+
   test("uses the host's words for a problem", async () => {
     const actions = fakeActions({
       createCheckout: vi.fn(async () => ({
@@ -751,6 +853,7 @@ describe("Checkout one-time charges", () => {
         selection: {
           addOnIds: [setup.id],
           creditBundles: { [bundle.id]: 2 },
+          customCreditAmounts: { [tokens.creditId]: 500 },
         },
         steps: { initial: "payment" },
       },
@@ -759,6 +862,7 @@ describe("Checkout one-time charges", () => {
         catalog: catalog({
           addOns: [addOn, setup],
           creditBundles: [bundle],
+          customCreditAmounts: [tokens],
           plans: [starter, pro],
         }),
       },
@@ -775,9 +879,10 @@ describe("Checkout one-time charges", () => {
     expect(summary()).toHaveTextContent("One-time");
     expect(once).toHaveTextContent("Onboarding$99.00");
     expect(once).toHaveTextContent("2 × 100 credits$20.00");
+    expect(once).toHaveTextContent("500 Tokens$5.00");
     expect(
       once?.querySelectorAll(".schematic-checkout__line--one-time"),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   test("marks a one-time add-on's price on its card", async () => {

@@ -11,6 +11,7 @@ import type {
   CatalogAutoTopup,
   CatalogCheckoutField,
   CatalogCreditBundle,
+  CatalogCustomCreditAmount,
   CatalogEntitlement,
   CatalogPlan,
   Checkout,
@@ -154,6 +155,24 @@ export function creditBundle(
     name: "100 credits",
     price: oneTime(1000),
     quantity: 100,
+    ...overrides,
+  };
+}
+
+export function customCreditAmount(
+  overrides: Partial<CatalogCustomCreditAmount> = {},
+): CatalogCustomCreditAmount {
+  return {
+    catalogId: nextId("cat"),
+    creditId: nextId("cred"),
+    creditName: "Token",
+    creditPluralName: "Tokens",
+    creditSingularName: "Token",
+    currencyPrices: [],
+    expiryType: "no_expiry",
+    maxQuantity: 10000,
+    minQuantity: 100,
+    unitPrice: oneTime(1),
     ...overrides,
   };
 }
