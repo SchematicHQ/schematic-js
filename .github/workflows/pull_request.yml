@@ -29,44 +29,28 @@ jobs:
       packages: ${{ steps.matrix.outputs.packages }}
     steps:
       # Reads the diff from the REST API, so no checkout is needed.
-      - name: Get changed files
-        id: filter
-        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
-        with:
-          use_rest_api: true
-          files_yaml: |
-            shared:
-              - '.github/workflows/**'
-              - '.github/actions/**'
-              - 'scripts/**'
-            js:
-              - 'js/**'
-            react:
-              - 'react/**'
-            components:
-              - 'components/**'
-            vue:
-              - 'vue/**'
-            angular:
-              - 'angular/**'
-
       - name: Build matrix
         id: matrix
         env:
-          shared: ${{ steps.filter.outputs.shared_any_changed }}
-          js: ${{ steps.filter.outputs.js_any_changed }}
-          react: ${{ steps.filter.outputs.react_any_changed }}
-          components: ${{ steps.filter.outputs.components_any_changed }}
-          vue: ${{ steps.filter.outputs.vue_any_changed }}
-          angular: ${{ steps.filter.outputs.angular_any_changed }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
         run: |
           set -euo pipefail
-          packages=()
-          for pkg in js react components vue angular; do
-            if [[ "${shared}" == "true" || "${!pkg}" == "true" ]]; then
-              packages+=("${pkg}")
-            fi
-          done
+          all=(js react components vue angular)
+          # pulls/files lists at most 3000 files, so a bigger PR runs everything.
+          if (( CHANGED_FILES >= 3000 )); then
+            packages=("${all[@]}")
+          else
+            files=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files?per_page=100" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            packages=()
+            for pkg in "${all[@]}"; do
+              if grep -qE "^(\.github/(workflows|actions)/|scripts/|${pkg}/)" <<<"${files}"; then
+                packages+=("${pkg}")
+              fi
+            done
+          fi
           json=$(jq -cn '$ARGS.positional' --args "${packages[@]}")
           echo "packages=${json}" >> "$GITHUB_OUTPUT"
           echo "::notice::packages: ${json}"
