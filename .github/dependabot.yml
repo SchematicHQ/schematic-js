@@ -43,11 +43,17 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+      # schematic-react inlines the schematic-js types, so bumping one
+      # without the other fails tsc in /components.
+      schematic-sdk:
+        patterns:
+          - "@schematichq/schematic-js"
+          - "@schematichq/schematic-react"
       # The same tooling (eslint, typescript-eslint, prettier, vitest,
       # happy-dom, api-extractor) lives in every package, so one upstream
       # release used to land as four or five PRs. One group across every
       # directory takes it as a single PR per run. Majors still arrive alone,
-      # and @schematichq/* stays out so our own SDK bumps arrive on their own.
+      # and @schematichq/* stays out so our own SDK bumps arrive in schematic-sdk.
       dev-dependencies:
         dependency-type: "development"
         update-types: ["minor", "patch"]
