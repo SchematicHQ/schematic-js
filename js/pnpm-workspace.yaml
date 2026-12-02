@@ -26,8 +26,10 @@ overrides:
   # get-uri only calls access/lastMod/list/downloadTo/close, unchanged in 6.x;
   # 6.0.0's one break is refusing separate transfer hosts by default.
   basic-ftp: ^6.2.4
-  "minimatch@>=10.0.0 <11.0.1": ^11.0.1
+  "minimatch@>=10.0.0 <11.0.1": ^11.0.8
   "glob@>=9.0.0 <14.0.2": ^14.0.2
+  "glob@>=13.0.5 <14.0.6": 14.0.6
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.0
   vite: ^8.2.4
 
 allowBuilds:
