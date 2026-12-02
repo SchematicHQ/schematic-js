@@ -52,6 +52,7 @@ models/CheckFlagResponse.ts
 models/CheckFlagResponseData.ts
 models/CheckFlagsResponse.ts
 models/CheckFlagsResponseData.ts
+models/ClientAppName.ts
 models/CompanyCreditBalance.ts
 models/ComparableOperator.ts
 models/CompatiblePlans.ts
@@ -143,6 +144,7 @@ models/TraitType.ts
 models/TrialStatus.ts
 models/WarningTier.ts
 models/WarningTierResponseData.ts
+models/WhoAmIClientResponseData.ts
 models/WhoAmIResponseData.ts
 models/index.ts
 runtime.ts

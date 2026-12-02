@@ -20,6 +20,13 @@ import {
   ActorTypeToJSON,
   ActorTypeToJSONTyped,
 } from "./ActorType";
+import type { WhoAmIClientResponseData } from "./WhoAmIClientResponseData";
+import {
+  WhoAmIClientResponseDataFromJSON,
+  WhoAmIClientResponseDataFromJSONTyped,
+  WhoAmIClientResponseDataToJSON,
+  WhoAmIClientResponseDataToJSONTyped,
+} from "./WhoAmIClientResponseData";
 import type { EnvironmentResponseData } from "./EnvironmentResponseData";
 import {
   EnvironmentResponseDataFromJSON,
@@ -58,6 +65,12 @@ export interface WhoAmIResponseData {
    * @memberof WhoAmIResponseData
    */
   apiKeyId?: string | null;
+  /**
+   *
+   * @type {WhoAmIClientResponseData}
+   * @memberof WhoAmIResponseData
+   */
+  client?: WhoAmIClientResponseData;
   /**
    *
    * @type {string}
@@ -132,6 +145,10 @@ export function WhoAmIResponseDataFromJSONTyped(
     accountName: json["account_name"],
     actorType: ActorTypeFromJSON(json["actor_type"]),
     apiKeyId: json["api_key_id"] == null ? undefined : json["api_key_id"],
+    client:
+      json["client"] == null
+        ? undefined
+        : WhoAmIClientResponseDataFromJSON(json["client"]),
     environmentId:
       json["environment_id"] == null ? undefined : json["environment_id"],
     environments: (json["environments"] as Array<any>).map(
@@ -162,6 +179,7 @@ export function WhoAmIResponseDataToJSONTyped(
     account_name: value["accountName"],
     actor_type: ActorTypeToJSON(value["actorType"]),
     api_key_id: value["apiKeyId"],
+    client: WhoAmIClientResponseDataToJSON(value["client"]),
     environment_id: value["environmentId"],
     environments: (value["environments"] as Array<any>).map(
       EnvironmentResponseDataToJSON,
