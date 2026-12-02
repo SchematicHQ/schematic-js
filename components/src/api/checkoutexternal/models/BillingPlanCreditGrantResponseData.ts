@@ -307,6 +307,18 @@ export interface BillingPlanCreditGrantResponseData {
    */
   overdraftLimit?: number | null;
   /**
+   * The highest overdraft limit a company may set for itself, in credits. Absent means a company may pick any limit.
+   * @type {number}
+   * @memberof BillingPlanCreditGrantResponseData
+   */
+  overdraftMaxLimit?: number | null;
+  /**
+   * Whether companies on this plan may set their own overdraft limit for this credit. When true, overdraft_limit is the default for a company that has not set one.
+   * @type {boolean}
+   * @memberof BillingPlanCreditGrantResponseData
+   */
+  overdraftUserControlled: boolean;
+  /**
    *
    * @type {PreviewObjectResponseData}
    * @memberof BillingPlanCreditGrantResponseData
@@ -457,6 +469,11 @@ export function instanceOfBillingPlanCreditGrantResponseData(
   if (!("creditName" in value) || value["creditName"] === undefined)
     return false;
   if (!("id" in value) || value["id"] === undefined) return false;
+  if (
+    !("overdraftUserControlled" in value) ||
+    value["overdraftUserControlled"] === undefined
+  )
+    return false;
   if (!("planId" in value) || value["planId"] === undefined) return false;
   if (!("planName" in value) || value["planName"] === undefined) return false;
   if (!("postpaidEnabled" in value) || value["postpaidEnabled"] === undefined)
@@ -563,6 +580,11 @@ export function BillingPlanCreditGrantResponseDataFromJSONTyped(
     licenseId: json["license_id"] == null ? undefined : json["license_id"],
     overdraftLimit:
       json["overdraft_limit"] == null ? undefined : json["overdraft_limit"],
+    overdraftMaxLimit:
+      json["overdraft_max_limit"] == null
+        ? undefined
+        : json["overdraft_max_limit"],
+    overdraftUserControlled: json["overdraft_user_controlled"],
     plan:
       json["plan"] == null
         ? undefined
@@ -666,6 +688,8 @@ export function BillingPlanCreditGrantResponseDataToJSONTyped(
     id: value["id"],
     license_id: value["licenseId"],
     overdraft_limit: value["overdraftLimit"],
+    overdraft_max_limit: value["overdraftMaxLimit"],
+    overdraft_user_controlled: value["overdraftUserControlled"],
     plan: PreviewObjectResponseDataToJSON(value["plan"]),
     plan_id: value["planId"],
     plan_name: value["planName"],

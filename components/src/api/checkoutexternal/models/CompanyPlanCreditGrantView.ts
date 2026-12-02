@@ -197,6 +197,18 @@ export interface CompanyPlanCreditGrantView {
   billingCreditOverdraftLimit?: number | null;
   /**
    *
+   * @type {number}
+   * @memberof CompanyPlanCreditGrantView
+   */
+  billingCreditOverdraftMaxLimit?: number | null;
+  /**
+   *
+   * @type {boolean}
+   * @memberof CompanyPlanCreditGrantView
+   */
+  billingCreditOverdraftUserControlled: boolean;
+  /**
+   *
    * @type {boolean}
    * @memberof CompanyPlanCreditGrantView
    */
@@ -422,6 +434,11 @@ export function instanceOfCompanyPlanCreditGrantView(
   )
     return false;
   if (
+    !("billingCreditOverdraftUserControlled" in value) ||
+    value["billingCreditOverdraftUserControlled"] === undefined
+  )
+    return false;
+  if (
     !("billingCreditPostpaidEnabled" in value) ||
     value["billingCreditPostpaidEnabled"] === undefined
   )
@@ -525,6 +542,12 @@ export function CompanyPlanCreditGrantViewFromJSONTyped(
       json["billing_credit_overdraft_limit"] == null
         ? undefined
         : json["billing_credit_overdraft_limit"],
+    billingCreditOverdraftMaxLimit:
+      json["billing_credit_overdraft_max_limit"] == null
+        ? undefined
+        : json["billing_credit_overdraft_max_limit"],
+    billingCreditOverdraftUserControlled:
+      json["billing_credit_overdraft_user_controlled"],
     billingCreditPostpaidEnabled: json["billing_credit_postpaid_enabled"],
     billingCreditPostpaidRatePerUnit:
       json["billing_credit_postpaid_rate_per_unit"] == null
@@ -650,6 +673,9 @@ export function CompanyPlanCreditGrantViewToJSONTyped(
       value["billingCreditAutoTopupThresholdPercent"],
     billing_credit_can_buy_bundles: value["billingCreditCanBuyBundles"],
     billing_credit_overdraft_limit: value["billingCreditOverdraftLimit"],
+    billing_credit_overdraft_max_limit: value["billingCreditOverdraftMaxLimit"],
+    billing_credit_overdraft_user_controlled:
+      value["billingCreditOverdraftUserControlled"],
     billing_credit_postpaid_enabled: value["billingCreditPostpaidEnabled"],
     billing_credit_postpaid_rate_per_unit:
       value["billingCreditPostpaidRatePerUnit"],
