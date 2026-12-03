@@ -70,6 +70,7 @@ models/CompanyCreditLedgerEntryResponseData.ts
 models/CompanyCreditLedgerFeatureResponseData.ts
 models/CompanyCreditLedgerResponseData.ts
 models/CompanyCreditLedgerUserResponseData.ts
+models/CompanyCreditOverdraftResponseData.ts
 models/CompanyCreditUserUsageResponseData.ts
 models/CompanyCreditUserUsageRowResponseData.ts
 models/CompanyDiscountResponseData.ts
@@ -88,6 +89,7 @@ models/CreateCheckoutRequest.ts
 models/CreateCheckoutResponse.ts
 models/CreateSetupIntentResponse.ts
 models/CreditLedgerEntryKind.ts
+models/CreditOverdraftLimitSource.ts
 models/CreditUsageReason.ts
 models/Currency.ts
 models/CustomPlanActivationStrategy.ts

@@ -107,6 +107,7 @@ models/CompanyCreditLedgerEntryResponseData.ts
 models/CompanyCreditLedgerFeatureResponseData.ts
 models/CompanyCreditLedgerResponseData.ts
 models/CompanyCreditLedgerUserResponseData.ts
+models/CompanyCreditOverdraftResponseData.ts
 models/CompanyCreditUserUsageResponseData.ts
 models/CompanyCreditUserUsageRowResponseData.ts
 models/CompanyCustomerBalance.ts
@@ -157,6 +158,7 @@ models/CreditCurrencyPriceResponseData.ts
 models/CreditGrantDetail.ts
 models/CreditLedgerEntryKind.ts
 models/CreditModelRate.ts
+models/CreditOverdraftLimitSource.ts
 models/CreditSpendPolicyResponseData.ts
 models/CreditSpendPolicyScope.ts
 models/CreditSpendWindowUnit.ts
@@ -278,6 +280,7 @@ models/ReconcileCheckoutRequest.ts
 models/ReconcileCheckoutResponse.ts
 models/RenewalDestinationResponseData.ts
 models/RenewalPolicy.ts
+models/ResetCompanyCreditOverdraftResponse.ts
 models/Rule.ts
 models/RuleConditionDetailResponseData.ts
 models/RuleConditionGroupDetailResponseData.ts
@@ -306,6 +309,8 @@ models/UpdateCheckoutResponse.ts
 models/UpdateCheckoutTaxIDRequestBody.ts
 models/UpdateCheckoutTaxIDResponse.ts
 models/UpdateCheckoutTaxIDResponseData.ts
+models/UpdateCompanyCreditOverdraftRequestBody.ts
+models/UpdateCompanyCreditOverdraftResponse.ts
 models/UpdateCompanySpendPolicyResponse.ts
 models/UpdateCreditBundleRequestBody.ts
 models/UpdateCreditSpendPolicyRequestBody.ts
