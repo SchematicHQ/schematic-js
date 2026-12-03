@@ -294,6 +294,7 @@ models/ScheduledDowngradeConfigBehavior.ts
 models/ScheduledDowngradeResponseData.ts
 models/SetupIntentResponseData.ts
 models/StripeEmbedInfo.ts
+models/SubscriptionConflictResponseData.ts
 models/TaxIDInput.ts
 models/TaxIdType.ts
 models/TraitDefinition.ts

@@ -292,6 +292,7 @@ export * from "./ScheduledDowngradeConfigBehavior";
 export * from "./ScheduledDowngradeResponseData";
 export * from "./SetupIntentResponseData";
 export * from "./StripeEmbedInfo";
+export * from "./SubscriptionConflictResponseData";
 export * from "./TaxIDInput";
 export * from "./TaxIdType";
 export * from "./TraitDefinition";

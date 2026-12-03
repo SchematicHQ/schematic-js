@@ -85,7 +85,7 @@ export interface CompanyContextResponseData {
    */
   scheduledDowngrade?: CompanyContextScheduledDowngradeResponseData | null;
   /**
-   * The company's subscription; null when it has none, or several.
+   * The company's subscription. With several, the one that bills its base plan, or null until they are resolved. Null when it has none.
    * @type {CompanyContextSubscriptionResponseData}
    * @memberof CompanyContextResponseData
    */

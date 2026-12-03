@@ -83,6 +83,13 @@ import {
   EntityKeyDetailResponseDataToJSON,
   EntityKeyDetailResponseDataToJSONTyped,
 } from "./EntityKeyDetailResponseData";
+import type { SubscriptionConflictResponseData } from "./SubscriptionConflictResponseData";
+import {
+  SubscriptionConflictResponseDataFromJSON,
+  SubscriptionConflictResponseDataFromJSONTyped,
+  SubscriptionConflictResponseDataToJSON,
+  SubscriptionConflictResponseDataToJSONTyped,
+} from "./SubscriptionConflictResponseData";
 import type { CompanyParentResponseData } from "./CompanyParentResponseData";
 import {
   CompanyParentResponseDataFromJSON,
@@ -287,6 +294,12 @@ export interface CompanyDetailResponseData {
    */
   scheduledDowngrade?: ScheduledDowngradeResponseData;
   /**
+   * What the company's subscriptions disagree on, such as two base plans. Absent when they agree.
+   * @type {Array<SubscriptionConflictResponseData>}
+   * @memberof CompanyDetailResponseData
+   */
+  subscriptionConflicts?: Array<SubscriptionConflictResponseData> | null;
+  /**
    * A map of trait names to trait values
    * @type {object}
    * @memberof CompanyDetailResponseData
@@ -433,6 +446,12 @@ export function CompanyDetailResponseDataFromJSONTyped(
       json["scheduled_downgrade"] == null
         ? undefined
         : ScheduledDowngradeResponseDataFromJSON(json["scheduled_downgrade"]),
+    subscriptionConflicts:
+      json["subscription_conflicts"] == null
+        ? undefined
+        : (json["subscription_conflicts"] as Array<any>).map(
+            SubscriptionConflictResponseDataFromJSON,
+          ),
     traits: json["traits"] == null ? undefined : json["traits"],
     updatedAt: new Date(json["updated_at"]),
     userCount: json["user_count"],
@@ -514,6 +533,12 @@ export function CompanyDetailResponseDataToJSONTyped(
     scheduled_downgrade: ScheduledDowngradeResponseDataToJSON(
       value["scheduledDowngrade"],
     ),
+    subscription_conflicts:
+      value["subscriptionConflicts"] == null
+        ? undefined
+        : (value["subscriptionConflicts"] as Array<any>).map(
+            SubscriptionConflictResponseDataToJSON,
+          ),
     traits: value["traits"],
     updated_at: value["updatedAt"].toISOString(),
     user_count: value["userCount"],
