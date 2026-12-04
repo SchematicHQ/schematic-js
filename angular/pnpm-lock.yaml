@@ -20,8 +20,8 @@ importers:
   .:
     dependencies:
       '@schematichq/schematic-js':
-        specifier: ^1.20.0
-        version: 1.20.0
+        specifier: ^1.21.0
+        version: 1.21.0
     devDependencies:
       '@angular/compiler':
         specifier: ^22.3.0
@@ -736,8 +736,8 @@ packages:
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
 
-  '@schematichq/schematic-js@1.20.0':
-    resolution: {integrity: sha512-uB47zrIHIa7mEJP0lyhQbIDdD1A3OAWgjajM7mW6iCfgZkxeU/APw2/VLi6KOuORyL7HdIvPDQiZIYDbhtGJNg==}
+  '@schematichq/schematic-js@1.21.0':
+    resolution: {integrity: sha512-wfJ2linra2Ps/QPoHcnlWiDVV2Pn1Bs6n9J6s/HCzmGs0AssWVBhwLbPmzr9kk1DZhcchNb7PjwB1jUOgui2BQ==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -3006,7 +3006,7 @@ snapshots:
 
   '@rtsao/scc@1.1.0': {}
 
-  '@schematichq/schematic-js@1.20.0':
+  '@schematichq/schematic-js@1.21.0':
     dependencies:
       cross-fetch: 4.1.0
       uuid: 14.0.3
