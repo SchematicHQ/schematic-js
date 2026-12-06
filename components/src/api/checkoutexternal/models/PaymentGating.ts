@@ -17,6 +17,8 @@
  * @export
  */
 export const PaymentGating = {
+  Default: "default",
+  FollowStripe: "follow_stripe",
   KeepServing: "keep_serving",
   RevokeAfter: "revoke_after",
 } as const;
