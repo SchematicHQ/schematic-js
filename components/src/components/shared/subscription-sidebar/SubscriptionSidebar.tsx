@@ -176,6 +176,7 @@ export const SubscriptionSidebar = forwardRef<
     const buttonRef = useRef<HTMLDivElement>(null);
 
     const [isButtonInView, setIsButtonInView] = useState(false);
+    const [unpaidInvoiceUrl, setUnpaidInvoiceUrl] = useState<string>();
 
     const {
       currentPlan,
@@ -703,6 +704,7 @@ export const SubscriptionSidebar = forwardRef<
         }
 
         setError(undefined);
+        setUnpaidInvoiceUrl(undefined);
         setIsLoading(true);
 
         if (ensureTaxIdSaved && !(await ensureTaxIdSaved())) {
@@ -792,6 +794,18 @@ export const SubscriptionSidebar = forwardRef<
               }
             },
           });
+        } else if (checkoutResponseFromBackend?.data.paymentFailure) {
+          // The change has landed and its charge has not been paid: stay
+          // here to say so rather than closing on what looks like success.
+          const { invoiceUrl, message } =
+            checkoutResponseFromBackend.data.paymentFailure;
+          setIsLoading(false);
+          setUnpaidInvoiceUrl(invoiceUrl ?? undefined);
+          setError(
+            t("Your plan has changed, but the payment failed: (message)", {
+              message,
+            }),
+          );
         } else {
           setIsLoading(false);
           setLayout("portal");
@@ -1793,6 +1807,18 @@ export const SubscriptionSidebar = forwardRef<
                     {data.preventSelfServiceDowngradeButtonText}
                   </Text>
                 )}
+
+              {unpaidInvoiceUrl && (
+                <Text
+                  as="a"
+                  display="link"
+                  href={unpaidInvoiceUrl}
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  {t("Pay invoice")}
+                </Text>
+              )}
             </Flex>
           )}
 

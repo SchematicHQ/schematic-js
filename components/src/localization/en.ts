@@ -194,6 +194,9 @@ const en = {
     "Session expired. Please refresh and try again.",
   "Your plan has not changed. Try another payment method.":
     "Your plan has not changed. Try another payment method.",
+  "Your plan has changed, but the payment failed: (message)":
+    "Your plan has changed, but the payment failed: {{message}}",
+  "Pay invoice": "Pay invoice",
   "Show details": "Show details",
   "Start trial": "Start trial",
   "Start X day trial": "Start {{days}} day trial",

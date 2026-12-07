@@ -196,6 +196,9 @@ const it: SchematicTranslations = {
     "Sessione scaduta. Aggiorna la pagina e riprova.",
   "Your plan has not changed. Try another payment method.":
     "Il tuo piano non è cambiato. Prova con un altro metodo di pagamento.",
+  "Your plan has changed, but the payment failed: (message)":
+    "Il tuo piano è cambiato, ma il pagamento non è andato a buon fine: {{message}}",
+  "Pay invoice": "Paga la fattura",
   "Show details": "Mostra dettagli",
   "Start trial": "Inizia la prova",
   "Start X day trial": "Inizia la prova di {{days}} giorni",

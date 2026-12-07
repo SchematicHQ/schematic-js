@@ -190,6 +190,7 @@ function renderSidebar(
     isCreditOnlyPurchase,
     checkout,
     checkoutStage,
+    error,
     setConfirmPaymentIntent = () => {},
     setError = () => {},
     setLayout = () => {},
@@ -202,6 +203,7 @@ function renderSidebar(
     isCreditOnlyPurchase?: boolean;
     checkout?: EmbedContextProps["checkout"];
     checkoutStage?: string;
+    error?: string;
     setConfirmPaymentIntent?: (params: {
       clientSecret: string;
       callback: (confirmed: boolean, message?: string) => void;
@@ -234,6 +236,7 @@ function renderSidebar(
         usageBasedEntitlements={usageBasedEntitlements}
         isLoading={false}
         isPaymentMethodRequired={false}
+        error={error}
         setError={setError}
         setIsLoading={() => {}}
         setConfirmPaymentIntent={setConfirmPaymentIntent}
@@ -395,6 +398,31 @@ describe("`SubscriptionSidebar` a charge that does not go through", () => {
 
     expect(setError).toHaveBeenLastCalledWith(
       `We are unable to authenticate your payment method. ${unchanged}`,
+    );
+  });
+
+  it("stays open to say a change landed unpaid, with the invoice to pay", async () => {
+    const { setError, setLayout } = buy(
+      async () => ({
+        data: {
+          paymentFailure: {
+            invoiceUrl: "https://invoice.stripe.com/i/unpaid",
+            message: "Your card was declined.",
+          },
+        },
+      }),
+      { error: "shown" },
+    );
+
+    await waitFor(() =>
+      expect(setError).toHaveBeenLastCalledWith(
+        "Your plan has changed, but the payment failed: Your card was declined.",
+      ),
+    );
+    expect(setLayout).not.toHaveBeenCalledWith("portal");
+    expect(screen.getByText("Pay invoice")).toHaveAttribute(
+      "href",
+      "https://invoice.stripe.com/i/unpaid",
     );
   });
 });
