@@ -239,6 +239,12 @@ export interface FeatureUsageResponseData {
    */
   hasValidAllocation?: boolean | null;
   /**
+   * The parent company the entitlement comes from, when the company holds none of its own for the feature. Null otherwise.
+   * @type {string}
+   * @memberof FeatureUsageResponseData
+   */
+  inheritedFromCompanyId?: string | null;
+  /**
    * Whether this is an unlimited allocation
    * @type {boolean}
    * @memberof FeatureUsageResponseData
@@ -412,6 +418,10 @@ export function FeatureUsageResponseDataFromJSONTyped(
       json["has_valid_allocation"] == null
         ? undefined
         : json["has_valid_allocation"],
+    inheritedFromCompanyId:
+      json["inherited_from_company_id"] == null
+        ? undefined
+        : json["inherited_from_company_id"],
     isUnlimited:
       json["is_unlimited"] == null ? undefined : json["is_unlimited"],
     metricResetAt:
@@ -504,6 +514,7 @@ export function FeatureUsageResponseDataToJSONTyped(
     entitlement_type: EntitlementTypeToJSON(value["entitlementType"]),
     feature: FeatureInPlanResponseDataToJSON(value["feature"]),
     has_valid_allocation: value["hasValidAllocation"],
+    inherited_from_company_id: value["inheritedFromCompanyId"],
     is_unlimited: value["isUnlimited"],
     metric_reset_at:
       value["metricResetAt"] == null
