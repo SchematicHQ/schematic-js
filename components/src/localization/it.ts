@@ -194,6 +194,8 @@ const it: SchematicTranslations = {
   "Downgrade pending.": "Downgrade in attesa.",
   "Session expired. Please refresh and try again.":
     "Sessione scaduta. Aggiorna la pagina e riprova.",
+  "Your plan has not changed. Try another payment method.":
+    "Il tuo piano non è cambiato. Prova con un altro metodo di pagamento.",
   "Show details": "Mostra dettagli",
   "Start trial": "Inizia la prova",
   "Start X day trial": "Inizia la prova di {{days}} giorni",

@@ -104,7 +104,7 @@ interface SubscriptionSidebarProps extends Omit<BoxProps, "children"> {
   willScheduleDowngrade?: boolean;
   setConfirmPaymentIntent: (params: {
     clientSecret: string;
-    callback: (confirmed: boolean) => void;
+    callback: (confirmed: boolean, message?: string) => void;
   }) => void;
 }
 
@@ -765,7 +765,7 @@ export const SubscriptionSidebar = forwardRef<
             clientSecret:
               checkoutResponseFromBackend?.data
                 .confirmPaymentIntentClientSecret,
-            callback: (confirmed: boolean) => {
+            callback: (confirmed: boolean, message?: string) => {
               if (typeof confirmed === "undefined") {
                 return;
               }
@@ -776,10 +776,14 @@ export const SubscriptionSidebar = forwardRef<
               );
               setIsLoading(false);
               if (!confirmed) {
+                // Nothing lands until the payment is confirmed, so the plan
+                // is as it was.
                 setError(
-                  t(
-                    "Error processing payment. Please try a different payment method.",
-                  ),
+                  message
+                    ? `${message} ${t("Your plan has not changed. Try another payment method.")}`
+                    : t(
+                        "Error processing payment. Please try a different payment method.",
+                      ),
                 );
                 setLayout("checkout");
               } else {
@@ -804,11 +808,30 @@ export const SubscriptionSidebar = forwardRef<
 
           // Read the body once; the `data.error` string is what the API
           // helpers in lib/web/helpers.go put under the top-level error key.
-          let data: { error?: unknown } | undefined;
+          let data:
+            { error?: unknown; problems?: { code?: unknown }[] } | undefined;
           try {
             data = await err.response.json();
           } catch {
             data = undefined;
+          }
+
+          // A declined charge: the error is the provider's reason, written
+          // for the cardholder.
+          if (
+            err.response.status === 402 &&
+            typeof data?.error === "string" &&
+            data.error !== ""
+          ) {
+            const unchanged = data.problems?.some(
+              (problem) => problem.code === "payment_declined",
+            );
+            setError(
+              unchanged
+                ? `${data.error} ${t("Your plan has not changed. Try another payment method.")}`
+                : data.error,
+            );
+            return;
           }
 
           if (
@@ -1752,6 +1775,27 @@ export const SubscriptionSidebar = forwardRef<
             </Flex>
           )}
 
+          {!isLoading && error && (
+            <Flex $flexDirection="column">
+              <Text $weight={500} $color="#DB6669">
+                {error}
+              </Text>
+
+              {error === t("Downgrade not permitted.") &&
+                data?.preventSelfServiceDowngrade &&
+                data?.preventSelfServiceDowngradeUrl &&
+                data?.preventSelfServiceDowngradeButtonText && (
+                  <Text
+                    as="a"
+                    display="link"
+                    href={data.preventSelfServiceDowngradeUrl}
+                  >
+                    {data.preventSelfServiceDowngradeButtonText}
+                  </Text>
+                )}
+            </Flex>
+          )}
+
           <div ref={buttonRef}>
             {button}
 
@@ -1778,27 +1822,6 @@ export const SubscriptionSidebar = forwardRef<
               resolvedPortal,
             )}
           </div>
-
-          {!isLoading && error && (
-            <Flex $flexDirection="column">
-              <Text $weight={500} $color="#DB6669">
-                {error}
-              </Text>
-
-              {error === t("Downgrade not permitted.") &&
-                data?.preventSelfServiceDowngrade &&
-                data?.preventSelfServiceDowngradeUrl &&
-                data?.preventSelfServiceDowngradeButtonText && (
-                  <Text
-                    as="a"
-                    display="link"
-                    href={data.preventSelfServiceDowngradeUrl}
-                  >
-                    {data.preventSelfServiceDowngradeButtonText}
-                  </Text>
-                )}
-            </Flex>
-          )}
 
           {layout !== "unsubscribe" &&
             !isCreditOnlyPurchase &&

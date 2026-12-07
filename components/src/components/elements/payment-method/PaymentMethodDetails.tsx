@@ -58,7 +58,7 @@ const resolveDesignProps = (): DesignProps => {
 
 interface ConfirmPaymentIntentProps {
   clientSecret: string;
-  callback: (confirmed: boolean) => void;
+  callback: (confirmed: boolean, message?: string) => void;
 }
 
 interface PaymentMethodDetailsProps {
@@ -131,7 +131,7 @@ export const PaymentMethodDetails = ({
     },
     onError: (error) => {
       console.error("Payment confirmation error:", error);
-      confirmPaymentIntentProps?.callback(false);
+      confirmPaymentIntentProps?.callback(false, error.message);
     },
     autoConfirm: true,
   });
