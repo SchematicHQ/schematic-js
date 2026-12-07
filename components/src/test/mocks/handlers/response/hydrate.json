@@ -2565,6 +2565,7 @@
       ],
       "created_at": "2026-01-16T20:39:36.469911Z",
       "custom_plan_billings": [],
+      "custom_plan_rules": [],
       "default_payment_method": {
         "account_last4": null,
         "account_name": null,
@@ -2674,6 +2675,7 @@
           "name": "Basic"
         }
       ],
+      "inherited_rules": [],
       "rules": [],
       "traits": {},
       "updated_at": "2026-01-16T20:43:45.383329Z",
