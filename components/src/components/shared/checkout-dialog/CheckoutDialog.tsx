@@ -176,7 +176,7 @@ interface CheckoutDialogProps {
 
 interface ConfirmPaymentIntentProps {
   clientSecret: string;
-  callback: (confirmed: boolean) => void;
+  callback: (confirmed: boolean, message?: string) => void;
 }
 
 export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {

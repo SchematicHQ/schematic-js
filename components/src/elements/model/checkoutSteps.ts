@@ -111,7 +111,9 @@ export function stepOfProblem(
   problem: CheckoutProblem,
   { cart, catalog }: Pick<StepContext, "cart" | "catalog">,
 ): CheckoutStep | undefined {
-  const code = problem.code;
+  // A string, so a code the server added since this client was generated
+  // can be named here.
+  const code: string = problem.code;
   if (
     code === "plan_unavailable" ||
     code === "plan_not_trialable" ||
@@ -152,6 +154,7 @@ export function stepOfProblem(
     code === "custom_field_required" ||
     code === "invoice_email_required" ||
     code === "discount_ineligible" ||
+    code === "payment_declined" ||
     code === "provider_rejected"
   ) {
     return "payment";

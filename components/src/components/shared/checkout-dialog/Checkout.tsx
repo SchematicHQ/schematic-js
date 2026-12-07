@@ -20,7 +20,7 @@ import { TaxIdField } from "./TaxIdField";
 
 interface ConfirmPaymentIntentProps {
   clientSecret: string;
-  callback: (confirmed: boolean) => void;
+  callback: (confirmed: boolean, message?: string) => void;
 }
 
 interface CheckoutProps {
