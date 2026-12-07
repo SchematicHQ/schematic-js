@@ -16,6 +16,17 @@ export function httpStatus(error: Error | undefined): number | undefined {
 
 const NOT_A_REFUSAL = new Set([401, 403, 429]);
 
+/** The server turned the request down, not access, rate or the server itself. */
+export function isRefusal(error: Error | undefined): boolean {
+  const status = httpStatus(error);
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    !NOT_A_REFUSAL.has(status)
+  );
+}
+
 /**
  * The server's own words for a refused write, or `undefined` when the
  * response carried none or the failure was about access, rate or the server
@@ -23,13 +34,8 @@ const NOT_A_REFUSAL = new Set([401, 403, 429]);
  * English one.
  */
 export function serverMessage(error: Error | undefined): string | undefined {
-  const status = httpStatus(error);
-  if (
-    status === undefined ||
-    status < 400 ||
-    status >= 500 ||
-    NOT_A_REFUSAL.has(status)
-  ) {
+  // The API's flag check answers 404 with a bare "Not found".
+  if (!isRefusal(error) || httpStatus(error) === 404) {
     return undefined;
   }
   const { body } = error as Error & { body?: unknown };

@@ -202,6 +202,7 @@ export type ElementStrings = {
   overageLimitBlocked: string;
   overageLimitBlockedLocked: string;
   overageLimitRenews: string;
+  overageLimitCantChange: string;
   overageLimitPlanSets: string;
   overageLimitProviderSets: string;
   overageLimitChange: string;
@@ -716,6 +717,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitBlockedLocked:
     "Limit reached. Extra usage is paused until your invoice for it is paid.",
   overageLimitRenews: "Your plan's credits renew on {{date}}.",
+  overageLimitCantChange: "You can't change this limit right now.",
   overageLimitPlanSets: "Your plan sets this limit.",
   overageLimitProviderSets: "Your provider sets this limit.",
   overageLimitChange: "Change limit",

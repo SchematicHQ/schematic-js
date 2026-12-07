@@ -41,6 +41,7 @@ function renderCard(
   props: OverageLimitProps = {},
   handlers: {
     actions?: Partial<BillingActions>;
+    onRefetch?: React.ComponentProps<typeof BillingDataProvider>["onRefetch"];
     status?: React.ComponentProps<typeof BillingDataProvider>["status"];
   } = {},
 ) {
@@ -53,6 +54,7 @@ function renderCard(
       }}
       data={data}
       status={handlers.status}
+      onRefetch={handlers.onRefetch}
     >
       <OverageLimit locale={L} {...props} />
     </BillingDataProvider>,
@@ -165,6 +167,22 @@ describe("OverageLimit", () => {
     expect(root).toHaveTextContent("About $100.00 · set by your plan");
     expect(root).toHaveTextContent("3,760 left");
     expect(root).toHaveTextContent("Your plan sets this limit.");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  test("a company's own limit it can no longer change", () => {
+    renderCard(
+      balances({
+        canChangeLimit: false,
+        companyLimit: 3000,
+        limitSource: "company",
+        overdraftLimit: 3000,
+      }),
+    );
+    const root = card();
+    expect(root).toHaveTextContent("About $60.00 · set by you");
+    expect(root).toHaveTextContent("You can't change this limit right now.");
+    expect(root).not.toHaveTextContent("Your plan sets this limit.");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -419,7 +437,12 @@ describe("OverageLimit", () => {
       });
     });
     const onSaved = vi.fn();
-    renderCard(undefined, { onSaved }, { actions: { updateCreditOverdraft } });
+    const onRefetch = vi.fn();
+    renderCard(
+      undefined,
+      { onSaved },
+      { actions: { updateCreditOverdraft }, onRefetch },
+    );
     fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -429,6 +452,11 @@ describe("OverageLimit", () => {
     expect(await within(form).findByRole("alert")).toHaveTextContent(
       "The limit is above your plan's maximum.",
     );
+    expect(screen.getByRole("textbox", { name: "Limit" })).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(onRefetch).toHaveBeenCalledWith("creditBalances");
     expect(onSaved).not.toHaveBeenCalled();
   });
 
@@ -436,12 +464,17 @@ describe("OverageLimit", () => {
     const updateCreditOverdraft = vi.fn(async () => {
       throw new Error("offline");
     });
-    renderCard(undefined, undefined, { actions: { updateCreditOverdraft } });
+    const onRefetch = vi.fn();
+    renderCard(undefined, undefined, {
+      actions: { updateCreditOverdraft },
+      onRefetch,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Your limit could not be saved.",
     );
+    expect(onRefetch).not.toHaveBeenCalled();
   });
 
   test("returns to the plan's default from the form or the card", async () => {
@@ -466,6 +499,37 @@ describe("OverageLimit", () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(2));
   });
 
+  test("drops the server's reason once the value changes", async () => {
+    const updateCreditOverdraft = vi.fn(async () => {
+      throw new SchematicApiError(400, "/company/credits/bcr_ai/overdraft", {
+        error: "The limit is above your plan's maximum.",
+      });
+    });
+    renderCard(undefined, undefined, { actions: { updateCreditOverdraft } });
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const input = screen.getByRole("textbox", { name: "Limit" });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The limit is above your plan's maximum.",
+    );
+
+    fireEvent.change(input, { target: { value: "3,000" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("says a reset from the form failed", async () => {
+    const resetCreditOverdraft = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    renderCard(undefined, undefined, { actions: { resetCreditOverdraft } });
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use plan default" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your limit could not be reset.",
+    );
+  });
+
   test("says a reset from the card failed", async () => {
     const resetCreditOverdraft = vi.fn(async () => {
       throw new Error("offline");
@@ -488,6 +552,148 @@ describe("OverageLimit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(card()).toHaveTextContent("2,000 AI credits");
+  });
+
+  test("closes the form when the plan stops allowing changes", () => {
+    const actions = {
+      resetCreditOverdraft: vi.fn(async () => {}),
+      updateCreditOverdraft: vi.fn(async () => {}),
+    };
+    const view = (canChangeLimit: boolean) => (
+      <BillingDataProvider
+        actions={actions}
+        data={balances({ canChangeLimit })}
+      >
+        <OverageLimit locale={L} />
+      </BillingDataProvider>
+    );
+    const { rerender } = render(view(true));
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    rerender(view(false));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    rerender(view(true));
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  test("closes the form when creditId changes", () => {
+    const data: BillingData = {
+      creditBalances: [
+        creditBalance({
+          creditId: "bcr_ai",
+          overdraft: creditOverdraft({ overdraftLimit: 2000 }),
+        }),
+        creditBalance({
+          creditId: "bcr_img",
+          creditName: "Image credit",
+          overdraft: creditOverdraft({
+            creditId: "bcr_img",
+            overdraftLimit: 300,
+          }),
+        }),
+      ],
+    };
+    const updateCreditOverdraft = vi.fn(async () => {});
+    const view = (creditId: string) => (
+      <BillingDataProvider
+        actions={{ resetCreditOverdraft: vi.fn(), updateCreditOverdraft }}
+        data={data}
+      >
+        <OverageLimit creditId={creditId} locale={L} />
+      </BillingDataProvider>
+    );
+    const { rerender } = render(view("bcr_ai"));
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Limit" }), {
+      target: { value: "1,500" },
+    });
+    rerender(view("bcr_img"));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(card()).toHaveTextContent("300 Image credits");
+  });
+
+  test("returns focus to Change limit when the form closes", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Change limit" })).toHaveFocus();
+  });
+
+  test("returns focus to Change limit after a reset from the card", async () => {
+    const onSaved = vi.fn();
+    renderCard(undefined, { onSaved });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset to plan default" }),
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Change limit" })).toHaveFocus();
+  });
+
+  test("still reports a save that fails after creditId changes", async () => {
+    const data: BillingData = {
+      creditBalances: [
+        creditBalance({
+          creditId: "bcr_ai",
+          overdraft: creditOverdraft({ overdraftLimit: 2000 }),
+        }),
+        creditBalance({
+          creditId: "bcr_img",
+          creditName: "Image credit",
+          overdraft: creditOverdraft({
+            creditId: "bcr_img",
+            overdraftLimit: 300,
+          }),
+        }),
+      ],
+    };
+    let fail: (error: Error) => void = () => {};
+    const updateCreditOverdraft = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const view = (creditId: string) => (
+      <BillingDataProvider
+        actions={{ resetCreditOverdraft: vi.fn(), updateCreditOverdraft }}
+        data={data}
+      >
+        <OverageLimit creditId={creditId} locale={L} />
+      </BillingDataProvider>
+    );
+    const { rerender } = render(view("bcr_ai"));
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    rerender(view("bcr_img"));
+    fail(new Error("Network down"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your limit could not be saved.",
+    );
+  });
+
+  test("closes the form when the locale changes", () => {
+    const view = (locale: string) => (
+      <BillingDataProvider
+        actions={{
+          resetCreditOverdraft: vi.fn(async () => {}),
+          updateCreditOverdraft: vi.fn(async () => {}),
+        }}
+        data={SCENARIOS.overageLimit()}
+      >
+        <OverageLimit locale={locale} />
+      </BillingDataProvider>
+    );
+    const { rerender } = render(view("de-DE"));
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    rerender(view(L));
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  test("keeps focus in the input when a form button is pressed", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    expect(
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Cancel" })),
+    ).toBe(false);
   });
 
   test("offers no plan default from the form when it is already in force", () => {

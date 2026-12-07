@@ -56,20 +56,17 @@ export const overageLimitCss = `
 }
 
 .schematic-overage-limit__input {
-  position: relative;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .schematic-overage-limit__input .schematic-input {
+  flex: 1 1 8rem;
   font-variant-numeric: tabular-nums;
-  padding-inline-end: 7rem;
-}
-
-.schematic-overage-limit__unit {
-  inset-inline-end: 0.75rem;
-  pointer-events: none;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
+  min-width: 0;
+  width: auto;
 }
 
 .schematic-overage-limit .schematic-skeleton__cell[data-column="credit"] {

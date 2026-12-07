@@ -4,6 +4,7 @@ import type { CreditOverdraft } from "@schematichq/schematic-react";
 import { creditBalance, creditOverdraft } from "../fixtures/builders";
 
 import { serverMessage } from "./errors";
+import { formatCredits } from "./format";
 import {
   deriveOverageLimit,
   overageLimitInputText,
@@ -93,6 +94,83 @@ describe("deriveOverageLimit", () => {
     });
   });
 
+  test("counts whole percents without float drift", () => {
+    expect(derive({ debt: 29, overdraftLimit: 100 }).percent).toBe(29);
+    expect(derive({ debt: 57, overdraftLimit: 100 }, { warnAt: 57 }).tone).toBe(
+      "warning",
+    );
+    expect(derive({ debt: 0.57, overdraftLimit: 1 }).percent).toBe(57);
+    expect(derive({ debt: 1.15, overdraftLimit: 1.5 }).percent).toBe(76);
+  });
+
+  test("matches exact decimal arithmetic across fractional amounts", () => {
+    let seed = 7;
+    const next = (below: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % below;
+    };
+    const decimal = (units: bigint, places: number) => {
+      const text = units.toString().padStart(places + 1, "0");
+      return places === 0
+        ? text
+        : `${text.slice(0, -places)}.${text.slice(-places)}`;
+    };
+    const ten = BigInt(10);
+    for (let i = 0; i < 4000; i++) {
+      const kind = i % 4;
+      const limitPlaces = kind === 3 ? 10 : next(5);
+      const limitUnits =
+        kind === 3
+          ? BigInt(1 + next(10 ** 6)) * BigInt(10 ** 9) + BigInt(next(10 ** 9))
+          : BigInt(1 + next(10 ** (2 + limitPlaces)));
+      const warnTenths = BigInt(10 + next(991));
+      const debtPlaces =
+        kind === 0 || kind === 3
+          ? next(11)
+          : limitPlaces + (kind === 1 ? 2 : 3);
+      const debtUnits =
+        kind === 0 || kind === 3
+          ? BigInt(1 + next(10 ** Math.min(9, 2 + debtPlaces)))
+          : limitUnits * (kind === 1 ? BigInt(1 + next(120)) : warnTenths);
+      const debt = Number(decimal(debtUnits, debtPlaces));
+      const overdraftLimit = Number(decimal(limitUnits, limitPlaces));
+      const warnAt = Number(decimal(warnTenths, 1));
+
+      const debtScaled = debtUnits * ten ** BigInt(limitPlaces);
+      const limitScaled = limitUnits * ten ** BigInt(debtPlaces);
+      const percent = (debtScaled * BigInt(100)) / limitScaled;
+      const tone =
+        debtScaled >= limitScaled
+          ? "blocked"
+          : debtScaled * BigInt(1000) >= warnTenths * limitScaled
+            ? "warning"
+            : "ok";
+      const left =
+        limitScaled > debtScaled
+          ? decimal(limitScaled - debtScaled, debtPlaces + limitPlaces)
+          : "0";
+
+      const view = derive({ debt, overdraftLimit }, { warnAt });
+      const context = { debt, overdraftLimit, warnAt };
+      expect({ ...context, percent: view.percent }).toEqual({
+        ...context,
+        percent: Number(percent > BigInt(100) ? BigInt(100) : percent),
+      });
+      expect({ ...context, tone: view.tone }).toEqual({ ...context, tone });
+      expect({ ...context, left: view.left }).toEqual({
+        ...context,
+        left: formatCredits(Number(left), L),
+      });
+    }
+  });
+
+  test("fills the meter only at the limit", () => {
+    expect(derive({ debt: 1995, overdraftLimit: 2000 })).toMatchObject({
+      percent: 99,
+      tone: "warning",
+    });
+  });
+
   test("a limit of zero with nothing used is not reached", () => {
     expect(derive({ overdraftLimit: 0 })).toMatchObject({
       percent: 0,
@@ -156,6 +234,16 @@ describe("deriveOverageLimit", () => {
       maxFromProvider: true,
       canReset: false,
     });
+  });
+
+  test("a provider's cap at the plan's maximum leaves the maximum the plan's", () => {
+    expect(derive({ adminLimit: 20000, maxLimit: 20000 }).maxFromProvider).toBe(
+      false,
+    );
+    expect(
+      derive({ adminLimit: 1500, maxLimit: 1500, planMaxLimit: null })
+        .maxFromProvider,
+    ).toBe(true);
   });
 
   test("a company's own limit under a provider's cap can still reset", () => {
@@ -363,6 +451,19 @@ describe("parseCredits", () => {
     expect(parseCredits("1,5", "de-DE")).toBe(1.5);
     expect(parseCredits("1,00,000", "en-IN")).toBe(100000);
     expect(parseCredits("12 000,5", "fr-FR")).toBe(12000.5);
+    expect(parseCredits("2'000", "de-CH")).toBe(2000);
+    expect(parseCredits("2’000", "de-CH")).toBe(2000);
+  });
+
+  test("reads a trailing decimal mark as a whole number", () => {
+    expect(parseCredits("5.", L)).toBe(5);
+    expect(parseCredits("5,", "de-DE")).toBe(5);
+    expect(parseCredits(".", L)).toBeNull();
+  });
+
+  test("reads a fraction with no leading zero", () => {
+    expect(parseCredits(".5", L)).toBe(0.5);
+    expect(parseCredits(",5", "de-DE")).toBe(0.5);
   });
 
   test("reads the locale's own digits as well as 0-9", () => {
@@ -434,7 +535,7 @@ describe("serverMessage", () => {
         new SchematicApiError(503, "/x", { error: "Please try again." }),
       ),
     ).toBeUndefined();
-    for (const status of [401, 403, 429]) {
+    for (const status of [401, 403, 404, 429]) {
       expect(
         serverMessage(
           new SchematicApiError(status, "/x", { error: "Unauthorized" }),

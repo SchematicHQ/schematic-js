@@ -235,6 +235,7 @@ const KEYS = [
   "overageLimitBlocked",
   "overageLimitBlockedLocked",
   "overageLimitCancel",
+  "overageLimitCantChange",
   "overageLimitChange",
   "overageLimitError",
   "overageLimitExplainer",

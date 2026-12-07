@@ -2,7 +2,7 @@ import {
   useOverageLimit,
   type CreditOverdraft,
 } from "@schematichq/schematic-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 
 import {
   StatusFrame,
@@ -18,6 +18,7 @@ import {
   deriveOverageLimit,
   formatCredits,
   httpStatus,
+  isRefusal,
   overageLimitInputText,
   overageMoney,
   serverMessage,
@@ -50,6 +51,14 @@ const SOURCE_KEY: Record<OverageLimitSource, StringKey> = {
   plan: "overageLimitSourcePlan",
   planDefault: "overageLimitSourcePlanDefault",
   provider: "overageLimitSourceProvider",
+};
+
+// A company's own limit can outlive the account letting it change one.
+const LOCKED_NOTE_KEY: Record<OverageLimitSource, StringKey> = {
+  company: "overageLimitCantChange",
+  plan: "overageLimitPlanSets",
+  planDefault: "overageLimitPlanSets",
+  provider: "overageLimitProviderSets",
 };
 
 const METER_TONE: Record<OverageLimitTone, string | undefined> = {
@@ -114,6 +123,8 @@ export function OverageLimit({
   const t = useTranslator(strings, localeProp);
   const [editing, setEditing] = useState(false);
   const [lastWrite, setLastWrite] = useState<Write | null>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const [settled, setSettled] = useState(0);
 
   const view = useMemo(
     () =>
@@ -126,6 +137,26 @@ export function OverageLimit({
           }),
     [allowEdit, canWrite, data, locale, warnAt],
   );
+
+  // The form's text is formatted for one locale, so a new locale restarts it.
+  const editKey = view?.editable ? `${view.creditId} ${locale}` : undefined;
+  const [editedKey, setEditedKey] = useState(editKey);
+  if (editKey !== editedKey) {
+    setEditedKey(editKey);
+    setEditing(false);
+    if (!isMutating) {
+      setLastWrite(null);
+    }
+  }
+
+  useEffect(() => {
+    const focusLost =
+      document.activeElement === null ||
+      document.activeElement === document.body;
+    if (settled > 0 && focusLost) {
+      editRef.current?.focus();
+    }
+  }, [settled]);
 
   useEffect(() => {
     if (isDevelopment && ambiguous) {
@@ -146,11 +177,15 @@ export function OverageLimit({
     setLastWrite(kind);
     try {
       await action();
-    } catch {
+    } catch (cause) {
+      if (cause instanceof Error && isRefusal(cause)) {
+        refetch();
+      }
       return;
     }
     setEditing(false);
     setLastWrite(null);
+    setSettled((count) => count + 1);
     onSaved?.();
   };
 
@@ -214,6 +249,7 @@ export function OverageLimit({
               onCancel={() => {
                 setEditing(false);
                 setLastWrite(null);
+                setSettled((count) => count + 1);
               }}
               onReset={() => void write("reset", reset)}
               onSave={(limit) =>
@@ -252,6 +288,7 @@ export function OverageLimit({
               )}
               <Note t={t} view={view} />
               <Actions
+                editRef={editRef}
                 isMutating={isMutating}
                 showUsage={showUsage}
                 t={t}
@@ -347,11 +384,7 @@ function Note({ t, view }: { t: Translator; view: OverageLimitView }) {
   if (view.planLocked) {
     return (
       <p className="schematic-muted schematic-small schematic-overage-limit__note">
-        {t(
-          view.source === "provider"
-            ? "overageLimitProviderSets"
-            : "overageLimitPlanSets",
-        )}
+        {t(LOCKED_NOTE_KEY[view.source])}
       </p>
     );
   }
@@ -359,6 +392,7 @@ function Note({ t, view }: { t: Translator; view: OverageLimitView }) {
 }
 
 function Actions({
+  editRef,
   isMutating,
   onEdit,
   onReset,
@@ -366,6 +400,7 @@ function Actions({
   t,
   view,
 }: {
+  editRef: Ref<HTMLButtonElement>;
   isMutating: boolean;
   onEdit: () => void;
   onReset: () => void;
@@ -389,6 +424,7 @@ function Actions({
             "schematic-overage-limit__edit",
           )}
           disabled={isMutating}
+          ref={editRef}
           type="button"
           onClick={onEdit}
         >
@@ -440,6 +476,7 @@ function OverageLimitForm({
     overageLimitInputText(overdraft, locale),
   );
   const [touched, setTouched] = useState(false);
+  const [submitted, setSubmitted] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const hintId = useId();
@@ -479,7 +516,7 @@ function OverageLimitForm({
   ]
     .filter((part) => part !== undefined)
     .join(" ");
-  const message = inputError ?? error;
+  const message = inputError ?? (text === submitted ? error : undefined);
 
   return (
     <form
@@ -488,6 +525,7 @@ function OverageLimitForm({
       onSubmit={(event) => {
         event.preventDefault();
         setTouched(true);
+        setSubmitted(text);
         if (input.value !== undefined) {
           onSave(input.value);
         }
@@ -503,7 +541,7 @@ function OverageLimitForm({
               cx(hint !== "" && hintId, message !== undefined && errorId) ||
               undefined
             }
-            aria-invalid={inputError !== undefined}
+            aria-invalid={message !== undefined}
             autoComplete="off"
             className="schematic-input"
             id={inputId}
@@ -539,7 +577,11 @@ function OverageLimitForm({
           </p>
         )}
       </div>
-      <div className="schematic-overage-limit__actions">
+      {/* Keeps focus in the input, so its blur error can't push these buttons out from under a click. */}
+      <div
+        className="schematic-overage-limit__actions"
+        onMouseDown={(event) => event.preventDefault()}
+      >
         <div className="schematic-overage-limit__buttons">
           <button
             className="schematic-cta schematic-cta--small schematic-overage-limit__save"
@@ -562,7 +604,10 @@ function OverageLimitForm({
             className="schematic-link-button schematic-overage-limit__reset"
             disabled={isMutating}
             type="button"
-            onClick={onReset}
+            onClick={() => {
+              setSubmitted(text);
+              onReset();
+            }}
           >
             {t(FORM_RESET_KEY[view.resetTarget])}
           </button>

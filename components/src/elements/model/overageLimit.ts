@@ -103,16 +103,26 @@ export function deriveOverageLimit(
   const planDefaultValue = orNull(overdraft.planDefaultLimit);
   const maxValue = orNull(overdraft.maxLimit);
   const adminValue = orNull(overdraft.adminLimit);
+  const planMaxValue = orNull(overdraft.planMaxLimit);
   const debt = Math.max(0, overdraft.debt);
-  const fraction =
-    limitValue === null || limitValue <= 0 ? 0 : Math.min(1, debt / limitValue);
+  const debtUnits = storedUnits(debt);
+  const limitUnits = limitValue === null ? null : storedUnits(limitValue);
+  const percent =
+    limitUnits === null || limitUnits <= ZERO
+      ? 0
+      : Math.min(100, Number((debtUnits * HUNDRED) / limitUnits));
   const blocked = limitValue !== null && debt > 0 && debt >= limitValue;
   const editable = (options.allowEdit ?? true) && overdraft.canChangeLimit;
 
   let tone: OverageLimitTone = "ok";
   if (blocked) {
     tone = "blocked";
-  } else if (fraction > 0 && fraction * 100 >= warnAt) {
+  } else if (
+    limitUnits !== null &&
+    debt > 0 &&
+    Number.isFinite(warnAt) &&
+    debtUnits * HUNDRED * UNITS_PER_CREDIT >= storedUnits(warnAt) * limitUnits
+  ) {
     tone = "warning";
   }
 
@@ -139,12 +149,15 @@ export function deriveOverageLimit(
       limitValue === null
         ? null
         : formatCredits(Math.max(0, limitValue - debt), locale),
-    percent: Math.round(fraction * 100),
+    percent,
     tone,
     planDefault: planDefaultValue === null ? null : credits(planDefaultValue),
     max: maxValue === null ? null : credits(maxValue),
     maxValue,
-    maxFromProvider: adminValue !== null && maxValue === adminValue,
+    // Mirrors the API's CompanyMaxLimit, which credits a tie to the plan.
+    maxFromProvider:
+      adminValue !== null &&
+      (planMaxValue === null || adminValue < planMaxValue),
     canReset: editable && orNull(overdraft.companyLimit) !== null,
     resetTarget: resetTarget(planDefaultValue, adminValue),
     resetsOn:
@@ -154,11 +167,16 @@ export function deriveOverageLimit(
   };
 }
 
-// Mirrors the API's RoundOverdraftLimit, on the decimal digits so no double
-// rounds them first.
-function roundAsStored(limit: number): number {
-  const [mantissa, exponent = "0"] = String(limit).split("e");
-  const sign = mantissa.startsWith("-") ? "-" : "";
+const STORED_DECIMALS = 10;
+const ZERO = BigInt(0);
+const HUNDRED = BigInt(100);
+const UNITS_PER_CREDIT = BigInt(10) ** BigInt(STORED_DECIMALS);
+
+// Whole units of 1e-10, as the API stores credits, so maths on them can't drift
+// as doubles do. Rounds on the decimal digits, as the API's RoundOverdraftLimit.
+function storedUnits(value: number): bigint {
+  const [mantissa, exponent = "0"] = String(value).split("e");
+  const negative = mantissa.startsWith("-");
   const [whole, fraction = ""] = mantissa.replace("-", "").split(".");
   let digits = whole + fraction;
   let point = whole.length + Number(exponent);
@@ -166,15 +184,25 @@ function roundAsStored(limit: number): number {
     digits = "0".repeat(1 - point) + digits;
     point = 1;
   }
-  digits = digits.padEnd(point, "0");
-  const decimals = digits.slice(point);
-  if (decimals.length <= 10) {
-    return limit;
-  }
-  const kept =
-    BigInt(digits.slice(0, point + 10)) + BigInt(decimals[10] >= "5" ? 1 : 0);
-  const text = kept.toString().padStart(11, "0");
-  return Number(`${sign}${text.slice(0, -10)}.${text.slice(-10)}`);
+  digits = digits.padEnd(point + STORED_DECIMALS + 1, "0");
+  const units =
+    BigInt(digits.slice(0, point + STORED_DECIMALS)) +
+    BigInt(digits[point + STORED_DECIMALS] >= "5" ? 1 : 0);
+  return negative ? -units : units;
+}
+
+function fromStoredUnits(units: bigint): number {
+  const sign = units < ZERO ? "-" : "";
+  const text = (units < ZERO ? -units : units)
+    .toString()
+    .padStart(STORED_DECIMALS + 1, "0");
+  return Number(
+    `${sign}${text.slice(0, -STORED_DECIMALS)}.${text.slice(-STORED_DECIMALS)}`,
+  );
+}
+
+function roundAsStored(limit: number): number {
+  return Number.isFinite(limit) ? fromStoredUnits(storedUnits(limit)) : limit;
 }
 
 // Mirrors the API's LEAST(plan default, admin limit), which skips NULLs.
@@ -257,6 +285,9 @@ export function overageLimitInputText(
   return limit === null ? "" : formatCredits(limit, locale);
 }
 
+// ICU builds disagree on whether de-CH groups with ' or ’, and people type either.
+const APOSTROPHE = /['’]/;
+
 export function parseCredits(text: string, locale: string): number | null {
   const resolved = resolveLocale(locale);
   const parts = new Intl.NumberFormat(resolved).formatToParts(1234567890.1);
@@ -277,18 +308,25 @@ export function parseCredits(text: string, locale: string): number | null {
   const decimalAt = latinText.indexOf(decimal);
   const whole = decimalAt < 0 ? latinText : latinText.slice(0, decimalAt);
   const fraction = decimalAt < 0 ? "" : latinText.slice(decimalAt + 1);
-  const wholeDigits = groupedDigits(
-    /\s/.test(group) ? whole.replace(/\s/g, group) : whole,
-    group,
-    groupSizes,
-  );
+  const wholeDigits =
+    whole === "" && fraction !== ""
+      ? "0"
+      : groupedDigits(
+          /\s/.test(group)
+            ? whole.replace(/\s/g, group)
+            : APOSTROPHE.test(group)
+              ? whole.replace(new RegExp(APOSTROPHE, "g"), group)
+              : whole,
+          group,
+          groupSizes,
+        );
   if (wholeDigits === null || !/^\d+$/.test(wholeDigits)) {
     return null;
   }
-  if (decimalAt >= 0 && !/^\d+$/.test(fraction)) {
+  if (fraction !== "" && !/^\d+$/.test(fraction)) {
     return null;
   }
-  return Number(decimalAt < 0 ? wholeDigits : `${wholeDigits}.${fraction}`);
+  return Number(fraction === "" ? wholeDigits : `${wholeDigits}.${fraction}`);
 }
 
 // Separators count only where the locale puts them, so "1.5" typed in German,

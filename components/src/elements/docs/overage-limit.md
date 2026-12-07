@@ -19,7 +19,8 @@ import {
 } from "@schematichq/schematic-components/elements";
 
 function Cap() {
-  const { data, save } = useOverageLimit({ creditId: "bcr_ai" });
+  const { data, error, save } = useOverageLimit({ creditId: "bcr_ai" });
+  if (error !== undefined && data === undefined) return <p>Couldn't load.</p>;
   if (data === undefined) return <Spinner />;
   if (data === null) return null;
 
@@ -56,7 +57,7 @@ function Cap() {
 
 The card names the credit and its price per extra credit, then the limit in credits with "About $40.00" and who set it beside it. With nothing used past zero it explains what the limit does; once usage passes zero, a meter fills toward the limit with what was used, its cost and what is left. From `warnAt` the meter and the count turn amber with a warning; at the limit they turn red, "Change limit" becomes the primary action, and a second line names the date the plan's credits renew when the balance has one. With no limit there is no meter, only what was used.
 
-"Change limit" opens an inline form: the limit in credits, what it would cost, and the plan's maximum. It refuses a value of zero or less, or above the maximum, before sending it, and shows the server's reason in the form when a save is refused. "Use plan default" in the form and "Reset to plan default" on the card show only when the company has set a limit of its own. They read "Use your provider's limit" and "Reset to your provider's limit" when the provider's cap is what a reset leaves, and "Remove limit" when nothing would. A plan that does not let the company change the limit shows "Your plan sets this limit." (or "Your provider sets this limit." under a provider's cap) and no actions.
+"Change limit" opens an inline form: the limit in credits, what it would cost, and the plan's maximum. It refuses a value of zero or less, or above the maximum, before sending it, and shows the server's reason in the form when a save is refused, reloading the limits in case they changed. "Use plan default" in the form and "Reset to plan default" on the card show only when the company has set a limit of its own. They read "Use your provider's limit" and "Reset to your provider's limit" when the provider's cap is what a reset leaves, and "Remove limit" when nothing would. A plan that does not let the company change the limit shows "Your plan sets this limit." (or "Your provider sets this limit." under a provider's cap) and no actions; a limit the company set before the account stopped allowing changes shows "You can't change this limit right now."
 
 Renders nothing for a company with no credit billed past zero, for a `creditId` that names a credit without one, and for several such credits with no `creditId`, which also logs a warning in development.
 
