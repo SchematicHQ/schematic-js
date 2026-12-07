@@ -25,6 +25,7 @@ export {
   type ResourceHandle,
 } from "./context";
 export {
+  pickOverageCredit,
   useCatalog,
   useCheckout,
   useCompany,
@@ -35,6 +36,7 @@ export {
   useFeatureUserUsage,
   useInvalidateBillingData,
   useInvoices,
+  useOverageLimit,
   usePaymentMethods,
   useSetupIntent,
   useUnsubscribe,
@@ -43,11 +45,15 @@ export {
   type CheckoutHandle,
   type CreditLedgerHandle,
   type InvoicesHandle,
+  type OverageCredit,
+  type OverageCreditPick,
+  type OverageLimitHandle,
   type PaymentMethodsHandle,
   type SetupIntentHandle,
   type UnsubscribeHandle,
   type TaxIdsHandle,
   type UseCheckoutOptions,
+  type UseOverageLimitOptions,
 } from "./hooks";
 export { BillingProvider, type BillingProviderProps } from "./provider";
 // `Resource`, `KeyedResource`, `BillingStore` and `BillingDataContext` stay
