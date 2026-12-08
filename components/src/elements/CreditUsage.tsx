@@ -181,6 +181,14 @@ export function CreditUsage({
                     />
                   )}
                 </div>
+                {showUsage && credit.extraUsed !== null && (
+                  <p
+                    className="schematic-muted schematic-small schematic-credit-usage__extra"
+                    data-testid="schematic-credit-extra-used"
+                  >
+                    {t("creditUsageExtraUsed", credit.extraUsed)}
+                  </p>
+                )}
                 {credit.composition !== null && (
                   <p className="schematic-muted schematic-small schematic-credit-usage__composition">
                     {compositionText(credit, t)}

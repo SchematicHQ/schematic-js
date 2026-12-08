@@ -109,6 +109,7 @@ export type ElementStrings = {
   creditUsageError: string;
   creditUsageUnavailable: string;
   creditUsageRemaining: string;
+  creditUsageExtraUsed: string;
   creditUsageBuyMore: string;
   creditUsageSeeDetails: string;
   creditUsageHideDetails: string;
@@ -624,6 +625,8 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditUsageError: "There was a problem retrieving your credits.",
   creditUsageUnavailable: "Credits are not available for this account.",
   creditUsageRemaining: "{{amount}} {{units}} remaining",
+  creditUsageExtraUsed:
+    "{{amount}} extra {{units}} used, billed at the end of the period.",
   creditUsageBuyMore: "Buy More",
   creditUsageSeeDetails: "See balance details",
   creditUsageHideDetails: "Hide balance details",

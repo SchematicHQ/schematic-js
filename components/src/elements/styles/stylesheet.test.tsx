@@ -654,6 +654,13 @@ async function everyCard() {
         creditIcon: "🪙",
       })),
     }),
+    tree(<CreditUsage locale="en-US" />, {
+      ...SCENARIOS.credits(),
+      creditBalances: SCENARIOS.credits().creditBalances?.map((balance) => ({
+        ...balance,
+        remaining: -146,
+      })),
+    }),
     tree(<PaymentMethods locale="en-US" />, everyExpiry()),
     unfold(tree(<PaymentMethods locale="en-US" />, everyExpiry())),
     tree(

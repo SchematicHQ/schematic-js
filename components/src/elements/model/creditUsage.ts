@@ -64,6 +64,8 @@ export interface CreditUsageRow {
   icon: string | null;
   /** What is left, to ten fraction digits, and the credit's name for it. */
   remaining: { amount: string; units: string };
+  /** How far a credit billed in arrears is below zero; `null` at or above it. */
+  extraUsed: { amount: string; units: string } | null;
   purchasable: boolean;
   /** Newest first. Empty for a plan credit the company holds none of. */
   ledger: CreditLedgerRow[];
@@ -115,9 +117,16 @@ function creditUsageRow(
         ? null
         : balance.creditIcon,
     remaining: {
-      amount: formatCredits(balance.remaining, locale),
-      units: featureName(unit, balance.remaining, locale),
+      amount: formatCredits(Math.max(balance.remaining, 0), locale),
+      units: featureName(unit, Math.max(balance.remaining, 0), locale),
     },
+    extraUsed:
+      balance.remaining < 0
+        ? {
+            amount: formatCredits(-balance.remaining, locale),
+            units: featureName(unit, -balance.remaining, locale),
+          }
+        : null,
     purchasable: balance.purchasable,
     ledger: balance.grants
       .filter((grant) => !POSTPAID_BOOKKEEPING.has(grant.grantReason))

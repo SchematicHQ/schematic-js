@@ -76,6 +76,25 @@ describe("deriveCreditUsage", () => {
     expect(composition(1)?.companyGrant).toBeNull();
   });
 
+  test("reads a balance below zero as none left and the rest as extra used", () => {
+    const [below, at, above] = deriveCreditUsage(
+      [
+        creditBalance({ creditId: "below", remaining: -146 }),
+        creditBalance({ creditId: "at", remaining: 0 }),
+        creditBalance({ creditId: "above", remaining: 1 }),
+      ],
+      { locale: L },
+    );
+    expect(below.remaining).toEqual({ amount: "0", units: "AI credits" });
+    expect(below.extraUsed).toEqual({ amount: "146", units: "AI credits" });
+    expect(at.extraUsed).toBeNull();
+    expect(above.extraUsed).toBeNull();
+    const [one] = deriveCreditUsage([creditBalance({ remaining: -1 })], {
+      locale: L,
+    });
+    expect(one.extraUsed).toEqual({ amount: "1", units: "AI credit" });
+  });
+
   test("keeps a small remainder rather than rounding it away", () => {
     const [row] = deriveCreditUsage(
       [creditBalance({ remaining: 0.0000000123 })],

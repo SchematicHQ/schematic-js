@@ -111,6 +111,26 @@ describe("CreditUsage", () => {
     );
   });
 
+  test("a balance below zero reads none left and the extra used", () => {
+    const data = SCENARIOS.credits();
+    renderCredits({
+      ...data,
+      creditBalances: data.creditBalances?.map((balance) =>
+        balance.creditId === "bcr_ai"
+          ? { ...balance, remaining: -146 }
+          : balance,
+      ),
+    });
+    const ai = section("AI credit");
+    expect(ai).toHaveTextContent("0 AI credits remaining");
+    expect(ai).toHaveTextContent(
+      "146 extra AI credits used, billed at the end of the period.",
+    );
+    expect(
+      section("Seat credit").querySelector(".schematic-credit-usage__extra"),
+    ).toBeNull();
+  });
+
   test("the composition says how the plan's grants add up and when they renew", () => {
     renderCredits();
     expect(section("AI credit")).toHaveTextContent(
