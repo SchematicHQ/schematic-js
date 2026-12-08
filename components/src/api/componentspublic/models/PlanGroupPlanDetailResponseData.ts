@@ -171,6 +171,12 @@ export interface PlanGroupPlanDetailResponseData {
    */
   billingProduct?: BillingProductDetailResponseData;
   /**
+   * Who bills the plan in this environment: the provider chosen for it here, or else the provider of its prices. Null when the plan has neither in this environment, so its first prices go to the environment's default provider.
+   * @type {BillingProviderType}
+   * @memberof PlanGroupPlanDetailResponseData
+   */
+  billingProvider?: BillingProviderType | null;
+  /**
    *
    * @type {BillingStrategy}
    * @memberof PlanGroupPlanDetailResponseData
@@ -452,6 +458,10 @@ export function PlanGroupPlanDetailResponseDataFromJSONTyped(
       json["billing_product"] == null
         ? undefined
         : BillingProductDetailResponseDataFromJSON(json["billing_product"]),
+    billingProvider:
+      json["billing_provider"] == null
+        ? undefined
+        : BillingProviderTypeFromJSON(json["billing_provider"]),
     billingStrategy: BillingStrategyFromJSON(json["billing_strategy"]),
     catalogs:
       json["catalogs"] == null
@@ -561,6 +571,7 @@ export function PlanGroupPlanDetailResponseDataToJSONTyped(
     billing_product: BillingProductDetailResponseDataToJSON(
       value["billingProduct"],
     ),
+    billing_provider: BillingProviderTypeToJSON(value["billingProvider"]),
     billing_strategy: BillingStrategyToJSON(value["billingStrategy"]),
     catalogs:
       value["catalogs"] == null
