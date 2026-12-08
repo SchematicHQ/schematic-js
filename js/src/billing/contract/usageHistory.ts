@@ -51,7 +51,8 @@ export type CreditUsageHistoryFeature =
  * One event-based feature's usage by UTC day, oldest first, through today.
  * For `billing` the window is the feature's current metric period, so
  * `endTime` is when it resets and can be in the future. `periodToDate` is the
- * metric period's running total, which restarts when a period does; `limit`
+ * metric period's running total, which restarts when a period does; in the
+ * current period it ends today on the usage counted toward the limit. `limit`
  * is absent when the company's allocation is unlimited.
  */
 export type FeatureUsageHistory = CompanyFeatureUsageHistoryResponseData;

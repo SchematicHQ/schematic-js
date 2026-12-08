@@ -26,7 +26,7 @@ export interface CompanyFeatureUsageHistoryDayResponseData {
    */
   date: Date;
   /**
-   * Usage so far in the metric period the day falls in, at the end of the day.
+   * Usage so far in the metric period the day falls in, at the end of the day. In the current period, today's value is the usage counted toward the limit.
    * @type {number}
    * @memberof CompanyFeatureUsageHistoryDayResponseData
    */
