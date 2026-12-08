@@ -168,9 +168,10 @@ export interface BillingClient {
   /** Empty when the company holds no credits and its plan draws on none. */
   fetchCreditBalances(): Promise<CreditBalanceEntry[]>;
   /**
-   * Sets the company's own overdraft limit for a credit, in credits. Rejects
-   * when the plan does not let the company change it, or the limit is not
-   * above zero or is above the credit's `maxLimit`.
+   * Sets the company's own overdraft limit for a credit, in credits, or turns
+   * billing in arrears on or off for it. Rejects when the plan does not let
+   * the company make that change, or the limit is not above zero or is above
+   * the credit's `maxLimit`.
    */
   updateCreditOverdraft(
     creditId: string,
@@ -527,7 +528,14 @@ export class SchematicBillingClient implements BillingClient {
     return this.session
       .request(`/company/credits/${encodeURIComponent(creditId)}/overdraft`, {
         method: "PUT",
-        body: { overdraft_limit: update.overdraftLimit },
+        body: {
+          ...(update.overdraftLimit !== undefined && {
+            overdraft_limit: update.overdraftLimit,
+          }),
+          ...(update.postpaidEnabled !== undefined && {
+            postpaid_enabled: update.postpaidEnabled,
+          }),
+        },
       })
       .then(() => undefined);
   }
