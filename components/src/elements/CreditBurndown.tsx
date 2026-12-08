@@ -66,11 +66,10 @@ const SLOT_CLASS = ["a", "b", "c", "d", "e"];
 /**
  * One credit's balance by day, or one feature's usage against its limit.
  *
- * Credit mode plots the balance above and each day's draws below, on axes
- * of their own, and projects the balance to zero at the last seven days'
- * mean. Feature mode plots the period total against the limit above and
- * each day's usage below. A credit kept on the billing provider's ledger
- * has no history here and renders nothing.
+ * One plot draws each day's usage as bars, on their own scale, under a line:
+ * a credit's balance, projected to zero at the last seven days' mean, or a
+ * feature's period total against its limit. A credit kept on the billing
+ * provider's ledger has no history here and renders nothing.
  */
 export function CreditBurndown(props: CreditBurndownProps) {
   return props.creditId !== undefined ? (
