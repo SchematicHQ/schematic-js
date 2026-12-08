@@ -35,17 +35,17 @@ interface CreditBurndownCommonProps extends ElementProps {
    * or as one bar (`none`). A feature's days are never split.
    */
   groupBy?: BurndownGroupBy;
-  /** A credit's projected run-out from its last seven days. Default true. */
+  /** The projection from the last seven days: a credit's run-out or a feature's limit. Default true. */
   showForecast?: boolean;
-  /** The key to the feature colours and the balance line. Default true. */
+  /** A credit's key to the feature colours and the balance line. Default true. */
   showLegend?: boolean;
   /** The heading, naming the credit or feature, with the dates plotted. Default true. */
   showHeader?: boolean;
   /** Heading level, so the card fits the host's outline. Default 2. */
   headingLevel?: HeadingLevel;
   /**
-   * "Add credits", shown when the forecast runs out before the reset, calls
-   * this. Without it or `addCreditsUrl` there is no link.
+   * "Add credits", shown when a credit has run out or will before the reset,
+   * calls this. Without it or `addCreditsUrl` there is no link.
    */
   onAddCredits?: () => void;
   /** "Add credits" links here when there is no `onAddCredits`. */

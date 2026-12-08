@@ -14,7 +14,7 @@ What the server decides:
 - `external` means the ledger lives with the billing provider, and `days` is empty.
 - Each feature day carries that day's `usage` and the metric period's running `periodToDate`; `limit` is absent when the allocation is unlimited.
 
-`deriveCreditBurndown` splits each day by feature, heaviest first, folding the rest into "Other" past four, and projects the forecast: the mean consumption over the last seven days, today's so far included, run from the latest balance to zero. `forecast` is `runsOut` (with `zeroAt`, `ratePerDay` and `beforeReset`), `depleted` (with `pastZero`, how far a credit billed in arrears is below zero), or `null` with no recent burn. `minBalance` and `maxBalance` bound the line, grant steps included. `deriveFeatureBurndown` reads the period total against the limit, with `overLimit` once it is reached, and forecasts the day the limit is reached the same way (`null` with no limit, the limit already reached, or no recent usage). Both say how many day slots the plot runs on past today (`extraDays`) to reach the forecast's day, and the axis's last label (`endText`, with `endWarn` when that day comes before the reset).
+`deriveCreditBurndown` splits each day by feature, heaviest first, keeping up to five, or four and "Other" past that or when a draw names no feature, and projects the forecast: the mean consumption over the last seven days, today's so far included, run from the latest balance to zero. `forecast` is `runsOut` (with `zeroAt`, `ratePerDay` and `beforeReset`), `depleted` (with `pastZero`, how far a credit billed in arrears is below zero), or `null` with no recent burn. `minBalance` and `maxBalance` bound the line, grant steps included. `deriveFeatureBurndown` reads the period total against the limit, with `overLimit` once it is reached, and forecasts the day the limit is reached the same way (`null` with no limit, the limit already reached, or no recent usage). Both say how many day slots the plot runs on past today (`extraDays`) to reach the forecast's day, and the axis's last label (`endText`, with `endWarn` when that day comes before the reset).
 
 ```tsx
 import {
@@ -40,21 +40,21 @@ function RunsOut() {
 <CreditBurndown featureId="feat_api_calls" period="30d" />
 ```
 
-| Prop                                | Default   | Effect                                                                       |
-| ----------------------------------- | --------- | ---------------------------------------------------------------------------- |
-| `creditId` or `featureId`           | —         | Which credit or feature to chart; one is required.                           |
-| `period`                            | `billing` | `billing`, `30d` or `7d`.                                                    |
-| `groupBy`                           | `feature` | For a credit, each day split by feature, or as one bar with `none`.          |
-| `showForecast`                      | `true`    | The projection, its dotted line, and the axis running on to its day.         |
-| `showLegend`                        | `true`    | The key to the feature colours and the balance line.                         |
-| `showHeader`                        | `true`    | The heading, naming the credit or feature, with the dates plotted beside it. |
-| `onAddCredits`                      | —         | "Add credits", shown when the forecast runs out before the reset.            |
-| `addCreditsUrl`, `addCreditsTarget` | —         | "Add credits" links here when there is no `onAddCredits`.                    |
-| `headingLevel`                      | `2`       | The heading's level.                                                         |
-| `className`, `locale`               | —         | Root class; BCP 47 tag for formatting.                                       |
-| `strings`                           | —         | Copy for this element by key; wins over the provider's.                      |
+| Prop                                | Default   | Effect                                                                               |
+| ----------------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| `creditId` or `featureId`           | —         | Which credit or feature to chart; one is required.                                   |
+| `period`                            | `billing` | `billing`, `30d` or `7d`.                                                            |
+| `groupBy`                           | `feature` | For a credit, each day split by feature, or as one bar with `none`.                  |
+| `showForecast`                      | `true`    | The projection, its dotted line, and the axis running on to its day, in either mode. |
+| `showLegend`                        | `true`    | A credit's key to the feature colours and the balance line.                          |
+| `showHeader`                        | `true`    | The heading, naming the credit or feature, with the dates plotted beside it.         |
+| `onAddCredits`                      | —         | "Add credits", shown when a credit has run out or will before the reset.             |
+| `addCreditsUrl`, `addCreditsTarget` | —         | "Add credits" links here when there is no `onAddCredits`.                            |
+| `headingLevel`                      | `2`       | The heading's level.                                                                 |
+| `className`, `locale`               | —         | Root class; BCP 47 tag for formatting.                                               |
+| `strings`                           | —         | Copy for this element by key; wins over the provider's.                              |
 
-The chart draws each day's usage as bars, with the running line over them: the balance for a credit, the period total for a feature, its limit dashed in red. The bars take the lower part of the plot on a scale of their own, and only the line's values are labelled: where it starts, and today's, on a dot. Past today a dotted line follows the forecast, and the axis runs on to the day it lands on, in red when that comes before the reset. Hovering, or focusing the chart and pressing the arrow keys, shows a day's numbers; a visually hidden table carries all of them for screen readers. The caption gives the forecast, with its day in bold, in the warning colour with "Add credits" when a credit runs out before the reset; a feature's caption gives its usage against the limit first. A credit billed in arrears whose balance is below zero gets a dotted zero line, and its caption says how much extra was used. A window with no usage says so. A credit kept on the billing provider's ledger renders nothing.
+The chart draws each day's usage as bars, with the running line over them: the balance for a credit, the period total for a feature, its limit dashed in red. The bars take the lower part of the plot on a scale of their own, and only the line's values are labelled: where it starts, and today's, on a dot. Past today a dotted line follows the forecast, and the axis runs on to the day it lands on, in red when that comes before the reset. Hovering, or focusing the chart and pressing the arrow keys, shows a day's numbers; a visually hidden table carries all of them for screen readers. The caption gives the forecast, with its day in bold, in the warning colour with "Add credits" when a credit has run out or will before the reset; a feature's caption gives its usage against the limit first, in the warning colour once the limit is reached. A credit billed in arrears whose balance is below zero gets a dotted zero line, and its caption says how much extra was used. A window with no usage says so. A credit kept on the billing provider's ledger renders nothing.
 
 The feature hues are `--schematic-series-a` through `--schematic-series-e`, set like any other token.
 

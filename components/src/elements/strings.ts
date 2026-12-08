@@ -261,7 +261,6 @@ export type ElementStrings = {
   creditBurndownFeatureForecast: string;
   creditBurndownFeatureForecastBeforeReset: string;
   creditBurndownLimitReached: string;
-  creditBurndownResets: string;
   creditBurndownChartLabel: string;
   creditBurndownColumnDate: string;
   creditBurndownRange: string;
@@ -832,7 +831,6 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownFeatureForecastBeforeReset:
     "At this rate you reach the limit {{date}}, before the {{reset}} reset.",
   creditBurndownLimitReached: "Limit reached.",
-  creditBurndownResets: "Resets {{date}}",
   creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
   creditBurndownColumnDate: "Date",
   creditBurndownRange: "{{start}} to {{end}}",
