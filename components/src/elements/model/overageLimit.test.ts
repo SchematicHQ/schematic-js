@@ -273,6 +273,18 @@ describe("deriveOverageLimit", () => {
     ).toMatchObject({ source: "provider", editable: false, planLocked: true });
   });
 
+  test("a contract holding the limit doesn't offer to raise it", () => {
+    expect(
+      derive({ debt: 2500, limitSource: "contract", overdraftLimit: 2500 }),
+    ).toMatchObject({
+      limit: { amount: "2,500" },
+      source: "contract",
+      editable: true,
+      canRaise: false,
+      tone: "blocked",
+    });
+  });
+
   test("money comes from the finer rate, and goes without a rate or currency", () => {
     expect(
       derive({
@@ -433,6 +445,30 @@ describe("overageLimitInputText", () => {
     expect(
       overageLimitInputText(creditOverdraft({ overdraftLimit: null }), L),
     ).toBe("");
+  });
+
+  test.each([
+    ["the plan's default", {}, "5,000"],
+    ["the company's own limit", { companyLimit: 8000 }, "8,000"],
+    [
+      "the company's limit held to the plan's maximum",
+      { companyLimit: 30000, planMaxLimit: 20000 },
+      "20,000",
+    ],
+    ["a provider's cap below the default", { adminLimit: 3000 }, "3,000"],
+    ["no limit of its own", { planDefaultLimit: null }, ""],
+  ])("under a contract starts from %s", (_, fields, text) => {
+    expect(
+      overageLimitInputText(
+        creditOverdraft({
+          debt: 1240,
+          limitSource: "contract",
+          overdraftLimit: 2500,
+          ...fields,
+        }),
+        L,
+      ),
+    ).toBe(text);
   });
 });
 

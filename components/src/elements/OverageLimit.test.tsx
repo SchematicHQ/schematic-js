@@ -230,6 +230,35 @@ describe("OverageLimit", () => {
     );
   });
 
+  test("a contract's limit names the contract and the form starts from the company's own", () => {
+    renderCard(
+      balances({ debt: 2500, limitSource: "contract", overdraftLimit: 2500 }),
+    );
+    expect(card()).toHaveTextContent("About $50.00 · set by your contract");
+    expect(card()).toHaveTextContent(
+      "Limit reached. Extra usage is paused until your invoice for it is paid.",
+    );
+    expect(screen.getByRole("button", { name: "Change limit" })).toHaveClass(
+      "schematic-cta--ghost",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Change limit" }));
+    expect(screen.getByRole("textbox", { name: "Limit" })).toHaveValue("5,000");
+  });
+
+  test("a contract's limit on a plan the company can't change", () => {
+    renderCard(
+      balances({
+        canChangeLimit: false,
+        limitSource: "contract",
+        overdraftLimit: 2500,
+      }),
+    );
+    expect(card()).toHaveTextContent("set by your contract");
+    expect(card()).toHaveTextContent("Your contract sets this limit.");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   test("a provider's cap on a plan the company can't change", () => {
     renderCard(
       balances({

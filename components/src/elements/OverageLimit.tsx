@@ -48,6 +48,7 @@ export interface OverageLimitProps extends ElementProps {
 
 const SOURCE_KEY: Record<OverageLimitSource, StringKey> = {
   company: "overageLimitSourceCompany",
+  contract: "overageLimitSourceContract",
   plan: "overageLimitSourcePlan",
   planDefault: "overageLimitSourcePlanDefault",
   provider: "overageLimitSourceProvider",
@@ -56,6 +57,7 @@ const SOURCE_KEY: Record<OverageLimitSource, StringKey> = {
 // A company's own limit can outlive the account letting it change one.
 const LOCKED_NOTE_KEY: Record<OverageLimitSource, StringKey> = {
   company: "overageLimitCantChange",
+  contract: "overageLimitContractSets",
   plan: "overageLimitPlanSets",
   planDefault: "overageLimitPlanSets",
   provider: "overageLimitProviderSets",

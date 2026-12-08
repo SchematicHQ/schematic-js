@@ -23,7 +23,7 @@ export type OverageLimitTone = "ok" | "warning" | "blocked";
 
 /** Who set the limit in force, as the card words it. */
 export type OverageLimitSource =
-  "planDefault" | "plan" | "company" | "provider";
+  "planDefault" | "plan" | "company" | "provider" | "contract";
 
 /** What a reset lands on once the company's own limit is gone. */
 export type OverageLimitResetTarget = "plan" | "provider" | "none";
@@ -51,7 +51,7 @@ export interface OverageLimitView {
   source: OverageLimitSource;
   /** `allowEdit`, and the plan lets the company set its own limit. */
   editable: boolean;
-  /** `editable`, and the maximum leaves room above what is used. */
+  /** `editable`, the contract isn't what holds the limit, and the maximum leaves room above what is used. */
   canRaise: boolean;
   /** The plan sets the limit and the company cannot change it. */
   planLocked: boolean;
@@ -113,6 +113,7 @@ export function deriveOverageLimit(
       : Math.min(100, Number((debtUnits * HUNDRED) / limitUnits));
   const blocked = limitValue !== null && debt > 0 && debt >= limitValue;
   const editable = (options.allowEdit ?? true) && overdraft.canChangeLimit;
+  const source = limitSource(overdraft);
 
   let tone: OverageLimitTone = "ok";
   if (blocked) {
@@ -139,9 +140,12 @@ export function deriveOverageLimit(
     units: featureName(unitOf(balance), 2, locale),
     limit: limitValue === null ? null : credits(limitValue),
     limitValue,
-    source: limitSource(overdraft),
+    source,
     editable,
-    canRaise: editable && (maxValue === null || maxValue > debt),
+    canRaise:
+      editable &&
+      source !== "contract" &&
+      (maxValue === null || maxValue > debt),
     planLocked: !overdraft.canChangeLimit,
     used: credits(debt),
     hasUsage: debt > 0,
@@ -222,6 +226,8 @@ function limitSource(overdraft: CreditOverdraft): OverageLimitSource {
       return "provider";
     case "company":
       return "company";
+    case "contract":
+      return "contract";
     default:
       // A company limit the plan's maximum holds down is the plan's doing.
       return overdraft.canChangeLimit && orNull(overdraft.companyLimit) === null
@@ -276,13 +282,38 @@ export function validateOverageLimit(
   return { value };
 }
 
-/** The input's starting text: the limit in force, or empty for no limit. */
+/**
+ * The input's starting text: the limit in force, or empty for no limit. Under a
+ * contract the limit in force is debt plus room, which moves with every draw, so
+ * the form starts from the credit's own limit instead.
+ */
 export function overageLimitInputText(
   overdraft: CreditOverdraft,
   locale: string,
 ): string {
-  const limit = orNull(overdraft.overdraftLimit);
+  const limit =
+    overdraft.limitSource === "contract"
+      ? ownLimit(overdraft)
+      : orNull(overdraft.overdraftLimit);
   return limit === null ? "" : formatCredits(limit, locale);
+}
+
+// Mirrors the API's limit resolution before the contract bound: the company's
+// own limit under the plan's maximum, or the plan's default, then any admin cap.
+function ownLimit(overdraft: CreditOverdraft): number | null {
+  const company = orNull(overdraft.companyLimit);
+  const planMax = orNull(overdraft.planMaxLimit);
+  const base =
+    overdraft.canChangeLimit && company !== null
+      ? planMax === null
+        ? company
+        : Math.min(company, planMax)
+      : orNull(overdraft.planDefaultLimit);
+  const admin = orNull(overdraft.adminLimit);
+  if (admin === null) {
+    return base;
+  }
+  return base === null ? admin : Math.min(base, admin);
 }
 
 // ICU builds disagree on whether de-CH groups with ' or ’, and people type either.
