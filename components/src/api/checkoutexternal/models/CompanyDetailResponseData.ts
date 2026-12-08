@@ -192,6 +192,12 @@ export interface CompanyDetailResponseData {
    */
   customPlanBillings: Array<CustomPlanBillingResponseData>;
   /**
+   * Entitlement rules from the company's custom plan, evaluated alongside the company's rules. Empty while an unpaid invoice has revoked the company's access.
+   * @type {Array<Rule>}
+   * @memberof CompanyDetailResponseData
+   */
+  customPlanRules: Array<Rule>;
+  /**
    *
    * @type {PaymentMethodResponseData}
    * @memberof CompanyDetailResponseData
@@ -221,6 +227,12 @@ export interface CompanyDetailResponseData {
    * @memberof CompanyDetailResponseData
    */
   id: string;
+  /**
+   * Rules this company inherits from its parent company, evaluated alongside the company's own rules. Empty when it has no parent.
+   * @type {Array<Rule>}
+   * @memberof CompanyDetailResponseData
+   */
+  inheritedRules: Array<Rule>;
   /**
    *
    * @type {Array<EntityKeyDetailResponseData>}
@@ -339,6 +351,8 @@ export function instanceOfCompanyDetailResponseData(
     value["customPlanBillings"] === undefined
   )
     return false;
+  if (!("customPlanRules" in value) || value["customPlanRules"] === undefined)
+    return false;
   if (!("entitlements" in value) || value["entitlements"] === undefined)
     return false;
   if (!("entityTraits" in value) || value["entityTraits"] === undefined)
@@ -346,6 +360,8 @@ export function instanceOfCompanyDetailResponseData(
   if (!("environmentId" in value) || value["environmentId"] === undefined)
     return false;
   if (!("id" in value) || value["id"] === undefined) return false;
+  if (!("inheritedRules" in value) || value["inheritedRules"] === undefined)
+    return false;
   if (!("keys" in value) || value["keys"] === undefined) return false;
   if (!("metrics" in value) || value["metrics"] === undefined) return false;
   if (!("name" in value) || value["name"] === undefined) return false;
@@ -405,6 +421,9 @@ export function CompanyDetailResponseDataFromJSONTyped(
     customPlanBillings: (json["custom_plan_billings"] as Array<any>).map(
       CustomPlanBillingResponseDataFromJSON,
     ),
+    customPlanRules: (json["custom_plan_rules"] as Array<any>).map(
+      RuleFromJSON,
+    ),
     defaultPaymentMethod:
       json["default_payment_method"] == null
         ? undefined
@@ -417,6 +436,7 @@ export function CompanyDetailResponseDataFromJSONTyped(
     ),
     environmentId: json["environment_id"],
     id: json["id"],
+    inheritedRules: (json["inherited_rules"] as Array<any>).map(RuleFromJSON),
     keys: (json["keys"] as Array<any>).map(EntityKeyDetailResponseDataFromJSON),
     lastSeenAt:
       json["last_seen_at"] == null ? undefined : new Date(json["last_seen_at"]),
@@ -499,6 +519,7 @@ export function CompanyDetailResponseDataToJSONTyped(
     custom_plan_billings: (value["customPlanBillings"] as Array<any>).map(
       CustomPlanBillingResponseDataToJSON,
     ),
+    custom_plan_rules: (value["customPlanRules"] as Array<any>).map(RuleToJSON),
     default_payment_method: PaymentMethodResponseDataToJSON(
       value["defaultPaymentMethod"],
     ),
@@ -510,6 +531,7 @@ export function CompanyDetailResponseDataToJSONTyped(
     ),
     environment_id: value["environmentId"],
     id: value["id"],
+    inherited_rules: (value["inheritedRules"] as Array<any>).map(RuleToJSON),
     keys: (value["keys"] as Array<any>).map(EntityKeyDetailResponseDataToJSON),
     last_seen_at:
       value["lastSeenAt"] == null
