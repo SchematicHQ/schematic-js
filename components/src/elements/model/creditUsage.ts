@@ -11,6 +11,14 @@ import {
   usableDate,
 } from "./format";
 
+// Postpaid debt and its clearing, booked as grants. Mirrors the API's
+// BillingCreditGrantReason.IsPostpaidBookkeeping.
+const POSTPAID_BOOKKEEPING = new Set<string>([
+  "postpaid_forgiven",
+  "postpaid_overdraft",
+  "postpaid_settlement",
+]);
+
 /**
  * `deriveCreditUsage`: the company's credit balances as the cards show them,
  * with numbers, names and dates formatted here. The wording is the
@@ -111,7 +119,9 @@ function creditUsageRow(
       units: featureName(unit, balance.remaining, locale),
     },
     purchasable: balance.purchasable,
-    ledger: balance.grants.map((grant) => ledgerRow(grant, unit, locale)),
+    ledger: balance.grants
+      .filter((grant) => !POSTPAID_BOOKKEEPING.has(grant.grantReason))
+      .map((grant) => ledgerRow(grant, unit, locale)),
     composition:
       composition === undefined || composition === null
         ? null

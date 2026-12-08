@@ -14,7 +14,7 @@ The server prepares the ledger before it arrives:
 - `purchasable` says whether a bundle of the credit is on offer to the company's plan.
 - `composition` states how a per-license plan grant adds up per period.
 
-`deriveCreditUsage` turns the balances into display parts: each credit's remaining amount (to ten fraction digits), its ledger rows by `kind` (`plan`, `bundle`, `autoTopup`, `promotional`) with their dates, and the composition, where the renewal day is an ordinal in English ("1st") and a plain number in other languages.
+`deriveCreditUsage` turns the balances into display parts: each credit's remaining amount (to ten fraction digits), its ledger rows by `kind` (`plan`, `bundle`, `autoTopup`, `promotional`) with their dates, leaving out the grants that book and clear a postpaid credit's overage, and the composition, where the renewal day is an ordinal in English ("1st") and a plain number in other languages.
 
 `useCreditUserUsage(creditId)` reads one credit's usage by user, which the store loads from `GET /company/credits/:credit_id/users` the first time it is read: the heaviest 20 users of a credit over the span of its live grants. A credit the company holds no live grant of gets an empty breakdown, so the element doesn't ask for one.
 

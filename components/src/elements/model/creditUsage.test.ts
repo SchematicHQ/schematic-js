@@ -34,6 +34,23 @@ describe("deriveCreditUsage", () => {
     expect(row.ledger[3].date).toBeNull();
   });
 
+  test("leaves postpaid debt and its clearing out of the ledger", () => {
+    const [row] = deriveCreditUsage(
+      [
+        creditBalance({
+          grants: [
+            creditGrant({ grantReason: "plan" }),
+            creditGrant({ grantReason: "postpaid_overdraft", quantity: 0 }),
+            creditGrant({ grantReason: "postpaid_settlement", quantity: 40 }),
+            creditGrant({ grantReason: "postpaid_forgiven", quantity: 10 }),
+          ],
+        }),
+      ],
+      { locale: L },
+    );
+    expect(row.ledger.map((g) => g.kind)).toEqual(["plan"]);
+  });
+
   test("names the renewal day as an ordinal", () => {
     const composition = (day: number) =>
       deriveCreditUsage(
