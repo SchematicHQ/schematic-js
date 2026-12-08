@@ -569,8 +569,9 @@ export interface OverageLimitHandle extends ResourceHandle<OverageCredit | null>
    */
   canWrite: boolean;
   /**
-   * Sets the company's own limit, in credits; the balances reload once it
-   * has. Rejects with the failure and records it on `mutationError`.
+   * Sets the company's own limit, in credits, or turns billing in arrears on
+   * or off (`overdraft.canDisablePostpaid`); the balances reload once it has.
+   * Rejects with the failure and records it on `mutationError`.
    */
   save: (update: CreditOverdraftUpdate) => Promise<void>;
   /**

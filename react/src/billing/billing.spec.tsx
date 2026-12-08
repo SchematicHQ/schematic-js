@@ -137,14 +137,17 @@ const overdraft = (
   fields: Partial<CreditOverdraft> = {},
 ): CreditOverdraft => ({
   canChangeLimit: true,
+  canDisablePostpaid: false,
   creditId,
   currency: "usd",
   debt: 0,
   limitSource: "plan",
   maxLimit: 20000,
   overdraftLimit: 5000,
+  overdraftLimitWhenOn: 5000,
   planDefaultLimit: 5000,
   planMaxLimit: 20000,
+  postpaidEnabled: true,
   postpaidRatePerUnit: 2,
   ...fields,
 });
@@ -2636,6 +2639,39 @@ describe("useOverageLimit", () => {
       expect(result.current.isMutating).toBe(false);
     },
   );
+
+  it_("turns billing in arrears off, then reloads the balances", async () => {
+    const client = fakeClient({
+      fetchCreditBalances: vi
+        .fn<() => Promise<CreditBalanceEntry[]>>()
+        .mockResolvedValueOnce([
+          billedBalance("ai", { canDisablePostpaid: true }),
+        ])
+        .mockResolvedValueOnce([
+          billedBalance("ai", {
+            canDisablePostpaid: true,
+            overdraftLimit: 0,
+            postpaidEnabled: false,
+          }),
+        ]),
+      updateCreditOverdraft: vi.fn(async () => {}),
+    });
+    const { result } = renderHook(() => useOverageLimit(), {
+      wrapper: wrap(client),
+    });
+    await flush();
+    await act(async () => {
+      await result.current.save({ postpaidEnabled: false });
+    });
+    expect(client.updateCreditOverdraft).toHaveBeenCalledWith("ai", {
+      postpaidEnabled: false,
+    });
+    expect(result.current.data?.overdraft).toMatchObject({
+      overdraftLimit: 0,
+      overdraftLimitWhenOn: 5000,
+      postpaidEnabled: false,
+    });
+  });
 
   it_("cannot change the limit outside a provider", () => {
     const { result } = renderHook(() => useOverageLimit());
