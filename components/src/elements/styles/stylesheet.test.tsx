@@ -249,6 +249,51 @@ function overageLimitEditing() {
   return root;
 }
 
+const overageWrites = {
+  resetCreditOverdraft: async () => {},
+  updateCreditOverdraft: async () => {},
+};
+
+function overageLimitConfirming() {
+  const data = SCENARIOS.overageLimit();
+  const [ai] = data.creditBalances ?? [];
+  if (ai?.overdraft) {
+    ai.overdraft.canDisablePostpaid = true;
+  }
+  const root = tree(
+    <OverageLimit locale="en-US" />,
+    data,
+    undefined,
+    overageWrites,
+  );
+  fireEvent.click(
+    root.querySelector(".schematic-overage-limit__switch") as Element,
+  );
+  return root;
+}
+
+function overageLimitOff() {
+  return tree(
+    <OverageLimit locale="en-US" />,
+    {
+      creditBalances: [
+        creditBalance({
+          creditId: "bcr_ai",
+          overdraft: creditOverdraft({
+            canDisablePostpaid: true,
+            debt: 1240,
+            overdraftLimit: 0,
+            overdraftLimitWhenOn: 2000,
+            postpaidEnabled: false,
+          }),
+        }),
+      ],
+    },
+    undefined,
+    overageWrites,
+  );
+}
+
 function overageLimitAt(debt: number) {
   return tree(<OverageLimit locale="en-US" />, {
     creditBalances: [
@@ -696,6 +741,8 @@ async function everyCard() {
     overageLimitAt(1720),
     overageLimitAt(2000),
     overageLimitEditing(),
+    overageLimitConfirming(),
+    overageLimitOff(),
     tree(<OverageLimit locale="en-US" />, {}, {
       creditBalances: { isPending: true },
     } as never),

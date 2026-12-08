@@ -45,7 +45,11 @@ export interface OverageLimitView {
   unit: string;
   /** The credit's plural name, beside the input. */
   units: string;
-  /** The limit in force; `null` is no limit. */
+  /** False once the company turned billing in arrears off: usage stops at zero. */
+  postpaidEnabled: boolean;
+  /** `allowEdit`, and the plan lets the company turn overages off, or they are off. */
+  canTogglePostpaid: boolean;
+  /** The limit in force, or while off the one that comes back; `null` is no limit. */
   limit: OverageAmount | null;
   limitValue: number | null;
   source: OverageLimitSource;
@@ -99,7 +103,10 @@ export function deriveOverageLimit(
   const credits = (value: number) =>
     overageAmount(value, balance, overdraft, locale);
 
-  const limitValue = orNull(overdraft.overdraftLimit);
+  const postpaidEnabled = overdraft.postpaidEnabled !== false;
+  const limitValue = orNull(
+    postpaidEnabled ? overdraft.overdraftLimit : limitWhenOn(overdraft),
+  );
   const planDefaultValue = orNull(overdraft.planDefaultLimit);
   const maxValue = orNull(overdraft.maxLimit);
   const adminValue = orNull(overdraft.adminLimit);
@@ -112,7 +119,8 @@ export function deriveOverageLimit(
       ? 0
       : Math.min(100, Number((debtUnits * HUNDRED) / limitUnits));
   const blocked = limitValue !== null && debt > 0 && debt >= limitValue;
-  const editable = (options.allowEdit ?? true) && overdraft.canChangeLimit;
+  const allowEdit = options.allowEdit ?? true;
+  const editable = allowEdit && postpaidEnabled && overdraft.canChangeLimit;
   const source = limitSource(overdraft);
 
   let tone: OverageLimitTone = "ok";
@@ -138,6 +146,9 @@ export function deriveOverageLimit(
         : formatCurrency(rate, overdraft.currency, locale),
     unit: featureName(unitOf(balance), 1, locale),
     units: featureName(unitOf(balance), 2, locale),
+    postpaidEnabled,
+    canTogglePostpaid:
+      allowEdit && (overdraft.canDisablePostpaid === true || !postpaidEnabled),
     limit: limitValue === null ? null : credits(limitValue),
     limitValue,
     source,
@@ -294,7 +305,7 @@ export function overageLimitInputText(
   const limit =
     overdraft.limitSource === "contract"
       ? ownLimit(overdraft)
-      : orNull(overdraft.overdraftLimit);
+      : orNull(limitWhenOn(overdraft));
   return limit === null ? "" : formatCredits(limit, locale);
 }
 
@@ -425,6 +436,13 @@ function unitOf(balance: CreditBalanceEntry) {
     singularName: balance.creditSingularName,
     pluralName: balance.creditPluralName,
   };
+}
+
+// An API older than the field sends none; null is no limit.
+function limitWhenOn(overdraft: CreditOverdraft): number | null | undefined {
+  return overdraft.overdraftLimitWhenOn === undefined
+    ? overdraft.overdraftLimit
+    : overdraft.overdraftLimitWhenOn;
 }
 
 function orNull(value: number | null | undefined): number | null {

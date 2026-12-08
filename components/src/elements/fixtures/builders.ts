@@ -304,20 +304,27 @@ export function creditBalance(
 export function creditOverdraft(
   overrides: Partial<CreditOverdraft> = {},
 ): CreditOverdraft {
-  return {
+  const overdraft: CreditOverdraft = {
     canChangeLimit: true,
+    canDisablePostpaid: false,
     creditId: "bcr_ai",
     currency: "usd",
     debt: 0,
     limitSource: "plan",
     maxLimit: 20000,
     overdraftLimit: 5000,
+    overdraftLimitWhenOn: 5000,
     planDefaultLimit: 5000,
     planMaxLimit: 20000,
+    postpaidEnabled: true,
     postpaidRatePerUnit: 2,
     postpaidRatePerUnitDecimal: "2",
     ...overrides,
   };
+  if (!("overdraftLimitWhenOn" in overrides) && overdraft.postpaidEnabled) {
+    overdraft.overdraftLimitWhenOn = overdraft.overdraftLimit;
+  }
+  return overdraft;
 }
 
 /** Three named users behind a credit, and consumption sent without a user. */

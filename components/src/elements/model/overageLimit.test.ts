@@ -285,6 +285,67 @@ describe("deriveOverageLimit", () => {
     });
   });
 
+  test("off: the limit shown is the one that comes back, and nothing is editable", () => {
+    expect(
+      derive({
+        canDisablePostpaid: true,
+        overdraftLimit: 0,
+        overdraftLimitWhenOn: 2000,
+        postpaidEnabled: false,
+      }),
+    ).toMatchObject({
+      postpaidEnabled: false,
+      canTogglePostpaid: true,
+      limitValue: 2000,
+      editable: false,
+      canReset: false,
+    });
+  });
+
+  test("off with no limit to come back to, and an API that sends no field", () => {
+    expect(
+      derive({
+        overdraftLimit: 0,
+        overdraftLimitWhenOn: null,
+        postpaidEnabled: false,
+      }).limit,
+    ).toBeNull();
+    expect(
+      derive({
+        overdraftLimit: 300,
+        overdraftLimitWhenOn: undefined,
+        postpaidEnabled: false,
+      }).limitValue,
+    ).toBe(300);
+  });
+
+  test("the switch shows where the plan allows it, or to turn back on", () => {
+    expect(derive().canTogglePostpaid).toBe(false);
+    expect(derive({ canDisablePostpaid: true }).canTogglePostpaid).toBe(true);
+    expect(derive({ postpaidEnabled: false }).canTogglePostpaid).toBe(true);
+    expect(
+      derive({ canDisablePostpaid: true }, { allowEdit: false })
+        .canTogglePostpaid,
+    ).toBe(false);
+  });
+
+  test("off under a contract: the contract's figure is the one that comes back", () => {
+    expect(
+      derive({
+        canDisablePostpaid: true,
+        limitSource: "contract",
+        overdraftLimit: 0,
+        overdraftLimitWhenOn: 1500,
+        postpaidEnabled: false,
+      }),
+    ).toMatchObject({
+      limitValue: 1500,
+      source: "contract",
+      editable: false,
+      canRaise: false,
+    });
+  });
+
   test("money comes from the finer rate, and goes without a rate or currency", () => {
     expect(
       derive({
