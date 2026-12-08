@@ -131,6 +131,19 @@ function CreditMode({
       {view !== undefined && (
         <CreditChart
           {...rest}
+          pastZeroUnits={
+            balance === undefined || view.forecast?.kind !== "depleted"
+              ? undefined
+              : featureName(
+                  {
+                    name: balance.creditName,
+                    pluralName: balance.creditPluralName,
+                    singularName: balance.creditSingularName,
+                  },
+                  view.forecast.pastZero,
+                  locale,
+                )
+          }
           resolvedLocale={locale}
           showForecast={showForecast}
           t={t}
@@ -334,12 +347,14 @@ function CreditChart({
   addCreditsTarget,
   addCreditsUrl,
   onAddCredits,
+  pastZeroUnits,
   showForecast,
   resolvedLocale,
   showLegend = true,
   t,
   view,
 }: CreditBurndownCommonProps & {
+  pastZeroUnits: string | undefined;
   resolvedLocale: string;
   showForecast: boolean;
   t: Translator;
@@ -350,7 +365,7 @@ function CreditChart({
   const axis = axisFor(view, showForecast, narrow, resolvedLocale);
   const { extraDays } = axis;
   const slots = days.length + extraDays;
-  const lineTop = headroom(view.maxBalance);
+  const scale = lineScale(view.minBalance, view.maxBalance);
   const barTop = view.maxConsumed > 0 ? view.maxConsumed / BAR_SHARE : 1;
   const seriesName = (one: BurndownSeries): string =>
     one.name ?? t(one.other ? "creditBurndownOther" : "creditBurndownTotal");
@@ -369,19 +384,19 @@ function CreditChart({
   days.forEach((day, i) => {
     const before = i === 0 ? view.openingBalance : days[i - 1].balance;
     if (day.change !== 0 && (i > 0 || fromOpening)) {
-      const after = Math.max(0, before + day.change);
+      const after = before + day.change;
       linePoints.push([i, before], [i, after]);
       steps.push({
         label: day.changeText,
         step: day.change > 0 ? "up" : "down",
         x: i,
-        y: yOf((before + after) / 2, lineTop),
+        y: yOf((before + after) / 2, scale),
       });
     }
     linePoints.push([i + 0.5, day.balance]);
   });
   const points = linePoints
-    .map(([x, value]) => `${x},${yOf(value, lineTop)}`)
+    .map(([x, value]) => `${x},${yOf(value, scale)}`)
     .join(" ");
 
   let forecastPoints: string | undefined;
@@ -389,7 +404,7 @@ function CreditChart({
     const from = days.length - 0.5;
     const span = Math.min(forecast.daysLeft, slots - from);
     const end = Math.max(0, last.balance - forecast.ratePerDay * span);
-    forecastPoints = `${from},${yOf(last.balance, lineTop)} ${from + span},${yOf(end, lineTop)}`;
+    forecastPoints = `${from},${yOf(last.balance, scale)} ${from + span},${yOf(end, scale)}`;
   }
 
   const first = linePoints[0];
@@ -399,14 +414,14 @@ function CreditChart({
       label: fromOpening ? view.openingBalanceText : days[0].balanceText,
       start: true,
       x: first[0],
-      y: yOf(first[1], lineTop),
+      y: yOf(first[1], scale),
     });
     markers.push(...steps);
     markers.push({
       dot: true,
       label: last.balanceText,
       x: days.length - 0.5,
-      y: yOf(last.balance, lineTop),
+      y: yOf(last.balance, scale),
     });
   }
 
@@ -478,6 +493,15 @@ function CreditChart({
             );
           });
         })}
+        {view.minBalance < 0 && (
+          <line
+            className="schematic-credit-burndown__zero"
+            x1={0}
+            x2={slots}
+            y1={yOf(0, scale)}
+            y2={yOf(0, scale)}
+          />
+        )}
         <polyline className="schematic-credit-burndown__line" points={points} />
         {forecastPoints !== undefined && (
           <polyline
@@ -524,7 +548,12 @@ function CreditChart({
             )}
           >
             {forecast.kind === "depleted"
-              ? t("creditBurndownDepleted")
+              ? forecast.pastZero > 0 && pastZeroUnits !== undefined
+                ? t("creditBurndownPastZero", {
+                    amount: forecast.pastZeroText,
+                    units: pastZeroUnits,
+                  })
+                : t("creditBurndownDepleted")
               : forecast.beforeReset
                 ? rich(
                     t,
@@ -576,11 +605,11 @@ function FeatureChart({
   const axis = axisFor(view, showForecast, narrow, resolvedLocale);
   const { extraDays } = axis;
   const slots = days.length + extraDays;
-  const lineTop = headroom(view.maxTotal);
+  const scale = lineScale(0, view.maxTotal);
   const barTop = view.maxUsage > 0 ? view.maxUsage / BAR_SHARE : 1;
   const last = days[days.length - 1];
   const points = days
-    .map((day, i) => `${i + 0.5},${yOf(day.periodToDate, lineTop)}`)
+    .map((day, i) => `${i + 0.5},${yOf(day.periodToDate, scale)}`)
     .join(" ");
 
   let forecastPoints: string | undefined;
@@ -588,7 +617,7 @@ function FeatureChart({
     const from = days.length - 0.5;
     const span = Math.min(forecast.daysLeft + 0.5, slots - from);
     const end = last.periodToDate + forecast.ratePerDay * span;
-    forecastPoints = `${from},${yOf(last.periodToDate, lineTop)} ${from + span},${yOf(Math.min(end, view.limit ?? end), lineTop)}`;
+    forecastPoints = `${from},${yOf(last.periodToDate, scale)} ${from + span},${yOf(Math.min(end, view.limit ?? end), scale)}`;
   }
 
   const markers: Marker[] =
@@ -599,7 +628,7 @@ function FeatureChart({
             dot: true,
             label: last.periodToDateText,
             x: days.length - 0.5,
-            y: yOf(last.periodToDate, lineTop),
+            y: yOf(last.periodToDate, scale),
           },
         ];
 
@@ -653,7 +682,7 @@ function FeatureChart({
             ? undefined
             : {
                 label: t("creditBurndownLimit", { limit: view.limitText }),
-                y: yOf(view.limit, lineTop),
+                y: yOf(view.limit, scale),
               }
         }
         markers={markers}
@@ -678,8 +707,8 @@ function FeatureChart({
             className="schematic-credit-burndown__limit"
             x1={0}
             x2={slots}
-            y1={yOf(view.limit, lineTop)}
-            y2={yOf(view.limit, lineTop)}
+            y1={yOf(view.limit, scale)}
+            y2={yOf(view.limit, scale)}
           />
         )}
         <polyline className="schematic-credit-burndown__line" points={points} />
@@ -1023,14 +1052,22 @@ function slotClass(one: BurndownSeries): string {
   return one.other ? "other" : (SLOT_CLASS[one.slot] ?? "other");
 }
 
-/** The y of `value` on a 0–100 plot whose top is `top`, 0 at the top. */
-function yOf(value: number, top: number): number {
-  return 100 - (Math.max(0, value) / top) * 100;
+interface LineScale {
+  bottom: number;
+  top: number;
+}
+
+/** The y of `value` on a 0–100 plot, 0 at the top. */
+function yOf(value: number, { bottom, top }: LineScale): number {
+  return 100 - ((Math.max(bottom, value) - bottom) / (top - bottom)) * 100;
 }
 
 /** The line's scale: its highest point a little under the top, for its label. */
-function headroom(max: number): number {
-  return max > 0 ? max * 1.15 : 1;
+function lineScale(min: number, max: number): LineScale {
+  const span = max - min;
+  return span > 0
+    ? { bottom: min, top: max + span * 0.15 }
+    : { bottom: min, top: min + 1 };
 }
 
 /** What the element reads, for `fetchBillingData` on a server-rendered page. */

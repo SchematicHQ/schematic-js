@@ -164,6 +164,7 @@ const KEYS = [
   "creditBurndownLimitReached",
   "creditBurndownLoading",
   "creditBurndownOther",
+  "creditBurndownPastZero",
   "creditBurndownPeriodTotal",
   "creditBurndownRange",
   "creditBurndownRemoved",

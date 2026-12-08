@@ -219,8 +219,16 @@ function burndowns() {
       <CreditBurndown creditId="bcr_ai" locale="en-US" />
     </BillingDataProvider>,
   ).container.firstElementChild as HTMLElement;
+  const overdrawn = render(
+    <BillingDataProvider
+      creditUsageHistory={{ bcr_ai: creditUsageHistory({ burn: 100 }) }}
+      data={{}}
+    >
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
   const pending = tree(<CreditBurndown creditId="bcr_ai" locale="en-US" />, {});
-  return [credit, fiveHues, named, idle, pending];
+  return [credit, fiveHues, named, idle, overdrawn, pending];
 }
 
 /** A default card expiring this month, judged against the real clock, so

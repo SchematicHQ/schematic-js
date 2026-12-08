@@ -136,7 +136,65 @@ describe("deriveCreditBurndown", () => {
     const spent = deriveCreditBurndown(creditUsageHistory({ burn: 100 }), {
       locale: L,
     });
-    expect(spent.forecast).toEqual({ kind: "depleted" });
+    expect(spent.forecast).toEqual({
+      kind: "depleted",
+      pastZero: 450,
+      pastZeroText: "450",
+    });
+  });
+
+  test("scales from a balance below zero up to a grant's peak", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        days: [
+          { balance: 0, byFeature: [], consumed: 0, date: utcDayFromNow(-2) },
+          {
+            balance: -146,
+            byFeature: [],
+            consumed: 151,
+            date: utcDayFromNow(-1),
+          },
+          { balance: -146, byFeature: [], consumed: 0, date: utcDayFromNow(0) },
+        ],
+        events: [
+          {
+            amount: 5,
+            eventAt: utcDayFromNow(-1),
+            grantReason: "free",
+            kind: "grant",
+          },
+        ],
+        openingBalance: 0,
+      }),
+      { locale: L },
+    );
+    expect(view.minBalance).toBe(-146);
+    expect(view.maxBalance).toBe(5);
+    expect(view.forecast).toMatchObject({ kind: "depleted", pastZero: 146 });
+  });
+
+  test("names the start's year when the range crosses one", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        days: [
+          {
+            balance: 10,
+            byFeature: [],
+            consumed: 0,
+            date: utcDayFromNow(-365),
+          },
+          { balance: 10, byFeature: [], consumed: 0, date: utcDayFromNow(0) },
+        ],
+        events: [],
+        openingBalance: 10,
+      }),
+      { locale: L },
+    );
+    expect(view.rangeStartText).toBe("Aug 21, 2025");
+    expect(view.rangeEndText).toBe("Aug 21, 2026");
+    expect(
+      deriveCreditBurndown(creditUsageHistory(), { locale: L }).rangeStartText,
+    ).toBe("Aug 7");
   });
 
   test("reaches out to the zero day when nothing resets", () => {

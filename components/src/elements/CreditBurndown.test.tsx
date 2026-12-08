@@ -53,6 +53,63 @@ afterEach(() => {
 });
 
 describe("CreditBurndown, a credit", () => {
+  test("draws a zero line and says how far past zero a balance went", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      {
+        credit: creditUsageHistory({
+          days: [
+            { balance: 0, byFeature: [], consumed: 0, date: utcDayFromNow(-2) },
+            {
+              balance: -146,
+              byFeature: [],
+              consumed: 151,
+              date: utcDayFromNow(-1),
+            },
+            {
+              balance: -146,
+              byFeature: [],
+              consumed: 0,
+              date: utcDayFromNow(0),
+            },
+          ],
+          events: [
+            {
+              amount: 5,
+              eventAt: utcDayFromNow(-1),
+              grantReason: "free",
+              kind: "grant",
+            },
+          ],
+          openingBalance: 0,
+        }),
+        data: {
+          creditBalances: [
+            creditBalance({ creditId: "bcr_ai", creditName: "AI credit" }),
+          ],
+        },
+      },
+    );
+    const zero = container.querySelector(".schematic-credit-burndown__zero");
+    expect(zero).not.toBeNull();
+    const y = Number(zero?.getAttribute("y1"));
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(100);
+    for (const value of (
+      container
+        .querySelector(".schematic-credit-burndown__line")
+        ?.getAttribute("points") ?? ""
+    )
+      .split(" ")
+      .map((point) => Number(point.split(",")[1]))) {
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThanOrEqual(100);
+    }
+    expect(
+      screen.getByText("None left. 146 extra AI credits used."),
+    ).toBeInTheDocument();
+  });
+
   test("headed generically until the credit's name loads", () => {
     renderBurndown({ creditId: "bcr_ai" }, { credit: creditUsageHistory() });
     expect(

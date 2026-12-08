@@ -136,6 +136,13 @@ export const creditBurndownCss = `
   vector-effect: non-scaling-stroke;
 }
 
+.schematic-credit-burndown__zero {
+  stroke: var(--schematic-muted);
+  stroke-dasharray: 2 3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
 .schematic-credit-burndown__hover {
   fill: var(--schematic-inset);
 }

@@ -254,6 +254,7 @@ export type ElementStrings = {
   creditBurndownForecastBeforeReset: string;
   creditBurndownForecastAfterReset: string;
   creditBurndownDepleted: string;
+  creditBurndownPastZero: string;
   creditBurndownAddCredits: string;
   creditBurndownFeatureUsed: string;
   creditBurndownFeatureUsedUnlimited: string;
@@ -823,6 +824,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownForecastAfterReset:
     "At this rate you have enough until the {{reset}} reset.",
   creditBurndownDepleted: "None left.",
+  creditBurndownPastZero: "None left. {{amount}} extra {{units}} used.",
   creditBurndownAddCredits: "Add credits",
   creditBurndownFeatureUsed: "{{used}} of {{limit}} used.",
   creditBurndownFeatureUsedUnlimited: "{{used}} used.",

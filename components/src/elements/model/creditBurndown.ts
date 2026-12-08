@@ -69,7 +69,12 @@ export type CreditBurndownForecast =
       /** Zero lands before the credit's next reset. */
       beforeReset: boolean;
     }
-  | { kind: "depleted" };
+  | {
+      kind: "depleted";
+      /** How far the balance is below zero; 0 when it sits at zero. */
+      pastZero: number;
+      pastZeroText: string;
+    };
 
 export interface CreditBurndownView {
   mode: "credit";
@@ -93,8 +98,10 @@ export interface CreditBurndownView {
   empty: boolean;
   /** `null` when the trailing burn is zero. */
   forecast: CreditBurndownForecast | null;
-  /** The highest balance plotted, opening included; the balance axis's top. */
+  /** The highest balance plotted, opening and grant steps included; the balance axis's top. */
   maxBalance: number;
+  /** The lowest balance plotted, never above zero; the balance axis's bottom. */
+  minBalance: number;
   /** The largest day's consumption; the bars' axis top. */
   maxConsumed: number;
   openingBalance: number;
@@ -245,7 +252,12 @@ export function deriveCreditBurndown(
 
   let forecast: CreditBurndownForecast | null = null;
   if (balance <= 0 && days.length > 0) {
-    forecast = { kind: "depleted" };
+    const pastZero = Math.max(0, -balance);
+    forecast = {
+      kind: "depleted",
+      pastZero,
+      pastZeroText: formatCredits(pastZero, locale),
+    };
   } else if (rate > 0) {
     const daysLeft = balance / rate;
     const zeroAt = new Date(today.getTime() + daysLeft * DAY_MS);
@@ -265,10 +277,18 @@ export function deriveCreditBurndown(
   const extraDays = capExtra(reach, days.length);
   const reached = forecast?.kind === "runsOut" && reach <= extraDays;
   const totalConsumed = days.reduce((sum, day) => sum + day.consumed, 0);
+  const plotted = [history.openingBalance, 0];
+  days.forEach((day, i) => {
+    plotted.push(day.balance);
+    if (day.change !== 0 && (i > 0 || history.openingBalance > 0)) {
+      const before = i === 0 ? history.openingBalance : days[i - 1].balance;
+      plotted.push(before + day.change);
+    }
+  });
 
   return {
     days,
-    rangeStartText: days[0]?.dateText ?? "",
+    rangeStartText: rangeStart(days[0]?.date, today, locale),
     rangeEndText: formatUtcDay(today, locale, { withYear: true }),
     rangeEndShortText: formatUtcDay(today, locale),
     empty: totalConsumed <= 0,
@@ -281,11 +301,8 @@ export function deriveCreditBurndown(
     endWarn: reached && forecast?.kind === "runsOut" && forecast.beforeReset,
     extraDays,
     forecast,
-    maxBalance: Math.max(
-      history.openingBalance,
-      ...days.map((day) => day.balance),
-      0,
-    ),
+    maxBalance: Math.max(...plotted),
+    minBalance: Math.min(...plotted),
     maxConsumed: Math.max(0, ...days.map((day) => day.consumed)),
     mode: "credit",
     openingBalance: history.openingBalance,
@@ -354,7 +371,7 @@ export function deriveFeatureBurndown(
 
   return {
     days,
-    rangeStartText: days[0]?.dateText ?? "",
+    rangeStartText: rangeStart(days[0]?.date, lastDay, locale),
     rangeEndText:
       lastDay === undefined
         ? ""
@@ -437,6 +454,20 @@ function creditSeries(
 }
 
 /** "Nov 9", or "Nov 9, 2026" `withYear`, for a date the server bucketed in UTC. */
+function rangeStart(
+  start: Date | undefined,
+  end: Date | undefined,
+  locale: string,
+): string {
+  if (start === undefined) {
+    return "";
+  }
+  return formatUtcDay(start, locale, {
+    withYear:
+      end !== undefined && start.getUTCFullYear() !== end.getUTCFullYear(),
+  });
+}
+
 export function formatUtcDay(
   date: Date,
   locale: string,
