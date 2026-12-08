@@ -8,11 +8,11 @@ One credit's balance by day, or one metered feature's usage against its limit, e
 
 What the server decides:
 
-- A credit's `billing` window runs from its earliest live grant to now; a feature's is its current metric period, so `endTime` can be in the future.
+- A credit's `billing` window runs from its earliest live grant to now, leaving out the overdraft, settlement and forgiveness grants of a credit billed in arrears; one running on debt alone starts where the debt last cleared. A feature's is its current metric period, so `endTime` can be in the future.
 - Each credit day carries its closing `balance`, what was `consumed`, and the consumption `byFeature`. `openingBalance` is the balance before the first day, and `events` the grants and zero-outs inside the window.
 - `resetsAt` is the earliest refresh among the credit's live grants that renew.
 - `external` means the ledger lives with the billing provider, and `days` is empty.
-- Each feature day carries that day's `usage` and the metric period's running `periodToDate`; `limit` is absent when the allocation is unlimited.
+- Each feature day carries that day's `usage` and the metric period's running `periodToDate`, which ends today on the usage counted toward the limit; `limit` is absent when the allocation is unlimited.
 
 `deriveCreditBurndown` splits each day by feature, heaviest first, keeping up to five, or four and "Other" past that or when a draw names no feature, and projects the forecast: the mean consumption over the last seven days, today's so far included, run from the latest balance to zero. `forecast` is `runsOut` (with `zeroAt`, `ratePerDay` and `beforeReset`), `depleted` (with `pastZero`, how far a credit billed in arrears is below zero), or `null` with no recent burn. `minBalance` and `maxBalance` bound the line, grant steps included. `deriveFeatureBurndown` reads the period total against the limit, with `overLimit` once it is reached, and forecasts the day the limit is reached the same way (`null` with no limit, the limit already reached, or no recent usage). Both say how many day slots the plot runs on past today (`extraDays`) to reach the forecast's day, and the axis's last label (`endText`, with `endWarn` when that day comes before the reset).
 
