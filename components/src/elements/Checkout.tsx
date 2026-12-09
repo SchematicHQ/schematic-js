@@ -471,8 +471,7 @@ function CheckoutFlow({
         error instanceof Error &&
         (error as { status?: unknown }).status === 402
       ) {
-        // A declined charge the server answered without problems: its error
-        // is the provider's reason, written for the cardholder.
+        // A 402's error is the provider's reason, written for the cardholder.
         setFinalizeError(error.message);
       } else {
         setFinalizeError(t("checkoutFinalizeError"));

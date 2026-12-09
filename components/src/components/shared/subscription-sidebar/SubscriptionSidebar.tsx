@@ -776,8 +776,6 @@ export const SubscriptionSidebar = forwardRef<
               );
               setIsLoading(false);
               if (!confirmed) {
-                // Nothing lands until the payment is confirmed, so the plan
-                // is as it was.
                 setError(
                   message
                     ? `${message} ${t("Your plan has not changed. Try another payment method.")}`
@@ -816,8 +814,7 @@ export const SubscriptionSidebar = forwardRef<
             data = undefined;
           }
 
-          // A declined charge: the error is the provider's reason, written
-          // for the cardholder.
+          // A 402's error is the provider's reason, written for the cardholder.
           if (
             err.response.status === 402 &&
             typeof data?.error === "string" &&
