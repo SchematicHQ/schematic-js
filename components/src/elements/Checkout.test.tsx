@@ -410,6 +410,82 @@ describe("Checkout", () => {
     );
   });
 
+  test("keeps a declined charge's problem on the payment step", async () => {
+    const declined =
+      "Your card was declined. Your plan has not changed. Try another payment method.";
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => {
+        throw new SchematicApiError(402, "/checkouts/chk_1/finalize", {
+          error: "Your card was declined.",
+          problems: [
+            {
+              blocking: true,
+              code: "payment_declined",
+              message: declined,
+              source: "provider",
+            },
+          ],
+        });
+      }),
+      getCheckout: vi.fn(async () =>
+        checkoutDraft({ id: "chk_1", version: 3 }),
+      ),
+    });
+    const { onComplete } = renderCheckout(
+      { steps: { initial: "payment" } },
+      baseData(),
+      actions,
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(declined),
+    );
+    expect(step()).toBe("payment");
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  test("says why a charge was declined when the answer carries no problems", async () => {
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => {
+        throw new SchematicApiError(402, "/checkouts/chk_1/finalize", {
+          error: "Your card has insufficient funds.",
+        });
+      }),
+    });
+    const { onComplete } = renderCheckout(
+      { steps: { initial: "payment" } },
+      baseData(),
+      actions,
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Your card has insufficient funds.",
+      ),
+    );
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  test("keeps the general message for a failure that is not a declined charge", async () => {
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => {
+        throw new SchematicApiError(500, "/checkouts/chk_1/finalize", {
+          error: "internal server error",
+        });
+      }),
+    });
+    renderCheckout({ steps: { initial: "payment" } }, baseData(), actions);
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "There was a problem completing checkout.",
+      ),
+    );
+  });
+
   test("buys credit bundles alone when no plan is chosen", async () => {
     const data = baseData();
     const { actions } = renderCheckout(

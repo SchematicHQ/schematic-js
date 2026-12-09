@@ -467,6 +467,12 @@ function CheckoutFlow({
         }
         const message = error instanceof Error ? error.message : String(error);
         setFinalizeError(t("checkoutPaymentFailed", { message }));
+      } else if (
+        error instanceof Error &&
+        (error as { status?: unknown }).status === 402
+      ) {
+        // A 402's error is the provider's reason, written for the cardholder.
+        setFinalizeError(error.message);
       } else {
         setFinalizeError(t("checkoutFinalizeError"));
       }

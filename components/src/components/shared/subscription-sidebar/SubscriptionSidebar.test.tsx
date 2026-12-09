@@ -5,6 +5,7 @@ import {
   CatalogCustomCreditAmountResponseDataFromJSON,
   ComponentHydrateResponseDataFromJSON,
   PlanEntitlementResponseDataFromJSON,
+  ResponseError,
 } from "../../../api/checkoutexternal";
 import {
   EmbedContext,
@@ -189,6 +190,9 @@ function renderSidebar(
     isCreditOnlyPurchase,
     checkout,
     checkoutStage,
+    setConfirmPaymentIntent = () => {},
+    setError = () => {},
+    setLayout = () => {},
   }: {
     currency?: string;
     hydrateData?: unknown;
@@ -198,6 +202,12 @@ function renderSidebar(
     isCreditOnlyPurchase?: boolean;
     checkout?: EmbedContextProps["checkout"];
     checkoutStage?: string;
+    setConfirmPaymentIntent?: (params: {
+      clientSecret: string;
+      callback: (confirmed: boolean, message?: string) => void;
+    }) => void;
+    setError?: (msg?: string) => void;
+    setLayout?: EmbedContextProps["setLayout"];
   } = {},
 ) {
   return render(
@@ -206,7 +216,7 @@ function renderSidebar(
         ...initialContext,
         data: ComponentHydrateResponseDataFromJSON(hydrateData),
         layout: "checkout",
-        setLayout: () => {},
+        setLayout,
         setCheckoutState: () => {},
         clearCheckoutState: () => {},
         debug: () => {},
@@ -224,9 +234,9 @@ function renderSidebar(
         usageBasedEntitlements={usageBasedEntitlements}
         isLoading={false}
         isPaymentMethodRequired={false}
-        setError={() => {}}
+        setError={setError}
         setIsLoading={() => {}}
-        setConfirmPaymentIntent={() => {}}
+        setConfirmPaymentIntent={setConfirmPaymentIntent}
         currency={currency}
       />
     </EmbedContext.Provider>,
@@ -302,6 +312,90 @@ describe("`SubscriptionSidebar` custom credit amounts", () => {
         }),
       );
     });
+  });
+});
+
+describe("`SubscriptionSidebar` a charge that does not go through", () => {
+  const unchanged = "Your plan has not changed. Try another payment method.";
+
+  function refusal(status: number, body: unknown) {
+    return new ResponseError(new Response(JSON.stringify(body), { status }));
+  }
+
+  function buy(
+    checkout: () => Promise<unknown>,
+    options: Parameters<typeof renderSidebar>[3] = {},
+  ) {
+    const setError = vi.fn();
+    const setLayout = vi.fn();
+    renderSidebar([], [], undefined, {
+      customCreditAmounts: [buildCustomCreditAmount(250)],
+      isCreditOnlyPurchase: true,
+      checkout: checkout as EmbedContextProps["checkout"],
+      checkoutStage: "checkout",
+      setError,
+      setLayout,
+      ...options,
+    });
+    fireEvent.click(screen.getAllByText("Buy credits")[0]);
+    return { setError, setLayout };
+  }
+
+  it("gives the provider's reason and says the plan has not changed", async () => {
+    const { setError } = buy(async () => {
+      throw refusal(402, {
+        error: "Your card was declined.",
+        problems: [{ code: "payment_declined" }],
+      });
+    });
+
+    await waitFor(() =>
+      expect(setError).toHaveBeenLastCalledWith(
+        `Your card was declined. ${unchanged}`,
+      ),
+    );
+  });
+
+  it("gives the reason alone when the answer does not say the plan is unchanged", async () => {
+    const { setError } = buy(async () => {
+      throw refusal(402, { error: "Your card has insufficient funds." });
+    });
+
+    await waitFor(() =>
+      expect(setError).toHaveBeenLastCalledWith(
+        "Your card has insufficient funds.",
+      ),
+    );
+  });
+
+  it("keeps the general message for any other failure", async () => {
+    const { setError } = buy(async () => {
+      throw refusal(500, { error: "internal server error" });
+    });
+
+    await waitFor(() =>
+      expect(setError).toHaveBeenLastCalledWith(
+        "Error processing payment. Please try a different payment method.",
+      ),
+    );
+  });
+
+  it("gives the reason a payment was not confirmed", async () => {
+    const setConfirmPaymentIntent = vi.fn();
+    const { setError } = buy(
+      async () => ({ data: { confirmPaymentIntentClientSecret: "pi_secret" } }),
+      { setConfirmPaymentIntent },
+    );
+
+    await waitFor(() => expect(setConfirmPaymentIntent).toHaveBeenCalled());
+    setConfirmPaymentIntent.mock.calls[0][0].callback(
+      false,
+      "We are unable to authenticate your payment method.",
+    );
+
+    expect(setError).toHaveBeenLastCalledWith(
+      "We are unable to authenticate your payment method. Try another payment method.",
+    );
   });
 });
 
