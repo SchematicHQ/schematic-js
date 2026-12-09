@@ -20,6 +20,13 @@ import {
   CustomPlanActivationStrategyToJSON,
   CustomPlanActivationStrategyToJSONTyped,
 } from "./CustomPlanActivationStrategy";
+import type { BillingCollectionMethod } from "./BillingCollectionMethod";
+import {
+  BillingCollectionMethodFromJSON,
+  BillingCollectionMethodFromJSONTyped,
+  BillingCollectionMethodToJSON,
+  BillingCollectionMethodToJSONTyped,
+} from "./BillingCollectionMethod";
 import type { CustomPlanBillingStatus } from "./CustomPlanBillingStatus";
 import {
   CustomPlanBillingStatusFromJSON,
@@ -55,6 +62,12 @@ export interface CustomPlanBillingResponseData {
    */
   activationStrategy: CustomPlanActivationStrategy;
   /**
+   * True while a first publish waits for its billing_start_date. No subscription exists yet, the company stays on its current plan, and the subscription starts on that date. Cancel it with the cancel endpoint.
+   * @type {boolean}
+   * @memberof CustomPlanBillingResponseData
+   */
+  awaitingStart: boolean;
+  /**
    * The billing period renewal date pinned when the subscription started, when one was set. When no invoice exists yet, the first invoice is raised on this date.
    * @type {Date}
    * @memberof CustomPlanBillingResponseData
@@ -67,7 +80,7 @@ export interface CustomPlanBillingResponseData {
    */
   billingEntityId?: string | null;
   /**
-   * The date the contract term starts, when the operator pinned one. A past date was backdated onto the subscription so the first period runs from the contract date rather than from finalization.
+   * The date the contract term starts, when the operator pinned one. A past date was backdated onto the subscription so the first period runs from the contract date rather than from finalization. While awaiting_start is true, the date the subscription will start.
    * @type {Date}
    * @memberof CustomPlanBillingResponseData
    */
@@ -79,11 +92,23 @@ export interface CustomPlanBillingResponseData {
    */
   checkoutId?: string | null;
   /**
+   * How the invoices this record covers are collected: sent to the customer, or charged to the payment method on file.
+   * @type {BillingCollectionMethod}
+   * @memberof CustomPlanBillingResponseData
+   */
+  collectionMethod: BillingCollectionMethod;
+  /**
    *
    * @type {string}
    * @memberof CustomPlanBillingResponseData
    */
   companyId: string;
+  /**
+   * The Stripe coupon this record applies, when it has one.
+   * @type {string}
+   * @memberof CustomPlanBillingResponseData
+   */
+  couponExternalId?: string | null;
   /**
    *
    * @type {Date}
@@ -193,6 +218,10 @@ export function instanceOfCustomPlanBillingResponseData(
     value["activationStrategy"] === undefined
   )
     return false;
+  if (!("awaitingStart" in value) || value["awaitingStart"] === undefined)
+    return false;
+  if (!("collectionMethod" in value) || value["collectionMethod"] === undefined)
+    return false;
   if (!("companyId" in value) || value["companyId"] === undefined) return false;
   if (!("createdAt" in value) || value["createdAt"] === undefined) return false;
   if (!("daysUntilDue" in value) || value["daysUntilDue"] === undefined)
@@ -229,6 +258,7 @@ export function CustomPlanBillingResponseDataFromJSONTyped(
     activationStrategy: CustomPlanActivationStrategyFromJSON(
       json["activation_strategy"],
     ),
+    awaitingStart: json["awaiting_start"],
     billingCycleAnchor:
       json["billing_cycle_anchor"] == null
         ? undefined
@@ -240,7 +270,14 @@ export function CustomPlanBillingResponseDataFromJSONTyped(
         ? undefined
         : new Date(json["billing_start_date"]),
     checkoutId: json["checkout_id"] == null ? undefined : json["checkout_id"],
+    collectionMethod: BillingCollectionMethodFromJSON(
+      json["collection_method"],
+    ),
     companyId: json["company_id"],
+    couponExternalId:
+      json["coupon_external_id"] == null
+        ? undefined
+        : json["coupon_external_id"],
     createdAt: new Date(json["created_at"]),
     daysUntilDue: json["days_until_due"],
     endDate: json["end_date"] == null ? undefined : new Date(json["end_date"]),
@@ -291,6 +328,7 @@ export function CustomPlanBillingResponseDataToJSONTyped(
     activation_strategy: CustomPlanActivationStrategyToJSON(
       value["activationStrategy"],
     ),
+    awaiting_start: value["awaitingStart"],
     billing_cycle_anchor:
       value["billingCycleAnchor"] == null
         ? undefined
@@ -301,7 +339,9 @@ export function CustomPlanBillingResponseDataToJSONTyped(
         ? undefined
         : (value["billingStartDate"] as any).toISOString(),
     checkout_id: value["checkoutId"],
+    collection_method: BillingCollectionMethodToJSON(value["collectionMethod"]),
     company_id: value["companyId"],
+    coupon_external_id: value["couponExternalId"],
     created_at: value["createdAt"].toISOString(),
     days_until_due: value["daysUntilDue"],
     end_date:
