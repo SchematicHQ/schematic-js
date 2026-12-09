@@ -57,6 +57,7 @@ export const CheckoutProblemCode = {
   OptInRequired: "opt_in_required",
   PayInAdvancePriceInvalid: "pay_in_advance_price_invalid",
   PayInAdvanceRequired: "pay_in_advance_required",
+  PaymentDeclined: "payment_declined",
   PaymentMethodRequired: "payment_method_required",
   PlanNotTrialable: "plan_not_trialable",
   PlanUnavailable: "plan_unavailable",
