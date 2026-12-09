@@ -127,6 +127,7 @@ models/ListCheckoutsParams.ts
 models/ListCheckoutsResponse.ts
 models/MetricPeriod.ts
 models/MetricPeriodMonthReset.ts
+models/PaymentFailureResponseData.ts
 models/PaymentMethodResponseData.ts
 models/PlanCreditGrantScaling.ts
 models/PlanPriceCadence.ts

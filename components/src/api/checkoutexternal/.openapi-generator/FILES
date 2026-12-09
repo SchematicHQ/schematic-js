@@ -246,6 +246,7 @@ models/ListInvoicesResponse.ts
 models/MetricPeriod.ts
 models/MetricPeriodMonthReset.ts
 models/MigrationProrationBehavior.ts
+models/PaymentFailureResponseData.ts
 models/PaymentGating.ts
 models/PaymentMethodResponseData.ts
 models/PendingMigrationResponseData.ts
