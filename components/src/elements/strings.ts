@@ -193,6 +193,7 @@ export type ElementStrings = {
   overageLimitSourcePlan: string;
   overageLimitSourceCompany: string;
   overageLimitSourceProvider: string;
+  overageLimitSourceContract: string;
   overageLimitExplainer: string;
   overageLimitExplainerNoLimit: string;
   overageLimitNoUsage: string;
@@ -205,6 +206,7 @@ export type ElementStrings = {
   overageLimitCantChange: string;
   overageLimitPlanSets: string;
   overageLimitProviderSets: string;
+  overageLimitContractSets: string;
   overageLimitChange: string;
   overageLimitReset: string;
   overageLimitResetProvider: string;
@@ -703,6 +705,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitSourcePlan: "set by your plan",
   overageLimitSourceCompany: "set by you",
   overageLimitSourceProvider: "set by your provider",
+  overageLimitSourceContract: "set by your contract",
   overageLimitExplainer:
     "When your plan's credits run out, extra usage is billed at the end of the period, up to this limit. After that, usage pauses.",
   overageLimitExplainerNoLimit:
@@ -720,6 +723,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitCantChange: "You can't change this limit right now.",
   overageLimitPlanSets: "Your plan sets this limit.",
   overageLimitProviderSets: "Your provider sets this limit.",
+  overageLimitContractSets: "Your contract sets this limit.",
   overageLimitChange: "Change limit",
   overageLimitReset: "Reset to plan default",
   overageLimitResetProvider: "Reset to your provider's limit",
