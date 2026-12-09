@@ -71,7 +71,7 @@ export interface CompanyCreditOverdraftResponseData {
    */
   debt: number;
   /**
-   * Who set overdraft_limit: the plan's default, the company, or an admin's cap.
+   * Who set overdraft_limit: the plan's default, the company, an admin's cap, or the company's contract when its remaining overdraft room is tighter.
    * @type {CreditOverdraftLimitSource}
    * @memberof CompanyCreditOverdraftResponseData
    */
@@ -83,7 +83,7 @@ export interface CompanyCreditOverdraftResponseData {
    */
   maxLimit?: number | null;
   /**
-   * How far the balance may go below zero, in credits; null for no limit.
+   * How far the balance may go below zero, in credits, as draws are held to it: the lower of the credit's own limit and its debt plus the room left under the contract's overdraft limit; null for no limit.
    * @type {number}
    * @memberof CompanyCreditOverdraftResponseData
    */
