@@ -778,7 +778,7 @@ export const SubscriptionSidebar = forwardRef<
               if (!confirmed) {
                 setError(
                   message
-                    ? `${message} ${t("Your plan has not changed. Try another payment method.")}`
+                    ? `${message} ${t("Try another payment method.")}`
                     : t(
                         "Error processing payment. Please try a different payment method.",
                       ),

@@ -192,6 +192,7 @@ const en = {
   "Downgrade pending.": "Downgrade pending.",
   "Session expired. Please refresh and try again.":
     "Session expired. Please refresh and try again.",
+  "Try another payment method.": "Try another payment method.",
   "Your plan has not changed. Try another payment method.":
     "Your plan has not changed. Try another payment method.",
   "Show details": "Show details",

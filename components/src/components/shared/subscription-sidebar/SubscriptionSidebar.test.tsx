@@ -394,7 +394,7 @@ describe("`SubscriptionSidebar` a charge that does not go through", () => {
     );
 
     expect(setError).toHaveBeenLastCalledWith(
-      `We are unable to authenticate your payment method. ${unchanged}`,
+      "We are unable to authenticate your payment method. Try another payment method.",
     );
   });
 });
