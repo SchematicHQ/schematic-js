@@ -19,6 +19,7 @@
 export const CreditOverdraftLimitSource = {
   Admin: "admin",
   Company: "company",
+  Contract: "contract",
   Plan: "plan",
 } as const;
 export type CreditOverdraftLimitSource =

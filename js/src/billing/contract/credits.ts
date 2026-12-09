@@ -54,9 +54,10 @@ export type CreditAutoTopup = CompanyCreditAutoTopupResponseData;
  * one of them, in `currency`'s minor unit.
  *
  * * `overdraftLimit` is the limit in force; `limitSource` says whether the
- *   plan's default, the company's own (`companyLimit`) or an admin's cap
- *   (`adminLimit`) set it. An admin cap only ever lowers the limit. `null` is
- *   no limit.
+ *   plan's default, the company's own (`companyLimit`), an admin's cap
+ *   (`adminLimit`) or the company's contract set it. An admin cap only ever
+ *   lowers the limit. Under a contract it is the debt plus the contract's
+ *   remaining room, so it moves with usage. `null` is no limit.
  * * `maxLimit` is the most the company may set: the plan's `planMaxLimit`,
  *   or the admin cap when lower.
  * * `canChangeLimit` — the plan lets the company set its own. A write for a
