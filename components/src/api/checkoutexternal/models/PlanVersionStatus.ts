@@ -20,6 +20,7 @@ export const PlanVersionStatus = {
   Published: "published",
   Draft: "draft",
   Archived: "archived",
+  Scheduled: "scheduled",
 } as const;
 export type PlanVersionStatus =
   (typeof PlanVersionStatus)[keyof typeof PlanVersionStatus];

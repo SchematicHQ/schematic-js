@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from "../runtime";
+import type { PlanVersionTerm } from "./PlanVersionTerm";
+import {
+  PlanVersionTermFromJSON,
+  PlanVersionTermFromJSONTyped,
+  PlanVersionTermToJSON,
+  PlanVersionTermToJSONTyped,
+} from "./PlanVersionTerm";
 import type { MigrationProrationBehavior } from "./MigrationProrationBehavior";
 import {
   MigrationProrationBehaviorFromJSON,
@@ -41,6 +48,12 @@ export interface PendingMigrationResponseData {
    */
   effectiveAt?: Date | null;
   /**
+   * For a next term (term next_term) whose version doesn't renew, when the term ends and the subscription is canceled. Null when it renews, and for a change to the current term.
+   * @type {Date}
+   * @memberof PendingMigrationResponseData
+   */
+  endsAt?: Date | null;
+  /**
    *
    * @type {string}
    * @memberof PendingMigrationResponseData
@@ -65,6 +78,12 @@ export interface PendingMigrationResponseData {
    * @memberof PendingMigrationResponseData
    */
   strategy: PlanVersionMigrationStrategy;
+  /**
+   * Whether the move changes the company's current term (current_term) or starts its next term as a new version of its custom plan (next_term). A next term starts at effective_at.
+   * @type {PlanVersionTerm}
+   * @memberof PendingMigrationResponseData
+   */
+  term: PlanVersionTerm;
   /**
    *
    * @type {string}
@@ -100,6 +119,7 @@ export function instanceOfPendingMigrationResponseData(
   if (!("migrationId" in value) || value["migrationId"] === undefined)
     return false;
   if (!("strategy" in value) || value["strategy"] === undefined) return false;
+  if (!("term" in value) || value["term"] === undefined) return false;
   if (!("toPlanId" in value) || value["toPlanId"] === undefined) return false;
   if (!("toPlanName" in value) || value["toPlanName"] === undefined)
     return false;
@@ -124,6 +144,7 @@ export function PendingMigrationResponseDataFromJSONTyped(
   return {
     effectiveAt:
       json["effective_at"] == null ? undefined : new Date(json["effective_at"]),
+    endsAt: json["ends_at"] == null ? undefined : new Date(json["ends_at"]),
     migrationId: json["migration_id"],
     prorationBehavior:
       json["proration_behavior"] == null
@@ -134,6 +155,7 @@ export function PendingMigrationResponseDataFromJSONTyped(
         ? undefined
         : new Date(json["scheduled_for"]),
     strategy: PlanVersionMigrationStrategyFromJSON(json["strategy"]),
+    term: PlanVersionTermFromJSON(json["term"]),
     toPlanId: json["to_plan_id"],
     toPlanName: json["to_plan_name"],
     toPlanVersionId: json["to_plan_version_id"],
@@ -163,6 +185,10 @@ export function PendingMigrationResponseDataToJSONTyped(
       value["effectiveAt"] == null
         ? undefined
         : (value["effectiveAt"] as any).toISOString(),
+    ends_at:
+      value["endsAt"] == null
+        ? undefined
+        : (value["endsAt"] as any).toISOString(),
     migration_id: value["migrationId"],
     proration_behavior: MigrationProrationBehaviorToJSON(
       value["prorationBehavior"],
@@ -172,6 +198,7 @@ export function PendingMigrationResponseDataToJSONTyped(
         ? undefined
         : (value["scheduledFor"] as any).toISOString(),
     strategy: PlanVersionMigrationStrategyToJSON(value["strategy"]),
+    term: PlanVersionTermToJSON(value["term"]),
     to_plan_id: value["toPlanId"],
     to_plan_name: value["toPlanName"],
     to_plan_version_id: value["toPlanVersionId"],

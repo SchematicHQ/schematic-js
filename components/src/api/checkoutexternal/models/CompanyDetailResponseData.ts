@@ -34,6 +34,13 @@ import {
   CompanyBillingProfileResponseDataToJSON,
   CompanyBillingProfileResponseDataToJSONTyped,
 } from "./CompanyBillingProfileResponseData";
+import type { NextTermFailureResponseData } from "./NextTermFailureResponseData";
+import {
+  NextTermFailureResponseDataFromJSON,
+  NextTermFailureResponseDataFromJSONTyped,
+  NextTermFailureResponseDataToJSON,
+  NextTermFailureResponseDataToJSONTyped,
+} from "./NextTermFailureResponseData";
 import type { ScheduledDowngradeResponseData } from "./ScheduledDowngradeResponseData";
 import {
   ScheduledDowngradeResponseDataFromJSON,
@@ -264,6 +271,12 @@ export interface CompanyDetailResponseData {
    */
   name: string;
   /**
+   * A custom plan's next term that couldn't be set up in Stripe: still unattached within a day of its start, or past its start without it. Null otherwise.
+   * @type {NextTermFailureResponseData}
+   * @memberof CompanyDetailResponseData
+   */
+  nextTermFailure?: NextTermFailureResponseData | null;
+  /**
    * The company this company belongs to. Null when it has no parent.
    * @type {CompanyParentResponseData}
    * @memberof CompanyDetailResponseData
@@ -445,6 +458,10 @@ export function CompanyDetailResponseDataFromJSONTyped(
       CompanyEventPeriodMetricsResponseDataFromJSON,
     ),
     name: json["name"],
+    nextTermFailure:
+      json["next_term_failure"] == null
+        ? undefined
+        : NextTermFailureResponseDataFromJSON(json["next_term_failure"]),
     parent:
       json["parent"] == null
         ? undefined
@@ -542,6 +559,9 @@ export function CompanyDetailResponseDataToJSONTyped(
       CompanyEventPeriodMetricsResponseDataToJSON,
     ),
     name: value["name"],
+    next_term_failure: NextTermFailureResponseDataToJSON(
+      value["nextTermFailure"],
+    ),
     parent: CompanyParentResponseDataToJSON(value["parent"]),
     payment_methods: (value["paymentMethods"] as Array<any>).map(
       PaymentMethodResponseDataToJSON,

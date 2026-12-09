@@ -56,6 +56,12 @@ import {
  */
 export interface PlanVersionResponseData {
   /**
+   * The version a draft was forked from. A draft forked from a scheduled version edits a custom plan's next term.
+   * @type {string}
+   * @memberof PlanVersionResponseData
+   */
+  baseVersionId?: string | null;
+  /**
    *
    * @type {Date}
    * @memberof PlanVersionResponseData
@@ -116,6 +122,12 @@ export interface PlanVersionResponseData {
    */
   renewalPolicy: RenewalPolicy;
   /**
+   * When a scheduled version is published. Null for any other status.
+   * @type {Date}
+   * @memberof PlanVersionResponseData
+   */
+  startsAt?: Date | null;
+  /**
    *
    * @type {PlanVersionStatus}
    * @memberof PlanVersionResponseData
@@ -172,6 +184,8 @@ export function PlanVersionResponseDataFromJSONTyped(
     return json;
   }
   return {
+    baseVersionId:
+      json["base_version_id"] == null ? undefined : json["base_version_id"],
     createdAt: new Date(json["created_at"]),
     description: json["description"],
     environmentId: json["environment_id"],
@@ -186,6 +200,8 @@ export function PlanVersionResponseDataFromJSONTyped(
         ? undefined
         : RenewalDestinationResponseDataFromJSON(json["renewal_destination"]),
     renewalPolicy: RenewalPolicyFromJSON(json["renewal_policy"]),
+    startsAt:
+      json["starts_at"] == null ? undefined : new Date(json["starts_at"]),
     status: PlanVersionStatusFromJSON(json["status"]),
     updatedAt: new Date(json["updated_at"]),
     version: json["version"],
@@ -207,6 +223,7 @@ export function PlanVersionResponseDataToJSONTyped(
   }
 
   return {
+    base_version_id: value["baseVersionId"],
     created_at: value["createdAt"].toISOString(),
     description: value["description"],
     environment_id: value["environmentId"],
@@ -219,6 +236,10 @@ export function PlanVersionResponseDataToJSONTyped(
       value["renewalDestination"],
     ),
     renewal_policy: RenewalPolicyToJSON(value["renewalPolicy"]),
+    starts_at:
+      value["startsAt"] == null
+        ? undefined
+        : (value["startsAt"] as any).toISOString(),
     status: PlanVersionStatusToJSON(value["status"]),
     updated_at: value["updatedAt"].toISOString(),
     version: value["version"],
