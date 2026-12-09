@@ -25,8 +25,8 @@ importers:
         specifier: ^7.60.2
         version: 7.60.2(@types/node@26.6.5)
       '@schematichq/schematic-js':
-        specifier: ^1.22.0
-        version: 1.22.0
+        specifier: ^1.22.1
+        version: 1.22.1
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -603,8 +603,8 @@ packages:
     resolution: {integrity: sha512-qPniAxmwWkdxC814p3hDA8yn10z0Oi2IDKC66VzYP/4a+YWu4cSs/+1MUdzb+fgvpoK9LLdugqSahxSQpwVY2w==}
     engines: {node: '>=20.9.0'}
 
-  '@schematichq/schematic-js@1.22.0':
-    resolution: {integrity: sha512-o5+fiwNpYPyifI/BUkkEfNGo67HjV7030/BtoINIeuRAKj9N8rGGX76wUrltACpBZBbyQN+YseLynnHXbWdThw==}
+  '@schematichq/schematic-js@1.22.1':
+    resolution: {integrity: sha512-VVotp0hpxeryn33oqDZBVSPux4r8szC+yo02cbxP5T5UpsSbi2NGXxbzS4A81ruHfXUnm0YW1Ohb8dWcJacfxg==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -2688,7 +2688,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@schematichq/schematic-js@1.22.0':
+  '@schematichq/schematic-js@1.22.1':
     dependencies:
       cross-fetch: 4.1.0
       uuid: 14.0.3
