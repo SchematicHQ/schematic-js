@@ -244,6 +244,7 @@ export * from "./ListInvoicesResponse";
 export * from "./MetricPeriod";
 export * from "./MetricPeriodMonthReset";
 export * from "./MigrationProrationBehavior";
+export * from "./PaymentFailureResponseData";
 export * from "./PaymentGating";
 export * from "./PaymentMethodResponseData";
 export * from "./PendingMigrationResponseData";

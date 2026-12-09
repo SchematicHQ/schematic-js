@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from "../runtime";
+import type { PaymentFailureResponseData } from "./PaymentFailureResponseData";
+import {
+  PaymentFailureResponseDataFromJSON,
+  PaymentFailureResponseDataFromJSONTyped,
+  PaymentFailureResponseDataToJSON,
+  PaymentFailureResponseDataToJSONTyped,
+} from "./PaymentFailureResponseData";
 import type { ScheduledDowngradeConfigBehavior } from "./ScheduledDowngradeConfigBehavior";
 import {
   ScheduledDowngradeConfigBehaviorFromJSON,
@@ -169,6 +176,12 @@ export interface CheckoutResponseData {
    * @memberof CheckoutResponseData
    */
   pausedAt?: Date | null;
+  /**
+   *
+   * @type {PaymentFailureResponseData}
+   * @memberof CheckoutResponseData
+   */
+  paymentFailure?: PaymentFailureResponseData;
   /**
    *
    * @type {boolean}
@@ -332,6 +345,10 @@ export function CheckoutResponseDataFromJSONTyped(
       json["pause_resumes_at"] == null ? undefined : json["pause_resumes_at"],
     pausedAt:
       json["paused_at"] == null ? undefined : new Date(json["paused_at"]),
+    paymentFailure:
+      json["payment_failure"] == null
+        ? undefined
+        : PaymentFailureResponseDataFromJSON(json["payment_failure"]),
     paymentRequired:
       json["payment_required"] == null ? undefined : json["payment_required"],
     periodEnd: json["period_end"],
@@ -406,6 +423,7 @@ export function CheckoutResponseDataToJSONTyped(
       value["pausedAt"] == null
         ? undefined
         : (value["pausedAt"] as any).toISOString(),
+    payment_failure: PaymentFailureResponseDataToJSON(value["paymentFailure"]),
     payment_required: value["paymentRequired"],
     period_end: value["periodEnd"],
     period_start: value["periodStart"],

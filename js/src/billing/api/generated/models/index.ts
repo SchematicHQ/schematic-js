@@ -124,6 +124,7 @@ export * from "./ListCheckoutsParams";
 export * from "./ListCheckoutsResponse";
 export * from "./MetricPeriod";
 export * from "./MetricPeriodMonthReset";
+export * from "./PaymentFailureResponseData";
 export * from "./PaymentMethodResponseData";
 export * from "./PlanCreditGrantScaling";
 export * from "./PlanPriceCadence";
