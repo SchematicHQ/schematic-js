@@ -130,6 +130,12 @@ export interface CreditCompanyGrantView {
    * @type {string}
    * @memberof CreditCompanyGrantView
    */
+  creditBundleName?: string | null;
+  /**
+   *
+   * @type {string}
+   * @memberof CreditCompanyGrantView
+   */
   creditDescription: string;
   /**
    *
@@ -417,6 +423,10 @@ export function CreditCompanyGrantViewFromJSONTyped(
         : json["company_license_id"],
     companyName: json["company_name"],
     createdAt: new Date(json["created_at"]),
+    creditBundleName:
+      json["credit_bundle_name"] == null
+        ? undefined
+        : json["credit_bundle_name"],
     creditDescription: json["credit_description"],
     creditIcon: json["credit_icon"] == null ? undefined : json["credit_icon"],
     creditName: json["credit_name"],
@@ -524,6 +534,7 @@ export function CreditCompanyGrantViewToJSONTyped(
     company_license_id: value["companyLicenseId"],
     company_name: value["companyName"],
     created_at: value["createdAt"].toISOString(),
+    credit_bundle_name: value["creditBundleName"],
     credit_description: value["creditDescription"],
     credit_icon: value["creditIcon"],
     credit_name: value["creditName"],
