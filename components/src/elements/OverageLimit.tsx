@@ -42,7 +42,7 @@ export interface OverageLimitProps extends ElementProps {
   warnAt?: number;
   /** Heading level, so the card fits the host's outline. Default 2. */
   headingLevel?: HeadingLevel;
-  /** Called once a new limit or a reset has saved. */
+  /** Called once a new limit, a reset or turning overages on or off has saved. */
   onSaved?: () => void;
 }
 
@@ -86,7 +86,13 @@ const FORM_RESET_KEY: Record<OverageLimitResetTarget, StringKey> = {
   provider: "overageLimitUseProvider",
 };
 
-type Write = "save" | "reset";
+type Write = "save" | "reset" | "toggle";
+
+const WRITE_ERROR_KEY: Record<Write, StringKey> = {
+  reset: "overageLimitResetError",
+  save: "overageLimitSaveError",
+  toggle: "overageLimitToggleError",
+};
 
 /**
  * How far past zero a credit the plan bills in arrears may go before usage
@@ -124,6 +130,7 @@ export function OverageLimit({
   const locale = useResolvedLocale(localeProp);
   const t = useTranslator(strings, localeProp);
   const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [lastWrite, setLastWrite] = useState<Write | null>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const [settled, setSettled] = useState(0);
@@ -141,11 +148,15 @@ export function OverageLimit({
   );
 
   // The form's text is formatted for one locale, so a new locale restarts it.
-  const editKey = view?.editable ? `${view.creditId} ${locale}` : undefined;
+  const editKey =
+    view?.editable || view?.canTogglePostpaid
+      ? `${view.creditId} ${locale}`
+      : undefined;
   const [editedKey, setEditedKey] = useState(editKey);
   if (editKey !== editedKey) {
     setEditedKey(editKey);
     setEditing(false);
+    setConfirming(false);
     if (!isMutating) {
       setLastWrite(null);
     }
@@ -186,20 +197,35 @@ export function OverageLimit({
       return;
     }
     setEditing(false);
+    setConfirming(false);
     setLastWrite(null);
     setSettled((count) => count + 1);
     onSaved?.();
   };
 
+  const turnOff = () =>
+    void write("toggle", () => save({ postpaidEnabled: false }));
+  const onToggle = () => {
+    if (view === undefined) {
+      return;
+    }
+    setLastWrite(null);
+    if (confirming) {
+      setConfirming(false);
+    } else if (!view.postpaidEnabled) {
+      void write("toggle", () => save({ postpaidEnabled: true }));
+    } else if (view.hasUsage) {
+      setEditing(false);
+      setConfirming(true);
+    } else {
+      turnOff();
+    }
+  };
+
   const writeError =
     lastWrite === null || mutationError === undefined
       ? undefined
-      : (serverMessage(mutationError) ??
-        t(
-          lastWrite === "save"
-            ? "overageLimitSaveError"
-            : "overageLimitResetError",
-        ));
+      : (serverMessage(mutationError) ?? t(WRITE_ERROR_KEY[lastWrite]));
 
   const unavailable = view === undefined && httpStatus(error) === 404;
   const errorMessage =
@@ -229,6 +255,17 @@ export function OverageLimit({
             <Heading className="schematic-header__title">
               {t("overageLimitHeader")}
             </Heading>
+            {view.canTogglePostpaid && (
+              <button
+                aria-checked={view.postpaidEnabled}
+                aria-label={t("overageLimitSwitch")}
+                className="schematic-overage-limit__switch"
+                disabled={isMutating}
+                role="switch"
+                type="button"
+                onClick={onToggle}
+              />
+            )}
           </div>
           <div className="schematic-row">
             <span className="schematic-row__label schematic-overage-limit__credit">
@@ -240,7 +277,21 @@ export function OverageLimit({
               </span>
             )}
           </div>
-          {editing ? (
+          {confirming ? (
+            <Confirm
+              error={writeError}
+              isMutating={isMutating}
+              t={t}
+              view={view}
+              onCancel={() => {
+                setConfirming(false);
+                setLastWrite(null);
+              }}
+              onConfirm={turnOff}
+            />
+          ) : !view.postpaidEnabled ? (
+            <Off error={writeError} t={t} view={view} />
+          ) : editing ? (
             <OverageLimitForm
               error={writeError}
               isMutating={isMutating}
@@ -314,6 +365,107 @@ export function OverageLimit({
         </>
       )}
     </StatusFrame>
+  );
+}
+
+function Confirm({
+  error,
+  isMutating,
+  onCancel,
+  onConfirm,
+  t,
+  view,
+}: {
+  error: string | undefined;
+  isMutating: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  t: Translator;
+  view: OverageLimitView;
+}) {
+  const titleId = useId();
+  return (
+    <div
+      aria-labelledby={titleId}
+      className="schematic-overage-limit__confirm"
+      role="group"
+    >
+      <p className="schematic-overage-limit__confirm-title" id={titleId}>
+        {t("overageLimitConfirmTitle")}
+      </p>
+      <p className="schematic-small">
+        {view.used.money === null
+          ? t("overageLimitConfirmBodyNoMoney", view.used)
+          : t("overageLimitConfirmBody", {
+              ...view.used,
+              money: view.used.money,
+            })}
+      </p>
+      <div className="schematic-overage-limit__buttons">
+        <button
+          className="schematic-cta schematic-cta--small schematic-overage-limit__turn-off"
+          disabled={isMutating}
+          type="button"
+          onClick={onConfirm}
+        >
+          {t("overageLimitTurnOff")}
+        </button>
+        <button
+          className="schematic-cta schematic-cta--small schematic-cta--ghost schematic-overage-limit__keep-on"
+          disabled={isMutating}
+          type="button"
+          onClick={onCancel}
+        >
+          {t("overageLimitKeepOn")}
+        </button>
+      </div>
+      {error !== undefined && (
+        <p className="schematic-error schematic-small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Off({
+  error,
+  t,
+  view,
+}: {
+  error: string | undefined;
+  t: Translator;
+  view: OverageLimitView;
+}) {
+  return (
+    <div className="schematic-overage-limit__off">
+      <p className="schematic-overage-limit__off-title">
+        {t("overageLimitOff")}
+      </p>
+      <p className="schematic-muted schematic-small">
+        {t("overageLimitOffExplainer", { unit: view.unit })}
+      </p>
+      {view.hasUsage && (
+        <p className="schematic-small schematic-overage-limit__used">
+          {view.used.money === null
+            ? t("overageLimitOffBilled", view.used)
+            : t("overageLimitOffBilledMoney", {
+                ...view.used,
+                money: view.used.money,
+              })}
+        </p>
+      )}
+      {view.limit !== null && (
+        <p className="schematic-muted schematic-small schematic-overage-limit__saved">
+          {t("overageLimitOffSaved", view.limit)}
+        </p>
+      )}
+      {error !== undefined && (
+        <p className="schematic-status-note schematic-error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -223,6 +223,18 @@ export type ElementStrings = {
   overageLimitCancel: string;
   overageLimitSaveError: string;
   overageLimitResetError: string;
+  overageLimitSwitch: string;
+  overageLimitOff: string;
+  overageLimitOffExplainer: string;
+  overageLimitOffSaved: string;
+  overageLimitOffBilled: string;
+  overageLimitOffBilledMoney: string;
+  overageLimitConfirmTitle: string;
+  overageLimitConfirmBody: string;
+  overageLimitConfirmBodyNoMoney: string;
+  overageLimitTurnOff: string;
+  overageLimitKeepOn: string;
+  overageLimitToggleError: string;
 
   planManagerLoading: string;
   planManagerError: string;
@@ -741,6 +753,23 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitCancel: "Cancel",
   overageLimitSaveError: "Your limit could not be saved.",
   overageLimitResetError: "Your limit could not be reset.",
+  overageLimitSwitch: "Allow overages",
+  overageLimitOff: "Overages are off.",
+  overageLimitOffExplainer:
+    "Usage stops when your plan's credits run out. Turn overages on to keep working past that, billed per extra {{unit}}.",
+  overageLimitOffSaved:
+    "Your limit of {{amount}} {{units}} is saved for when you turn them back on.",
+  overageLimitOffBilled: "{{amount}} extra {{units}} used, still billed",
+  overageLimitOffBilledMoney:
+    "{{amount}} extra {{units}} used · {{money}}, still billed",
+  overageLimitConfirmTitle: "Turn off overages?",
+  overageLimitConfirmBody:
+    "You have used {{amount}} extra {{units}}. That {{money}} is still billed. Extra usage stops now.",
+  overageLimitConfirmBodyNoMoney:
+    "You have used {{amount}} extra {{units}}, which is still billed. Extra usage stops now.",
+  overageLimitTurnOff: "Turn off",
+  overageLimitKeepOn: "Keep on",
+  overageLimitToggleError: "Your overages could not be changed.",
 
   planManagerLoading: "Loading your plan",
   planManagerError: "There was a problem retrieving your plan.",

@@ -6,7 +6,77 @@ export const overageLimitCss = `
 }
 
 .schematic-overage-limit .schematic-header {
+  align-items: center;
   margin-bottom: 0;
+}
+
+.schematic-overage-limit__switch {
+  background: var(--schematic-meter-track);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--schematic-border);
+  cursor: pointer;
+  flex: none;
+  height: 1.5rem;
+  padding: 0.125rem;
+  position: relative;
+  width: 2.75rem;
+}
+
+.schematic-overage-limit__switch::after {
+  background: var(--schematic-background);
+  border-radius: 50%;
+  box-shadow: var(--schematic-shadow);
+  content: "";
+  display: block;
+  height: 1.25rem;
+  transition: transform 0.15s ease;
+  width: 1.25rem;
+}
+
+.schematic-overage-limit__switch[aria-checked="true"] {
+  background: var(--schematic-primary);
+  box-shadow: none;
+}
+
+.schematic-overage-limit__switch[aria-checked="true"]::after {
+  transform: translateX(1.25rem);
+}
+
+.schematic-overage-limit__switch:focus-visible {
+  outline: 2px solid var(--schematic-accent);
+  outline-offset: 2px;
+}
+
+.schematic-overage-limit__switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.schematic-overage-limit__confirm {
+  background: var(--schematic-surface);
+  border-radius: var(--schematic-radius);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--schematic-space) / 2);
+  padding: var(--schematic-space);
+}
+
+.schematic-overage-limit__confirm-title,
+.schematic-overage-limit__off-title {
+  font-weight: 600;
+}
+
+.schematic-overage-limit__off {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--schematic-space) / 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schematic-overage-limit__switch::after {
+    transition: none;
+  }
 }
 
 .schematic-overage-limit__limit {

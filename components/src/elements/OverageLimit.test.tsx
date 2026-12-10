@@ -783,4 +783,173 @@ describe("OverageLimit", () => {
       screen.getByRole("heading", { level: 3, name: "Spending cap" }),
     ).toBeInTheDocument();
   });
+
+  describe("turning overages off", () => {
+    const allowed = (fields: Partial<CreditOverdraft> = {}) =>
+      balances({ canDisablePostpaid: true, ...fields });
+    const off = (fields: Partial<CreditOverdraft> = {}) =>
+      allowed({
+        overdraftLimit: 0,
+        overdraftLimitWhenOn: 2000,
+        postpaidEnabled: false,
+        ...fields,
+      });
+    const toggle = () => screen.getByRole("switch", { name: "Allow overages" });
+
+    test("has no switch when the plan doesn't allow it", () => {
+      renderCard(balances());
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    test("has no switch when allowEdit is false", () => {
+      renderCard(allowed(), { allowEdit: false });
+      expect(screen.queryByRole("switch")).toBeNull();
+    });
+
+    test("turns off at once with no extra usage", async () => {
+      const updateCreditOverdraft = vi.fn(async () => {});
+      const onSaved = vi.fn();
+      renderCard(
+        allowed(),
+        { onSaved },
+        { actions: { updateCreditOverdraft } },
+      );
+
+      expect(toggle()).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(toggle());
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+      expect(updateCreditOverdraft).toHaveBeenCalledWith("bcr_ai", {
+        postpaidEnabled: false,
+      });
+    });
+
+    test("asks first when past zero, and keeps on if told to", () => {
+      const updateCreditOverdraft = vi.fn(async () => {});
+      renderCard(
+        allowed({ debt: 1240, overdraftLimit: 2000 }),
+        {},
+        { actions: { updateCreditOverdraft } },
+      );
+
+      fireEvent.click(toggle());
+      const confirm = screen.getByRole("group", { name: "Turn off overages?" });
+      expect(confirm).toHaveTextContent(
+        "You have used 1,240 extra AI credits. That $24.80 is still billed. Extra usage stops now.",
+      );
+      expect(toggle()).toHaveAttribute("aria-checked", "true");
+
+      fireEvent.click(within(confirm).getByRole("button", { name: "Keep on" }));
+      expect(screen.queryByRole("group")).toBeNull();
+      fireEvent.click(toggle());
+      fireEvent.click(toggle());
+      expect(screen.queryByRole("group")).toBeNull();
+      expect(updateCreditOverdraft).not.toHaveBeenCalled();
+      expect(card()).toHaveTextContent("2,000 AI credits");
+    });
+
+    test("turns off once confirmed", async () => {
+      const updateCreditOverdraft = vi.fn(async () => {});
+      renderCard(
+        allowed({ debt: 1240, overdraftLimit: 2000 }),
+        {},
+        { actions: { updateCreditOverdraft } },
+      );
+
+      fireEvent.click(toggle());
+      fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+
+      await waitFor(() =>
+        expect(updateCreditOverdraft).toHaveBeenCalledWith("bcr_ai", {
+          postpaidEnabled: false,
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole("group")).toBeNull());
+    });
+
+    test("words the confirmation without money when there is no rate", () => {
+      renderCard(
+        allowed({
+          debt: 1240,
+          postpaidRatePerUnit: null,
+          postpaidRatePerUnitDecimal: null,
+        }),
+      );
+      fireEvent.click(toggle());
+      expect(screen.getByRole("group")).toHaveTextContent(
+        "You have used 1,240 extra AI credits, which is still billed. Extra usage stops now.",
+      );
+    });
+
+    test("off: says usage stops at zero, what is still billed and the saved limit", () => {
+      renderCard(off({ debt: 1240 }));
+      expect(toggle()).toHaveAttribute("aria-checked", "false");
+      const root = card();
+      expect(root).toHaveTextContent("Overages are off.");
+      expect(root).toHaveTextContent(
+        "Usage stops when your plan's credits run out. Turn overages on to keep working past that, billed per extra AI credit.",
+      );
+      expect(root).toHaveTextContent(
+        "1,240 extra AI credits used · $24.80, still billed",
+      );
+      expect(root).toHaveTextContent(
+        "Your limit of 2,000 AI credits is saved for when you turn them back on.",
+      );
+      expect(screen.queryByRole("button", { name: "Change limit" })).toBeNull();
+      expect(screen.queryByRole("meter")).toBeNull();
+    });
+
+    test("off with no limit to come back to leaves out the saved line", () => {
+      renderCard(off({ overdraftLimitWhenOn: null }));
+      expect(card()).not.toHaveTextContent("is saved for");
+    });
+
+    test("turns back on at once", async () => {
+      const updateCreditOverdraft = vi.fn(async () => {});
+      renderCard(off(), {}, { actions: { updateCreditOverdraft } });
+      fireEvent.click(toggle());
+      await waitFor(() =>
+        expect(updateCreditOverdraft).toHaveBeenCalledWith("bcr_ai", {
+          postpaidEnabled: true,
+        }),
+      );
+    });
+
+    test("offers to turn back on after the plan stops allowing it", () => {
+      renderCard(off({ canDisablePostpaid: false }));
+      expect(toggle()).toHaveAttribute("aria-checked", "false");
+    });
+
+    test("off, read-only, still says overages are off", () => {
+      renderCard(off(), { allowEdit: false });
+      expect(screen.queryByRole("switch")).toBeNull();
+      expect(card()).toHaveTextContent("Overages are off.");
+    });
+
+    test("shows the server's reason when turning off is refused", async () => {
+      const updateCreditOverdraft = vi.fn(async () => {
+        throw new SchematicApiError(400, "/company/credits/bcr_ai/overdraft", {
+          error: "Your plan doesn't let you turn off overages for this credit.",
+        });
+      });
+      renderCard(allowed(), {}, { actions: { updateCreditOverdraft } });
+      fireEvent.click(toggle());
+      expect(
+        await screen.findByText(
+          "Your plan doesn't let you turn off overages for this credit.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    test("says turning off failed when the server gives no reason", async () => {
+      const updateCreditOverdraft = vi.fn(async () => {
+        throw new Error("network");
+      });
+      renderCard(allowed(), {}, { actions: { updateCreditOverdraft } });
+      fireEvent.click(toggle());
+      expect(
+        await screen.findByText("Your overages could not be changed."),
+      ).toBeInTheDocument();
+    });
+  });
 });
