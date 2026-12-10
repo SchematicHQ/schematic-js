@@ -61,7 +61,6 @@ export interface FakeServerOptions {
   refuse?: Pick<CheckoutProblem, "code" | "message">[];
   /** Answer the finalize with a payment the customer must confirm. */
   confirmSecret?: string;
-  /** Answer the finalize with a change that applied and a charge that failed. */
   paymentFailure?: { message: string; invoiceUrl?: string };
   /** In place of `priceSelections`. */
   price?: (wire: WireSelections, catalog: Catalog, company: Company) => Priced;
