@@ -397,6 +397,29 @@ describe("`SubscriptionSidebar` a charge that does not go through", () => {
       "We are unable to authenticate your payment method. Try another payment method.",
     );
   });
+
+  it("says the plan has not changed when a held upgrade is not confirmed", async () => {
+    const setConfirmPaymentIntent = vi.fn();
+    const { setError } = buy(
+      async () => ({
+        data: {
+          confirmPaymentIntentClientSecret: "pi_secret",
+          heldUntil: new Date("2026-12-11T00:00:00Z"),
+        },
+      }),
+      { setConfirmPaymentIntent },
+    );
+
+    await waitFor(() => expect(setConfirmPaymentIntent).toHaveBeenCalled());
+    setConfirmPaymentIntent.mock.calls[0][0].callback(
+      false,
+      "We are unable to authenticate your payment method.",
+    );
+
+    expect(setError).toHaveBeenLastCalledWith(
+      `We are unable to authenticate your payment method. ${unchanged}`,
+    );
+  });
 });
 
 describe("`SubscriptionSidebar` one-time add-ons", () => {

@@ -38,6 +38,7 @@ interface CheckoutProps {
   optInText?: string | null;
   optInAccepted: boolean;
   setOptInAccepted: (accepted: boolean) => void;
+  paymentMethodId?: string;
   setPaymentMethodId: (id: string) => void;
   promoCode?: string | null;
   updatePromoCode: (code: string) => void;
@@ -70,6 +71,7 @@ export const Checkout = ({
   optInText,
   optInAccepted,
   setOptInAccepted,
+  paymentMethodId,
   setPaymentMethodId,
   promoCode,
   updatePromoCode,
@@ -110,6 +112,7 @@ export const Checkout = ({
         <>
           <PaymentMethodDetails
             confirmPaymentIntentProps={confirmPaymentIntentProps}
+            paymentMethodId={paymentMethodId}
             setPaymentMethodId={setPaymentMethodId}
             financeData={financeData}
             onPaymentMethodSaved={onPaymentMethodSaved}

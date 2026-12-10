@@ -483,7 +483,14 @@ function CheckoutFlow({
           });
         }
         const message = error instanceof Error ? error.message : String(error);
-        setFinalizeError(t("checkoutPaymentFailed", { message }));
+        setFinalizeError(
+          t(
+            charged.heldUntil != null
+              ? "checkoutPaymentFailedHeld"
+              : "checkoutPaymentFailed",
+            { message },
+          ),
+        );
       } else if (
         error instanceof Error &&
         (error as { status?: unknown }).status === 402

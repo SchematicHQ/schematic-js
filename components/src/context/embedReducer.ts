@@ -48,7 +48,11 @@ type EmbedAction =
     }
   | { type: "CHECKOUT"; data: CheckoutResponseData }
   | { type: "UNSUBSCRIBE"; data: DeleteResponse }
-  | { type: "UPDATE_PAYMENT_METHOD"; paymentMethod: PaymentMethodResponseData }
+  | {
+      type: "UPDATE_PAYMENT_METHOD";
+      paymentMethod: PaymentMethodResponseData;
+      makeDefault?: boolean;
+    }
   | { type: "DELETE_PAYMENT_METHOD"; paymentMethodId: string }
   | { type: "UPDATE_CUSTOM_FIELD_VALUES"; values: Record<string, string> }
   | { type: "RESET" }
@@ -184,8 +188,9 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
 
     case "UPDATE_PAYMENT_METHOD": {
       const updated = normalize(state.data);
+      const makeDefault = action.makeDefault !== false;
 
-      if (updated.subscription) {
+      if (updated.subscription && makeDefault) {
         updated.subscription.paymentMethod = action.paymentMethod;
       }
 
@@ -198,7 +203,7 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
           ...updatedPaymentMethods,
         ];
 
-        if (!updated.subscription) {
+        if (!updated.subscription && makeDefault) {
           updated.company.defaultPaymentMethod = action.paymentMethod;
         }
       }

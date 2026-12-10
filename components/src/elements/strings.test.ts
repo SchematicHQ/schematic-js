@@ -59,6 +59,7 @@ const KEYS = [
   "checkoutPay",
   "checkoutPayInvoice",
   "checkoutPaymentFailed",
+  "checkoutPaymentFailedHeld",
   "checkoutPaymentMethod",
   "checkoutPaymentNotRequired",
   "checkoutPerMonth",

@@ -414,15 +414,20 @@ export const EmbedProvider = ({
   );
 
   const updatePaymentMethod = useCallback(
-    async (paymentMethodId: string) => {
+    async (paymentMethodId: string, options?: { makeDefault?: boolean }) => {
+      const makeDefault = options?.makeDefault !== false;
       const response = await checkoutApi?.updatePaymentMethod({
-        updatePaymentMethodRequestBody: { paymentMethodId },
+        updatePaymentMethodRequestBody: {
+          paymentMethodId,
+          ...(!makeDefault && { makeDefault }),
+        },
       });
 
       if (response) {
         dispatch({
           type: "UPDATE_PAYMENT_METHOD",
           paymentMethod: response.data,
+          makeDefault,
         });
       }
 

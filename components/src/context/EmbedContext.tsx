@@ -88,6 +88,7 @@ export interface EmbedContextProps extends Omit<EmbedState, SettingsLayer> {
   createSetupIntent: () => DebouncedApiPromise<GetSetupIntentResponse>;
   updatePaymentMethod: (
     paymentMethodId: string,
+    options?: { makeDefault?: boolean },
   ) => DebouncedApiPromise<UpdatePaymentMethodResponse>;
   deletePaymentMethod: (
     checkoutId: string,

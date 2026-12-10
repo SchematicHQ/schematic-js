@@ -69,6 +69,7 @@ type ServerOptions = Partial<
     | "company"
     | "confirmSecret"
     | "conflictOnce"
+    | "heldUntil"
     | "paymentFailure"
     | "paymentMethods"
     | "refuse"
@@ -434,6 +435,41 @@ describe("Checkout end to end on the server's own pricing", () => {
     );
   });
 
+  test("says the plan has not changed when a held upgrade's confirmation fails", async () => {
+    priced(
+      {},
+      { confirmSecret: "pi_secret", heldUntil: "2026-09-29T12:00:00Z" },
+    );
+    stripe.confirmPayment.mockRejectedValueOnce(
+      new PaymentNotConfirmedError("Unable to authenticate.", "pm_failed"),
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The payment was not completed: Unable to authenticate. Your plan has not changed.",
+      ),
+    );
+    expect(finalizeButton()).toHaveTextContent("Confirm payment");
+  });
+
+  test("does not say the plan is unchanged when the confirmation is not for a held upgrade", async () => {
+    priced({}, { confirmSecret: "pi_secret" });
+    stripe.confirmPayment.mockRejectedValueOnce(
+      new PaymentNotConfirmedError("Unable to authenticate.", "pm_failed"),
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "The payment was not completed: Unable to authenticate.",
+      ),
+    );
+    expect(screen.getByRole("alert")).not.toHaveTextContent(
+      "Your plan has not changed",
+    );
+  });
+
   test("pays with a card saved on the way, which the server then has on file", async () => {
     const { onComplete, seen } = priced({}, { paymentMethods: [] });
     // Nothing on file: the form is up and the charge is held.
@@ -452,7 +488,7 @@ describe("Checkout end to end on the server's own pricing", () => {
           (s) =>
             s.method === "POST" && s.path === "/checkout/paymentmethod/update",
         )?.body,
-      ).toMatchObject({ payment_method_id: "pm_new" }),
+      ).toEqual({ payment_method_id: "pm_new", make_default: false }),
     );
     await waitFor(() =>
       expect(

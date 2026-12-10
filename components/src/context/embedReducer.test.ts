@@ -592,6 +592,75 @@ describe("embedReducer - normalize on already-hydrated data", () => {
   });
 });
 
+describe("embedReducer - UPDATE_PAYMENT_METHOD", () => {
+  const onFile = { id: "pm_old", externalId: "pm_ext_old" };
+  const saved = {
+    id: "pm_new",
+    externalId: "pm_ext_new",
+  } as PaymentMethodResponseData;
+
+  const subscribed = {
+    ...initialState,
+    data: {
+      activePlans: [],
+      activeAddOns: [],
+      company: { defaultPaymentMethod: onFile, paymentMethods: [onFile] },
+      subscription: { paymentMethod: onFile },
+    } as unknown as HydrateDataWithCompanyContext,
+  };
+
+  it("makes the saved method the subscription's", () => {
+    const result = reducer(subscribed, {
+      type: "UPDATE_PAYMENT_METHOD",
+      paymentMethod: saved,
+    });
+
+    expect(result.data?.subscription?.paymentMethod?.id).toBe("pm_new");
+    expect(result.data?.company?.paymentMethods.map((pm) => pm.id)).toEqual([
+      "pm_new",
+      "pm_old",
+    ]);
+  });
+
+  it("adds a method saved without making it the default and leaves the default alone", () => {
+    const result = reducer(subscribed, {
+      type: "UPDATE_PAYMENT_METHOD",
+      paymentMethod: saved,
+      makeDefault: false,
+    });
+
+    expect(result.data?.subscription?.paymentMethod?.id).toBe("pm_old");
+    expect(result.data?.company?.defaultPaymentMethod?.id).toBe("pm_old");
+    expect(result.data?.company?.paymentMethods.map((pm) => pm.id)).toEqual([
+      "pm_new",
+      "pm_old",
+    ]);
+  });
+
+  it("leaves a company with no subscription without a default", () => {
+    const result = reducer(
+      {
+        ...initialState,
+        data: {
+          activePlans: [],
+          activeAddOns: [],
+          company: { paymentMethods: [] },
+        } as unknown as HydrateDataWithCompanyContext,
+      },
+      {
+        type: "UPDATE_PAYMENT_METHOD",
+        paymentMethod: saved,
+        makeDefault: false,
+      },
+    );
+
+    expect(result.data?.company?.defaultPaymentMethod).toBeUndefined();
+    expect(result.data?.company?.paymentMethods.map((pm) => pm.id)).toEqual([
+      "pm_new",
+    ]);
+  });
+});
+
 describe("embedReducer - SET_CHECKOUT_PREFILL", () => {
   it("should set the checkout prefill", () => {
     const result = reducer(initialState, {

@@ -62,6 +62,7 @@ interface ConfirmPaymentIntentProps {
 }
 
 interface PaymentMethodDetailsProps {
+  paymentMethodId?: string;
   setPaymentMethodId?: (id: string) => void;
   confirmPaymentIntentProps?: ConfirmPaymentIntentProps | null | undefined;
   financeData?: PreviewSubscriptionFinanceResponseData | null;
@@ -78,6 +79,7 @@ interface PaymentMethodDetailsProps {
 }
 
 export const PaymentMethodDetails = ({
+  paymentMethodId: chosenPaymentMethodId,
   setPaymentMethodId,
   confirmPaymentIntentProps,
   financeData,
@@ -111,7 +113,11 @@ export const PaymentMethodDetails = ({
   const isLightBackground = useIsLightBackground();
 
   const initialPaymentMethod =
-    subscription?.paymentMethod || defaultPaymentMethod;
+    paymentMethods.find(
+      (paymentMethod) => paymentMethod.externalId === chosenPaymentMethodId,
+    ) ||
+    subscription?.paymentMethod ||
+    defaultPaymentMethod;
   const [isLoading, setIsLoading] = useState(!initialPaymentMethod);
   const [error, setError] = useState<string | undefined>();
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -221,11 +227,11 @@ export const PaymentMethodDetails = ({
   }, [t, createSetupIntent]);
 
   const handleUpdatePaymentMethod = useCallback(
-    async (paymentMethodId: string) => {
+    async (paymentMethodId: string, options?: { makeDefault?: boolean }) => {
       try {
         setIsLoading(true);
 
-        const response = await updatePaymentMethod(paymentMethodId);
+        const response = await updatePaymentMethod(paymentMethodId, options);
         if (response) {
           setCurrentPaymentMethod(response.data);
 
@@ -355,7 +361,12 @@ export const PaymentMethodDetails = ({
             <PaymentForm
               financeData={financeData}
               onConfirm={async (paymentMethodId) => {
-                await handleUpdatePaymentMethod(paymentMethodId);
+                // A card added during checkout is only the one it pays with;
+                // the server makes it the default once the checkout is paid.
+                await handleUpdatePaymentMethod(
+                  paymentMethodId,
+                  setPaymentMethodId ? { makeDefault: false } : undefined,
+                );
                 setShowPaymentForm(false);
                 setShowDifferentPaymentMethods(false);
               }}
@@ -423,7 +434,7 @@ export const PaymentMethodDetails = ({
                       <PaymentListElement
                         key={paymentMethod.id}
                         paymentMethod={paymentMethod}
-                        setDefault={handleUpdatePaymentMethod}
+                        setDefault={(id) => handleUpdatePaymentMethod(id)}
                         handleDelete={handleDeletePaymentMethod}
                       />
                     ))}

@@ -2160,6 +2160,7 @@ export const CheckoutDialog = ({ top }: CheckoutDialogProps) => {
                 optInText={optInText}
                 optInAccepted={optInAccepted}
                 setOptInAccepted={setOptInAccepted}
+                paymentMethodId={paymentMethodId}
                 setPaymentMethodId={(id) => setPaymentMethodId(id)}
                 promoCode={promoCode}
                 updatePromoCode={updatePromoCode}
