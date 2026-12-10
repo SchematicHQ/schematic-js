@@ -578,7 +578,6 @@ async function checkoutWithBundle() {
   );
 }
 
-/** The notice a change that applied unpaid leaves in place of the steps. */
 async function checkoutUnpaid() {
   const root = tree(
     <Checkout
