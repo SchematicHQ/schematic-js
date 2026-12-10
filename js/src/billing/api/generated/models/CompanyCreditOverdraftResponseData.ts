@@ -47,6 +47,12 @@ export interface CompanyCreditOverdraftResponseData {
    */
   canChangeLimit: boolean;
   /**
+   * Whether the company's plan lets it turn billing in arrears off for this credit. Turning it back on is always allowed while postpaid_enabled is false.
+   * @type {boolean}
+   * @memberof CompanyCreditOverdraftResponseData
+   */
+  canDisablePostpaid: boolean;
+  /**
    * The limit the company set itself, in credits; null when it has not set one. Ignored while the plan doesn't let it choose, and capped by max_limit.
    * @type {number}
    * @memberof CompanyCreditOverdraftResponseData
@@ -83,11 +89,17 @@ export interface CompanyCreditOverdraftResponseData {
    */
   maxLimit?: number | null;
   /**
-   * How far the balance may go below zero, in credits, as draws are held to it: the lower of the credit's own limit and its debt plus the room left under the contract's overdraft limit; null for no limit.
+   * How far the balance may go below zero, in credits, as draws are held to it: the lower of the credit's own limit and its debt plus the room left under the contract's overdraft limit; null for no limit. 0 while postpaid_enabled is false.
    * @type {number}
    * @memberof CompanyCreditOverdraftResponseData
    */
   overdraftLimit?: number | null;
+  /**
+   * The overdraft limit that applies while postpaid_enabled is true, in credits; null for no limit. Equal to overdraft_limit while it is on, and the limit that applies again once it is turned back on.
+   * @type {number}
+   * @memberof CompanyCreditOverdraftResponseData
+   */
+  overdraftLimitWhenOn?: number | null;
   /**
    * The plan's overdraft limit for a company that has not set its own, in credits; null for no limit.
    * @type {number}
@@ -100,6 +112,12 @@ export interface CompanyCreditOverdraftResponseData {
    * @memberof CompanyCreditOverdraftResponseData
    */
   planMaxLimit?: number | null;
+  /**
+   * Whether usage may continue past a zero balance, billed in arrears. False when the company or an admin turned it off; charges accrued before that still invoice.
+   * @type {boolean}
+   * @memberof CompanyCreditOverdraftResponseData
+   */
+  postpaidEnabled: boolean;
   /**
    * Amount charged per credit consumed past zero, in the currency's minor unit.
    * @type {number}
@@ -122,9 +140,16 @@ export function instanceOfCompanyCreditOverdraftResponseData(
 ): value is CompanyCreditOverdraftResponseData {
   if (!("canChangeLimit" in value) || value["canChangeLimit"] === undefined)
     return false;
+  if (
+    !("canDisablePostpaid" in value) ||
+    value["canDisablePostpaid"] === undefined
+  )
+    return false;
   if (!("creditId" in value) || value["creditId"] === undefined) return false;
   if (!("debt" in value) || value["debt"] === undefined) return false;
   if (!("limitSource" in value) || value["limitSource"] === undefined)
+    return false;
+  if (!("postpaidEnabled" in value) || value["postpaidEnabled"] === undefined)
     return false;
   return true;
 }
@@ -145,6 +170,7 @@ export function CompanyCreditOverdraftResponseDataFromJSONTyped(
   return {
     adminLimit: json["admin_limit"] == null ? undefined : json["admin_limit"],
     canChangeLimit: json["can_change_limit"],
+    canDisablePostpaid: json["can_disable_postpaid"],
     companyLimit:
       json["company_limit"] == null ? undefined : json["company_limit"],
     creditId: json["credit_id"],
@@ -155,12 +181,17 @@ export function CompanyCreditOverdraftResponseDataFromJSONTyped(
     maxLimit: json["max_limit"] == null ? undefined : json["max_limit"],
     overdraftLimit:
       json["overdraft_limit"] == null ? undefined : json["overdraft_limit"],
+    overdraftLimitWhenOn:
+      json["overdraft_limit_when_on"] == null
+        ? undefined
+        : json["overdraft_limit_when_on"],
     planDefaultLimit:
       json["plan_default_limit"] == null
         ? undefined
         : json["plan_default_limit"],
     planMaxLimit:
       json["plan_max_limit"] == null ? undefined : json["plan_max_limit"],
+    postpaidEnabled: json["postpaid_enabled"],
     postpaidRatePerUnit:
       json["postpaid_rate_per_unit"] == null
         ? undefined
@@ -189,6 +220,7 @@ export function CompanyCreditOverdraftResponseDataToJSONTyped(
   return {
     admin_limit: value["adminLimit"],
     can_change_limit: value["canChangeLimit"],
+    can_disable_postpaid: value["canDisablePostpaid"],
     company_limit: value["companyLimit"],
     credit_id: value["creditId"],
     currency: CurrencyToJSON(value["currency"]),
@@ -196,8 +228,10 @@ export function CompanyCreditOverdraftResponseDataToJSONTyped(
     limit_source: CreditOverdraftLimitSourceToJSON(value["limitSource"]),
     max_limit: value["maxLimit"],
     overdraft_limit: value["overdraftLimit"],
+    overdraft_limit_when_on: value["overdraftLimitWhenOn"],
     plan_default_limit: value["planDefaultLimit"],
     plan_max_limit: value["planMaxLimit"],
+    postpaid_enabled: value["postpaidEnabled"],
     postpaid_rate_per_unit: value["postpaidRatePerUnit"],
     postpaid_rate_per_unit_decimal: value["postpaidRatePerUnitDecimal"],
   };

@@ -20,11 +20,17 @@ import { mapValues } from "../runtime";
  */
 export interface UpdateCompanyCreditOverdraftRequestBody {
   /**
-   * How far the company's balance may go below zero, in credits. Can't be higher than max_limit when one is set.
+   * How far the company's balance may go below zero, in credits. Can't be higher than max_limit when one is set. Omit to leave it as it is.
    * @type {number}
    * @memberof UpdateCompanyCreditOverdraftRequestBody
    */
-  overdraftLimit: number;
+  overdraftLimit?: number | null;
+  /**
+   * Whether usage may continue past a zero balance, billed in arrears. False stops usage at zero; charges already accrued still invoice. False only when can_disable_postpaid is true; true is always accepted. Omit to leave it as it is.
+   * @type {boolean}
+   * @memberof UpdateCompanyCreditOverdraftRequestBody
+   */
+  postpaidEnabled?: boolean | null;
 }
 
 /**
@@ -33,8 +39,6 @@ export interface UpdateCompanyCreditOverdraftRequestBody {
 export function instanceOfUpdateCompanyCreditOverdraftRequestBody(
   value: object,
 ): value is UpdateCompanyCreditOverdraftRequestBody {
-  if (!("overdraftLimit" in value) || value["overdraftLimit"] === undefined)
-    return false;
   return true;
 }
 
@@ -52,7 +56,10 @@ export function UpdateCompanyCreditOverdraftRequestBodyFromJSONTyped(
     return json;
   }
   return {
-    overdraftLimit: json["overdraft_limit"],
+    overdraftLimit:
+      json["overdraft_limit"] == null ? undefined : json["overdraft_limit"],
+    postpaidEnabled:
+      json["postpaid_enabled"] == null ? undefined : json["postpaid_enabled"],
   };
 }
 
@@ -72,5 +79,6 @@ export function UpdateCompanyCreditOverdraftRequestBodyToJSONTyped(
 
   return {
     overdraft_limit: value["overdraftLimit"],
+    postpaid_enabled: value["postpaidEnabled"],
   };
 }
