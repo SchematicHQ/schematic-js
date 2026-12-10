@@ -53,6 +53,10 @@ export type CreditAutoTopup = CompanyCreditAutoTopupResponseData;
  * the period. Limits and `debt` are in credits; `postpaidRatePerUnit` prices
  * one of them, in `currency`'s minor unit.
  *
+ * * `postpaidEnabled` — false when the company or an admin turned billing in
+ *   arrears off: usage stops at zero and `overdraftLimit` is 0, while
+ *   `overdraftLimitWhenOn` keeps the limit that applies once it is back on.
+ *   `canDisablePostpaid` — the plan lets the company turn it off.
  * * `overdraftLimit` is the limit in force; `limitSource` says whether the
  *   plan's default, the company's own (`companyLimit`), an admin's cap
  *   (`adminLimit`) or the company's contract set it. An admin cap only ever
@@ -65,10 +69,18 @@ export type CreditAutoTopup = CompanyCreditAutoTopupResponseData;
  */
 export type CreditOverdraft = CompanyCreditOverdraftResponseData;
 
-/** A change to the company's own overdraft setting for one credit. */
+/**
+ * A change to the company's own overdraft setting for one credit. Send at least
+ * one field; an omitted one is left as it is.
+ */
 export interface CreditOverdraftUpdate {
   /** The limit, in credits. */
-  overdraftLimit: number;
+  overdraftLimit?: number;
+  /**
+   * Whether usage may continue past zero, billed in arrears. Turning it off
+   * needs `canDisablePostpaid`; charges already accrued still invoice.
+   */
+  postpaidEnabled?: boolean;
 }
 
 export type CreditGrant = CompanyCreditGrantResponseData;

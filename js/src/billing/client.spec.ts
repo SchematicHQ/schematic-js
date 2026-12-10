@@ -1237,15 +1237,18 @@ describe("company", () => {
               overdraft: {
                 admin_limit: 2000,
                 can_change_limit: true,
+                can_disable_postpaid: true,
                 company_limit: 8000,
                 credit_id: "bilcr_ai",
                 currency: "usd",
                 debt: 1240,
                 limit_source: "admin",
                 max_limit: 2000,
-                overdraft_limit: 2000,
+                overdraft_limit: 0,
+                overdraft_limit_when_on: 2000,
                 plan_default_limit: 5000,
                 plan_max_limit: 20000,
+                postpaid_enabled: false,
                 postpaid_rate_per_unit: 2,
                 postpaid_rate_per_unit_decimal: "2",
               },
@@ -1262,15 +1265,18 @@ describe("company", () => {
     expect(balance.overdraft).toEqual({
       adminLimit: 2000,
       canChangeLimit: true,
+      canDisablePostpaid: true,
       companyLimit: 8000,
       creditId: "bilcr_ai",
       currency: "usd",
       debt: 1240,
       limitSource: CreditOverdraftLimitSource.Admin,
       maxLimit: 2000,
-      overdraftLimit: 2000,
+      overdraftLimit: 0,
+      overdraftLimitWhenOn: 2000,
       planDefaultLimit: 5000,
       planMaxLimit: 20000,
+      postpaidEnabled: false,
       postpaidRatePerUnit: 2,
       postpaidRatePerUnitDecimal: "2",
     });
@@ -1302,6 +1308,24 @@ describe("company", () => {
       method: "PUT",
       body: { overdraft_limit: 2000 },
     });
+  });
+
+  it("turns billing in arrears off for a credit", async () => {
+    const { calls, fetchImpl } = fakeFetch(() => ({
+      body: { data: {}, params: {} },
+    }));
+    const client = new SchematicBillingClient({
+      session: { company: "comp_a", token: "t" },
+      fetch: fetchImpl,
+    });
+    await expect(
+      client.updateCreditOverdraft("bilcr_ai", { postpaidEnabled: false }),
+    ).resolves.toBeUndefined();
+    expect(calls[0]).toMatchObject({
+      method: "PUT",
+      body: { postpaid_enabled: false },
+    });
+    expect(calls[0].body).not.toHaveProperty("overdraft_limit");
   });
 
   it("resets a credit's overdraft limit to the plan's default", async () => {
