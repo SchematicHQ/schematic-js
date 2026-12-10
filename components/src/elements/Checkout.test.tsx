@@ -252,6 +252,7 @@ describe("Checkout", () => {
       externalId: "pm_new",
     });
     const actions = fakeActions({
+      savePaymentMethod: vi.fn(async () => undefined),
       setDefaultPaymentMethod: vi.fn(async () => undefined),
     });
     renderCheckout(
@@ -269,7 +270,8 @@ describe("Checkout", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("payment-method-form")).toBeNull(),
     );
-    expect(actions.setDefaultPaymentMethod).toHaveBeenCalledWith("pm_new");
+    expect(actions.savePaymentMethod).toHaveBeenCalledWith("pm_new");
+    expect(actions.setDefaultPaymentMethod).not.toHaveBeenCalled();
     expect(dialog()).toHaveTextContent("3184");
     await waitFor(() =>
       expect(

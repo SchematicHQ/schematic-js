@@ -267,6 +267,83 @@ describe("consumer settings vs. the stored design", () => {
   });
 });
 
+describe("updatePaymentMethod", () => {
+  const serveSave = () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(
+        "https://api.schematichq.com/checkout/paymentmethod/update",
+        async ({ request }) => {
+          bodies.push(await request.json());
+
+          return HttpResponse.json({
+            data: {
+              id: "pm_new",
+              external_id: "pm_ext_new",
+              customer_external_id: "cus_1",
+              payment_method_type: "card",
+              created_at: "2026-12-10T00:00:00Z",
+              updated_at: "2026-12-10T00:00:00Z",
+            },
+            params: {},
+          });
+        },
+      ),
+    );
+
+    return bodies;
+  };
+
+  const hydrated = async () => {
+    const rendered = renderHook(() => useEmbed(), {
+      wrapper: ({ children }) => (
+        <EmbedProvider apiKey="api_0">
+          <SchematicEmbed
+            id="comp_test"
+            accessToken="token_abc12345678901234567890123456"
+          />
+          {children}
+        </EmbedProvider>
+      ),
+    });
+    await waitFor(() => expect(rendered.result.current.data).toBeDefined());
+
+    return rendered;
+  };
+
+  test("saves without changing the default when told to", async () => {
+    const bodies = serveSave();
+    const { result } = await hydrated();
+    const before = result.current.data?.subscription?.paymentMethod?.id;
+
+    await act(async () => {
+      await result.current.updatePaymentMethod("pm_ext_new", {
+        makeDefault: false,
+      });
+    });
+
+    expect(bodies).toEqual([
+      { payment_method_id: "pm_ext_new", make_default: false },
+    ]);
+    expect(result.current.data?.subscription?.paymentMethod?.id).toBe(before);
+    expect(
+      result.current.data?.company?.paymentMethods.map((pm) => pm.id),
+    ).toContain("pm_new");
+  });
+
+  test("makes the method the default otherwise", async () => {
+    const bodies = serveSave();
+    const { result } = await hydrated();
+
+    await act(async () => {
+      await result.current.updatePaymentMethod("pm_ext_new");
+    });
+
+    expect(bodies).toEqual([{ payment_method_id: "pm_ext_new" }]);
+    expect(result.current.data?.subscription?.paymentMethod?.id).toBe("pm_new");
+  });
+});
+
 describe("a checkout that applied unpaid", () => {
   const accessToken = "token_abc12345678901234567890123456";
   const message = "Your card was declined.";

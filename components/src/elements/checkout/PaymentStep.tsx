@@ -113,7 +113,7 @@ function PaymentMethodSection({
   settings: PaymentMethodsCheckoutSettings;
   t: Translator;
 }) {
-  const { data: methods = [], setDefault } = usePaymentMethods();
+  const { data: methods = [], save } = usePaymentMethods();
   const derived = derivePaymentMethods(methods, { locale });
   const chosen =
     derived.rows.find((row) => row.externalId === cart.paymentMethodId) ?? null;
@@ -192,8 +192,9 @@ function PaymentMethodSection({
             onSaved={async (paymentMethodId) => {
               // Stripe holds the new card, but the company's list learns of
               // it only from this write; without it the card is not on file
-              // to show as the one this checkout pays with.
-              await setDefault(paymentMethodId);
+              // to show as the one this checkout pays with. The server makes
+              // it the default once this checkout is paid.
+              await save(paymentMethodId);
               dispatch({ type: "paymentMethod", paymentMethodId });
               setAdding(false);
             }}

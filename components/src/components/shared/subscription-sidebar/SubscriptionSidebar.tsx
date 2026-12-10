@@ -776,9 +776,12 @@ export const SubscriptionSidebar = forwardRef<
               );
               setIsLoading(false);
               if (!confirmed) {
+                const retry = checkoutResponseFromBackend.data.heldUntil
+                  ? t("Your plan has not changed. Try another payment method.")
+                  : t("Try another payment method.");
                 setError(
                   message
-                    ? `${message} ${t("Try another payment method.")}`
+                    ? `${message} ${retry}`
                     : t(
                         "Error processing payment. Please try a different payment method.",
                       ),

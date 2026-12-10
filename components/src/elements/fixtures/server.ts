@@ -61,6 +61,7 @@ export interface FakeServerOptions {
   refuse?: Pick<CheckoutProblem, "code" | "message">[];
   /** Answer the finalize with a payment the customer must confirm. */
   confirmSecret?: string;
+  heldUntil?: string;
   paymentFailure?: { message: string; invoiceUrl?: string };
   /** In place of `priceSelections`. */
   price?: (wire: WireSelections, catalog: Catalog, company: Company) => Priced;
@@ -379,6 +380,9 @@ export function fakeBillingServer(options: FakeServerOptions): {
             created_at: "2026-09-28T12:00:00Z",
             currency: snapshot?.currency ?? "usd",
             customer_external_id: "cus_1",
+            ...(options.heldUntil !== undefined && {
+              held_until: options.heldUntil,
+            }),
             id: "bilsub_1",
             interval: "month",
             ...(options.paymentFailure !== undefined && {
@@ -407,24 +411,27 @@ export function fakeBillingServer(options: FakeServerOptions): {
         });
       case "POST /checkout/paymentmethod/update": {
         // The card the form just saved joins the methods on file, as the
-        // provider's does, and becomes the default.
+        // provider's does, and becomes the default unless told not to.
         const externalId = String(body.payment_method_id);
+        const makeDefault = body.make_default !== false;
         const known = state.paymentMethods.find(
           (m) => m.externalId === externalId,
         );
-        state.paymentMethods = state.paymentMethods.map((m) => ({
-          ...m,
-          isDefault: false,
-        }));
+        if (makeDefault) {
+          state.paymentMethods = state.paymentMethods.map((m) => ({
+            ...m,
+            isDefault: false,
+          }));
+        }
         const saved =
           known === undefined
             ? cardPaymentMethod({
                 cardLast4: "4242",
                 externalId,
                 id: `pm_${externalId}`,
-                isDefault: true,
+                isDefault: makeDefault,
               })
-            : { ...known, isDefault: true };
+            : { ...known, isDefault: makeDefault || known.isDefault };
         state.paymentMethods = [
           ...state.paymentMethods.filter((m) => m.id !== saved.id),
           saved,
