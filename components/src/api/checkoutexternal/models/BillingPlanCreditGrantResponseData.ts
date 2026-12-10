@@ -362,6 +362,12 @@ export interface BillingPlanCreditGrantResponseData {
    */
   postpaidRatePerUnitDecimal?: string | null;
   /**
+   * Whether companies on this plan may turn billing in arrears off for this credit, which stops their usage at a zero balance. An admin can also turn it off or back on for one company, and the company can change it again.
+   * @type {boolean}
+   * @memberof BillingPlanCreditGrantResponseData
+   */
+  postpaidUserControlled: boolean;
+  /**
    * The Stripe price a billed grant bills through. Minted when the plan version is published.
    * @type {BillingPriceResponseData}
    * @memberof BillingPlanCreditGrantResponseData
@@ -477,6 +483,11 @@ export function instanceOfBillingPlanCreditGrantResponseData(
   if (!("planId" in value) || value["planId"] === undefined) return false;
   if (!("planName" in value) || value["planName"] === undefined) return false;
   if (!("postpaidEnabled" in value) || value["postpaidEnabled"] === undefined)
+    return false;
+  if (
+    !("postpaidUserControlled" in value) ||
+    value["postpaidUserControlled"] === undefined
+  )
     return false;
   if (!("priceTiers" in value) || value["priceTiers"] === undefined)
     return false;
@@ -602,6 +613,7 @@ export function BillingPlanCreditGrantResponseDataFromJSONTyped(
       json["postpaid_rate_per_unit_decimal"] == null
         ? undefined
         : json["postpaid_rate_per_unit_decimal"],
+    postpaidUserControlled: json["postpaid_user_controlled"],
     price:
       json["price"] == null
         ? undefined
@@ -697,6 +709,7 @@ export function BillingPlanCreditGrantResponseDataToJSONTyped(
     postpaid_enabled: value["postpaidEnabled"],
     postpaid_rate_per_unit: value["postpaidRatePerUnit"],
     postpaid_rate_per_unit_decimal: value["postpaidRatePerUnitDecimal"],
+    postpaid_user_controlled: value["postpaidUserControlled"],
     price: BillingPriceResponseDataToJSON(value["price"]),
     price_tiers: (value["priceTiers"] as Array<any>).map(
       BillingPlanCreditGrantPriceTierResponseDataToJSON,

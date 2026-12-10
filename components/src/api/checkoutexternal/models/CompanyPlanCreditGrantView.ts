@@ -227,6 +227,12 @@ export interface CompanyPlanCreditGrantView {
   billingCreditPostpaidRatePerUnitDecimal?: string | null;
   /**
    *
+   * @type {boolean}
+   * @memberof CompanyPlanCreditGrantView
+   */
+  billingCreditPostpaidUserControlled: boolean;
+  /**
+   *
    * @type {BillingPlanCreditGrantBillingMode}
    * @memberof CompanyPlanCreditGrantView
    */
@@ -443,6 +449,11 @@ export function instanceOfCompanyPlanCreditGrantView(
     value["billingCreditPostpaidEnabled"] === undefined
   )
     return false;
+  if (
+    !("billingCreditPostpaidUserControlled" in value) ||
+    value["billingCreditPostpaidUserControlled"] === undefined
+  )
+    return false;
   if (!("billingMode" in value) || value["billingMode"] === undefined)
     return false;
   if (
@@ -557,6 +568,8 @@ export function CompanyPlanCreditGrantViewFromJSONTyped(
       json["billing_credit_postpaid_rate_per_unit_decimal"] == null
         ? undefined
         : json["billing_credit_postpaid_rate_per_unit_decimal"],
+    billingCreditPostpaidUserControlled:
+      json["billing_credit_postpaid_user_controlled"],
     billingMode: BillingPlanCreditGrantBillingModeFromJSON(
       json["billing_mode"],
     ),
@@ -681,6 +694,8 @@ export function CompanyPlanCreditGrantViewToJSONTyped(
       value["billingCreditPostpaidRatePerUnit"],
     billing_credit_postpaid_rate_per_unit_decimal:
       value["billingCreditPostpaidRatePerUnitDecimal"],
+    billing_credit_postpaid_user_controlled:
+      value["billingCreditPostpaidUserControlled"],
     billing_mode: BillingPlanCreditGrantBillingModeToJSON(value["billingMode"]),
     billing_product_price_id: value["billingProductPriceId"],
     company_auto_topup_amount: value["companyAutoTopupAmount"],
