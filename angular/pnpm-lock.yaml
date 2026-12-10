@@ -20,8 +20,8 @@ importers:
   .:
     dependencies:
       '@schematichq/schematic-js':
-        specifier: ^1.21.0
-        version: 1.21.0
+        specifier: ^1.22.1
+        version: 1.22.1
     devDependencies:
       '@angular/compiler':
         specifier: ^22.3.2
@@ -733,11 +733,14 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
 
-  '@schematichq/schematic-js@1.21.0':
-    resolution: {integrity: sha512-wfJ2linra2Ps/QPoHcnlWiDVV2Pn1Bs6n9J6s/HCzmGs0AssWVBhwLbPmzr9kk1DZhcchNb7PjwB1jUOgui2BQ==}
+  '@schematichq/schematic-js@1.22.1':
+    resolution: {integrity: sha512-VVotp0hpxeryn33oqDZBVSPux4r8szC+yo02cbxP5T5UpsSbi2NGXxbzS4A81ruHfXUnm0YW1Ohb8dWcJacfxg==}
 
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
@@ -2996,9 +2999,11 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
+  '@rolldown/pluginutils@1.1.2': {}
+
   '@rtsao/scc@1.1.0': {}
 
-  '@schematichq/schematic-js@1.21.0':
+  '@schematichq/schematic-js@1.22.1':
     dependencies:
       cross-fetch: 4.1.0
       uuid: 14.0.3
@@ -4384,7 +4389,7 @@ snapshots:
   rolldown@1.2.19:
     dependencies:
       '@oxc-project/types': 0.156.0
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
     optionalDependencies:
       '@rolldown/binding-android-arm-eabi': 1.2.19
       '@rolldown/binding-android-arm64': 1.2.19
