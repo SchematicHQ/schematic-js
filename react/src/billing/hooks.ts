@@ -190,6 +190,12 @@ export interface PaymentMethodsHandle extends ResourceHandle<PaymentMethod[]> {
    * await it or read it, whichever the component does.
    */
   setDefault: (externalId: string) => Promise<void>;
+  /**
+   * Saves `externalId` to the company's methods and leaves the default as it
+   * was, for a card a checkout is about to pay with: it becomes the default
+   * once that checkout completes. Rejects as `setDefault` does.
+   */
+  save: (externalId: string) => Promise<void>;
   /** Removes payment method `id`; `data` reloads once it has. Rejects as `setDefault` does. */
   remove: (id: string) => Promise<void>;
   /** A write is in flight. Distinct from `isPending`, which is the list loading. */
@@ -259,6 +265,11 @@ export function usePaymentMethods(): PaymentMethodsHandle {
       run(() => actionsOf(source).setDefaultPaymentMethod(externalId)),
     [run, source],
   );
+  const save = useCallback(
+    (externalId: string) =>
+      run(() => actionsOf(source).savePaymentMethod(externalId)),
+    [run, source],
+  );
   const remove = useCallback(
     (id: string) => run(() => actionsOf(source).removePaymentMethod(id)),
     [run, source],
@@ -268,11 +279,12 @@ export function usePaymentMethods(): PaymentMethodsHandle {
     () => ({
       ...handle,
       setDefault,
+      save,
       remove,
       isMutating,
       mutationError,
     }),
-    [handle, isMutating, mutationError, remove, setDefault],
+    [handle, isMutating, mutationError, remove, save, setDefault],
   );
 }
 

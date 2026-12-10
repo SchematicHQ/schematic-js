@@ -136,6 +136,12 @@ export interface CheckoutResponseData {
   expiredAt?: Date | null;
   /**
    *
+   * @type {Date}
+   * @memberof CheckoutResponseData
+   */
+  heldUntil?: Date | null;
+  /**
+   *
    * @type {string}
    * @memberof CheckoutResponseData
    */
@@ -330,6 +336,8 @@ export function CheckoutResponseDataFromJSONTyped(
         : json["default_payment_method_id"],
     expiredAt:
       json["expired_at"] == null ? undefined : new Date(json["expired_at"]),
+    heldUntil:
+      json["held_until"] == null ? undefined : new Date(json["held_until"]),
     hostedPaymentUrl:
       json["hosted_payment_url"] == null
         ? undefined
@@ -411,6 +419,10 @@ export function CheckoutResponseDataToJSONTyped(
       value["expiredAt"] == null
         ? undefined
         : (value["expiredAt"] as any).toISOString(),
+    held_until:
+      value["heldUntil"] == null
+        ? undefined
+        : (value["heldUntil"] as any).toISOString(),
     hosted_payment_url: value["hostedPaymentUrl"],
     id: value["id"],
     interval: value["interval"],

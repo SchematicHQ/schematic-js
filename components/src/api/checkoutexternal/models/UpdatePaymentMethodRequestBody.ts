@@ -20,6 +20,12 @@ import { mapValues } from "../runtime";
  */
 export interface UpdatePaymentMethodRequestBody {
   /**
+   * Make the method the default the company's charges use. Default true. When false the method is saved and the default is left as it was.
+   * @type {boolean}
+   * @memberof UpdatePaymentMethodRequestBody
+   */
+  makeDefault?: boolean | null;
+  /**
    *
    * @type {string}
    * @memberof UpdatePaymentMethodRequestBody
@@ -52,6 +58,8 @@ export function UpdatePaymentMethodRequestBodyFromJSONTyped(
     return json;
   }
   return {
+    makeDefault:
+      json["make_default"] == null ? undefined : json["make_default"],
     paymentMethodId: json["payment_method_id"],
   };
 }
@@ -71,6 +79,7 @@ export function UpdatePaymentMethodRequestBodyToJSONTyped(
   }
 
   return {
+    make_default: value["makeDefault"],
     payment_method_id: value["paymentMethodId"],
   };
 }

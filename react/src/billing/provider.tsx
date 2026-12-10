@@ -197,6 +197,7 @@ export function BillingProvider({
       actions: {
         setDefaultPaymentMethod: (externalId) =>
           store.setDefaultPaymentMethod(externalId),
+        savePaymentMethod: (externalId) => store.savePaymentMethod(externalId),
         removePaymentMethod: (id) => store.removePaymentMethod(id),
         createSetupIntent: () => store.createSetupIntent(),
         fetchInvoiceLink: (id) => store.fetchInvoiceLink(id),

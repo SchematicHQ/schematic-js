@@ -1536,7 +1536,7 @@ export class CheckoutexternalApi extends runtime.BaseAPI {
   }
 
   /**
-   * Makes a method on file the one the company\'s charges use. The body\'s `payment_method_id` is the provider\'s id of the method, the `external_id` the list returns; `usePaymentMethods().setDefault` calls this and reloads the list. A card saved during a checkout joins the methods on file and becomes the default the same way.
+   * Makes a method on file the one the company\'s charges use. The body\'s `payment_method_id` is the provider\'s id of the method, the `external_id` the list returns; `usePaymentMethods().setDefault` calls this and reloads the list. A card saved during a checkout joins the methods on file and becomes the default the same way. Send `make_default: false` to save a method without changing the default: it becomes the default once a checkout paid with it completes.
    * Make a payment method the default
    */
   async updatePaymentMethodRaw(
@@ -1581,7 +1581,7 @@ export class CheckoutexternalApi extends runtime.BaseAPI {
   }
 
   /**
-   * Makes a method on file the one the company\'s charges use. The body\'s `payment_method_id` is the provider\'s id of the method, the `external_id` the list returns; `usePaymentMethods().setDefault` calls this and reloads the list. A card saved during a checkout joins the methods on file and becomes the default the same way.
+   * Makes a method on file the one the company\'s charges use. The body\'s `payment_method_id` is the provider\'s id of the method, the `external_id` the list returns; `usePaymentMethods().setDefault` calls this and reloads the list. A card saved during a checkout joins the methods on file and becomes the default the same way. Send `make_default: false` to save a method without changing the default: it becomes the default once a checkout paid with it completes.
    * Make a payment method the default
    */
   async updatePaymentMethod(

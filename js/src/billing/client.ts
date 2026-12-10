@@ -145,8 +145,16 @@ export interface BillingClient {
   fetchPaymentMethods(): Promise<PaymentMethod[]>;
   /** What a provider's card form is mounted with to add a method. */
   createSetupIntent(): Promise<SetupIntent>;
-  /** Makes the method the default, by the provider's id (`externalId`). */
-  updatePaymentMethod(externalId: string): Promise<void>;
+  /**
+   * Saves the method to the company, by the provider's id (`externalId`),
+   * and makes it the default. With `makeDefault: false` it is saved and the
+   * default left as it was; it becomes the default once a checkout paid
+   * with it completes.
+   */
+  updatePaymentMethod(
+    externalId: string,
+    options?: { makeDefault?: boolean },
+  ): Promise<void>;
   /** Removes the method, by Schematic's id (`id`). */
   deletePaymentMethod(id: string): Promise<void>;
   /**
@@ -420,13 +428,21 @@ export class SchematicBillingClient implements BillingClient {
     });
   }
 
-  updatePaymentMethod(externalId: string): Promise<void> {
+  updatePaymentMethod(
+    externalId: string,
+    options: { makeDefault?: boolean } = {},
+  ): Promise<void> {
     // The body is the method as the provider reports it, which the caller
     // already has from the list; nothing to decode.
     return this.session
       .request("/checkout/paymentmethod/update", {
         method: "POST",
-        body: { payment_method_id: externalId },
+        body: {
+          payment_method_id: externalId,
+          ...(options.makeDefault !== undefined && {
+            make_default: options.makeDefault,
+          }),
+        },
       })
       .then(() => undefined);
   }
