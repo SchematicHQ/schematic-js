@@ -3,7 +3,12 @@ import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useEmbed } from "../../../hooks";
-import { CheckoutDialog, PaymentDialog, UnsubscribeDialog } from "../../shared";
+import {
+  CheckoutDialog,
+  PaymentDialog,
+  PaymentFailureDialog,
+  UnsubscribeDialog,
+} from "../../shared";
 import { Badge } from "../../ui/badge";
 import { RenderLayout } from "../RenderLayout";
 
@@ -18,7 +23,8 @@ export const Viewport = forwardRef<HTMLDivElement | null, ViewportProps>(
     portal = portal || document.body;
     const portalRef = useRef(portal);
 
-    const { data, layout, settings } = useEmbed();
+    const { data, isPending, layout, paymentFailure, settings, stale } =
+      useEmbed();
 
     const [top, setTop] = useState(0);
 
@@ -37,6 +43,15 @@ export const Viewport = forwardRef<HTMLDivElement | null, ViewportProps>(
         window.removeEventListener("scroll", setModalY);
       };
     }, []);
+
+    // The embed unmounts this tree while it re-fetches after a checkout, so
+    // a dialog opened before the new data lands would close and open again.
+    const showPaymentFailure =
+      layout === "portal" &&
+      !stale &&
+      !isPending &&
+      !!paymentFailure &&
+      !paymentFailure.acknowledged;
 
     const isBadgeVisible =
       !data?.capabilities?.badgeVisibility ||
@@ -57,6 +72,9 @@ export const Viewport = forwardRef<HTMLDivElement | null, ViewportProps>(
 
         {layout === "payment" &&
           createPortal(<PaymentDialog top={top} />, portal)}
+
+        {showPaymentFailure &&
+          createPortal(<PaymentFailureDialog top={top} />, portal)}
       </>
     );
   },

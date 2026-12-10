@@ -3,7 +3,7 @@ import merge from "lodash/merge";
 import {
   CheckoutBundlePurchaseBehavior,
   ProrationBehavior,
-  type BillingSubscriptionResponseData,
+  type CheckoutResponseData,
   type DeleteResponse,
   type PaymentMethodResponseData,
 } from "../api/checkoutexternal";
@@ -46,7 +46,7 @@ type EmbedAction =
       type: "HYDRATE_EXTERNAL";
       data: HydrateDataWithCompanyContext;
     }
-  | { type: "CHECKOUT"; data: BillingSubscriptionResponseData }
+  | { type: "CHECKOUT"; data: CheckoutResponseData }
   | { type: "UNSUBSCRIBE"; data: DeleteResponse }
   | { type: "UPDATE_PAYMENT_METHOD"; paymentMethod: PaymentMethodResponseData }
   | { type: "DELETE_PAYMENT_METHOD"; paymentMethodId: string }
@@ -64,6 +64,7 @@ type EmbedAction =
   | { type: "SET_CHECKOUT_STATE"; state: CheckoutState }
   | { type: "SET_PLANID_BYPASS"; config: string | BypassConfig }
   | { type: "CLEAR_CHECKOUT_STATE" }
+  | { type: "ACKNOWLEDGE_PAYMENT_FAILURE" }
   | { type: "SET_CURRENCY_FILTER"; currencyFilter?: string[] }
   | { type: "SET_CHECKOUT_PREFILL"; checkoutPrefill?: CheckoutPrefill };
 
@@ -153,13 +154,31 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
       };
     }
 
-    case "CHECKOUT":
+    case "CHECKOUT": {
+      dispatchPlanChangedEvent(action.data);
+
+      const failure = action.data.paymentFailure;
+
+      return {
+        ...state,
+        stale: true,
+        paymentFailure: failure
+          ? {
+              message: failure.message,
+              invoiceUrl: failure.invoiceUrl ?? undefined,
+              acknowledged: false,
+            }
+          : undefined,
+      };
+    }
+
     case "UNSUBSCRIBE": {
       dispatchPlanChangedEvent(action.data);
 
       return {
         ...state,
         stale: true,
+        paymentFailure: undefined,
       };
     }
 
@@ -284,6 +303,7 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
       return {
         ...state,
         layout: action.layout,
+        ...(action.layout === "checkout" && { paymentFailure: undefined }),
       };
     }
 
@@ -292,6 +312,7 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
         ...state,
         layout: "checkout",
         checkoutState: { ...action.state },
+        paymentFailure: undefined,
       };
     }
 
@@ -342,6 +363,7 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
       return {
         ...state,
         layout: "checkout",
+        paymentFailure: undefined,
         checkoutState: {
           ...(config.planId && { planId: config.planId }),
           ...(config.period && { period: config.period }),
@@ -377,6 +399,16 @@ export const reducer = (state: EmbedState, action: EmbedAction): EmbedState => {
       return {
         ...state,
         checkoutState: undefined,
+      };
+    }
+
+    case "ACKNOWLEDGE_PAYMENT_FAILURE": {
+      return {
+        ...state,
+        paymentFailure: state.paymentFailure && {
+          ...state.paymentFailure,
+          acknowledged: true,
+        },
       };
     }
 

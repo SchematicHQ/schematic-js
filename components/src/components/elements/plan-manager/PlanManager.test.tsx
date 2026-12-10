@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   planPrice: 5000,
   addOns: [] as unknown[],
   billingSubscription: undefined as unknown,
+  paymentFailure: undefined as unknown,
 }));
 
 vi.mock("../../../hooks", async (importOriginal) => {
@@ -40,6 +41,7 @@ vi.mock("../../../hooks", async (importOriginal) => {
         capabilities: { checkout: false },
         displaySettings: { showCredits: true },
       },
+      paymentFailure: state.paymentFailure,
       settings: defaultSettings,
       setCheckoutState: vi.fn(),
       setLayout: vi.fn(),
@@ -100,6 +102,7 @@ beforeEach(() => {
   state.planPrice = 5000;
   state.addOns = [];
   state.billingSubscription = undefined;
+  state.paymentFailure = undefined;
 });
 
 /** A subscription whose recurring product bills on the given interval. */
@@ -414,5 +417,56 @@ describe("`PlanManager` auto top-up section", () => {
     const section = sectionFor("Top-ups");
     expect(within(section).getAllByText(/^\d+ credits$/)).toHaveLength(1);
     expect(within(section).getByText("(3)")).toBeInTheDocument();
+  });
+});
+
+describe("`PlanManager` payment failure notice", () => {
+  const notice =
+    "Your plan has changed, but the payment failed: Your card was declined.";
+
+  test("says the payment failed and links to the invoice", () => {
+    state.paymentFailure = {
+      message: "Your card was declined.",
+      invoiceUrl: "https://invoice.example/in_1",
+      acknowledged: false,
+    };
+
+    render(<PlanManager />);
+
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByText("Pay invoice")).toHaveAttribute(
+      "href",
+      "https://invoice.example/in_1",
+    );
+  });
+
+  test("stays after the dialog was closed", () => {
+    state.paymentFailure = {
+      message: "Your card was declined.",
+      invoiceUrl: "https://invoice.example/in_1",
+      acknowledged: true,
+    };
+
+    render(<PlanManager />);
+
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
+  test("leaves the link out without an invoice URL", () => {
+    state.paymentFailure = {
+      message: "Your card was declined.",
+      acknowledged: false,
+    };
+
+    render(<PlanManager />);
+
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.queryByText("Pay invoice")).not.toBeInTheDocument();
+  });
+
+  test("is absent when no payment failed", () => {
+    render(<PlanManager />);
+
+    expect(screen.queryByText("Payment failed")).not.toBeInTheDocument();
   });
 });

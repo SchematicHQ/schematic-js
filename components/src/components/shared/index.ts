@@ -7,6 +7,7 @@ export * from "./expand-list-toggle";
 export * from "./hard-limit-tooltip";
 export * from "./invalid-currency-notice";
 export * from "./payment-dialog";
+export * from "./payment-failure-dialog";
 export * from "./payment-form";
 export * from "./period-toggle";
 export * from "./plan-credit-text";

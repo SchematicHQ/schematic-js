@@ -59,6 +59,7 @@ const en = {
   "Choose bundle": "Choose bundle",
   "Choose plan": "Choose plan",
   "Choose your base plan": "Choose your base plan",
+  "Close": "Close",
   "Credit Auto Top-up": "{{unit}} Auto Top-up",
   "Credit bundles": "Credit bundles",
   "Credits": "Credits",
@@ -140,8 +141,10 @@ const en = {
   "Error saving custom field values. Please try again.":
     "Error saving custom field values. Please try again.",
   "Pay and close": "Pay and close",
+  "Pay invoice": "Pay invoice",
   "Pay now": "Pay now",
   "Payment Details": "Payment Details",
+  "Payment failed": "Payment failed",
   "Payment due": "Payment due {{date}}",
   "Plan selected": "Plan selected",
   "Please accept the agreement to continue.":
@@ -195,6 +198,8 @@ const en = {
   "Try another payment method.": "Try another payment method.",
   "Your plan has not changed. Try another payment method.":
     "Your plan has not changed. Try another payment method.",
+  "Your plan has changed, but the payment failed":
+    "Your plan has changed, but the payment failed: {{message}}",
   "Show details": "Show details",
   "Start trial": "Start trial",
   "Start X day trial": "Start {{days}} day trial",
