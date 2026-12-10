@@ -2031,6 +2031,31 @@ describe("usePaymentMethods", () => {
     });
   });
 
+  it_(
+    "save writes without making the method the default and reloads the list",
+    async () => {
+      let rows = [card("1", true)];
+      const client = fakeClient({
+        fetchPaymentMethods: vi.fn(async () => rows),
+        updatePaymentMethod: vi.fn(async () => {
+          rows = [...rows, card("2")];
+        }),
+      });
+      const { result } = renderHook(() => usePaymentMethods(), {
+        wrapper: wrap(client),
+      });
+      await flush();
+
+      await act(() => result.current.save("pm_2"));
+      expect(client.updatePaymentMethod).toHaveBeenCalledWith("pm_2", {
+        makeDefault: false,
+      });
+      expect(client.fetchPaymentMethods).toHaveBeenCalledTimes(2);
+      expect(result.current.data?.map((m) => m.id)).toEqual(["1", "2"]);
+      expect(result.current.data?.find((m) => m.isDefault)?.id).toBe("1");
+    },
+  );
+
   it_("remove writes through the client and reloads the list", async () => {
     let rows = [card("1", true), card("2")];
     const client = fakeClient({

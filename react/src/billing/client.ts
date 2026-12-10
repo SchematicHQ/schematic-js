@@ -635,6 +635,16 @@ export class BillingStore {
     await this._reloadPaymentMethods();
   }
 
+  /**
+   * Saves the payment method `externalId` to the company without making it
+   * the default, then reloads the list. Rejects as `setDefaultPaymentMethod`
+   * does.
+   */
+  async savePaymentMethod(externalId: string): Promise<void> {
+    await this._client.updatePaymentMethod(externalId, { makeDefault: false });
+    await this._reloadPaymentMethods();
+  }
+
   /** Removes the payment method `id`, then reloads the list. Rejects as `setDefaultPaymentMethod` does. */
   async removePaymentMethod(id: string): Promise<void> {
     await this._client.deletePaymentMethod(id);

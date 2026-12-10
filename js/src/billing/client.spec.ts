@@ -422,7 +422,26 @@ describe("SchematicBillingClient", () => {
       method: "POST",
       body: { payment_method_id: "pm_stripe_1" },
     });
+    expect(calls[0].body).not.toHaveProperty("make_default");
     expect(calls[0].headers["Content-Type"]).toBe("application/json");
+  });
+
+  it("saves a method without making it the default", async () => {
+    const { calls, fetchImpl } = fakeFetch(() => ({
+      status: 201,
+      body: { data: { id: "pm_stripe_1" }, params: {} },
+    }));
+    const client = new SchematicBillingClient({
+      session: { company: "comp_a", token: "t" },
+      fetch: fetchImpl,
+    });
+    await expect(
+      client.updatePaymentMethod("pm_stripe_1", { makeDefault: false }),
+    ).resolves.toBeUndefined();
+    expect(calls[0].body).toEqual({
+      payment_method_id: "pm_stripe_1",
+      make_default: false,
+    });
   });
 
   it("removes a method by Schematic's id", async () => {

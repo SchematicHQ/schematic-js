@@ -145,7 +145,14 @@ export type BillingProviderClient = Pick<
   | "cancelSubscription"
   | "fetchTaxIds"
   | "updateTaxId"
-> &
+> & {
+  // schematic-js 1.22.1 types this with one argument. Drop the member once
+  // the dependency is on a release whose `updatePaymentMethod` takes options.
+  updatePaymentMethod(
+    externalId: string,
+    options?: { makeDefault?: boolean },
+  ): Promise<void>;
+} &
   // Optional, so a host's client written before the public catalog still
   // satisfies this; without them, a reader with no session gets nothing.
   // `fetchInvoiceLink` likewise: without it, an invoice opens at the URL

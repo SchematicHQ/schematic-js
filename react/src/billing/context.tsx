@@ -38,6 +38,8 @@ export type CatalogSource = CatalogView["source"];
 export interface BillingActions {
   /** Makes `externalId` the default payment method and reloads the list. */
   setDefaultPaymentMethod(externalId: string): Promise<void>;
+  /** Saves `externalId` without making it the default and reloads the list. */
+  savePaymentMethod(externalId: string): Promise<void>;
   /** Removes payment method `id` and reloads the list. */
   removePaymentMethod(id: string): Promise<void>;
   /** Mints a new setup intent every call; nothing is cached. */
@@ -152,6 +154,7 @@ export const BILLING_ACTION_UNAVAILABLE_MESSAGE = (
 
 const ACTION_NAMES: readonly (keyof BillingActions)[] = [
   "setDefaultPaymentMethod",
+  "savePaymentMethod",
   "removePaymentMethod",
   "createSetupIntent",
   "fetchInvoiceLink",
