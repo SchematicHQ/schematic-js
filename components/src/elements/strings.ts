@@ -471,6 +471,8 @@ export type ElementStrings = {
   checkoutFinalizing: string;
   checkoutFinalizeError: string;
   checkoutPaymentFailed: string;
+  checkoutUnpaid: string;
+  checkoutPayInvoice: string;
 };
 
 export type StringKey = keyof ElementStrings;
@@ -1021,6 +1023,8 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   checkoutFinalizing: "Processing",
   checkoutFinalizeError: "There was a problem completing checkout.",
   checkoutPaymentFailed: "The payment was not completed: {{message}}",
+  checkoutUnpaid: "Your plan has changed, but the payment failed: {{message}}",
+  checkoutPayInvoice: "Pay invoice",
 };
 
 /**

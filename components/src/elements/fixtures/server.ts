@@ -61,6 +61,8 @@ export interface FakeServerOptions {
   refuse?: Pick<CheckoutProblem, "code" | "message">[];
   /** Answer the finalize with a payment the customer must confirm. */
   confirmSecret?: string;
+  /** Answer the finalize with a change that applied and a charge that failed. */
+  paymentFailure?: { message: string; invoiceUrl?: string };
   /** In place of `priceSelections`. */
   price?: (wire: WireSelections, catalog: Catalog, company: Company) => Priced;
   /** Every answer waits this long, so a pending state can be seen. */
@@ -380,10 +382,17 @@ export function fakeBillingServer(options: FakeServerOptions): {
             customer_external_id: "cus_1",
             id: "bilsub_1",
             interval: "month",
+            ...(options.paymentFailure !== undefined && {
+              payment_failure: {
+                invoice_url: options.paymentFailure.invoiceUrl ?? null,
+                message: options.paymentFailure.message,
+              },
+            }),
             period_end: 1790000000,
             period_start: 1787000000,
             provider_type: "stripe",
-            status: "active",
+            status:
+              options.paymentFailure === undefined ? "active" : "past_due",
             subscription_external_id: "sub_1",
             total_price: snapshot?.totalPerBillingPeriod ?? 0,
           },

@@ -300,7 +300,11 @@ function CheckoutFlow({
     secret: string;
     paymentMethodId: string | undefined;
   } | null>(null);
-  const confirming = pendingConfirmation !== null;
+  const [unpaid, setUnpaid] = useState<{
+    message: string;
+    invoiceUrl: string | undefined;
+  } | null>(null);
+  const completed = pendingConfirmation !== null || unpaid !== null;
 
   // A plan chosen after the period may not be sold on it.
   useEffect(() => {
@@ -323,9 +327,9 @@ function CheckoutFlow({
   // the round trip.
   useEffect(() => {
     const next = JSON.parse(selectionsKey) as CheckoutSelections | null;
-    // Not while a charge waits on its confirmation: the checkout is closed,
-    // and a write would open another beside it.
-    if (next === null || confirming) {
+    // Not once the checkout is completed on the server, paid or not: a
+    // write would open another beside it.
+    if (next === null || completed) {
       return;
     }
     const timer = setTimeout(() => {
@@ -336,7 +340,7 @@ function CheckoutFlow({
       );
     }, CHECKOUT_PRICE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [confirming, selectionsKey, setSelections]);
+  }, [completed, selectionsKey, setSelections]);
 
   const isPricing =
     checkout.isPricing ||
@@ -440,7 +444,20 @@ function CheckoutFlow({
       }
       setPendingConfirmation(null);
       onComplete?.(charged);
-      onOpenChange(false);
+      // A payment the customer just confirmed went through, whatever the
+      // finalize said of the first attempt.
+      const failure =
+        secret === undefined || secret === ""
+          ? charged.paymentFailure
+          : undefined;
+      if (failure === undefined) {
+        onOpenChange(false);
+      } else {
+        setUnpaid({
+          message: failure.message,
+          invoiceUrl: failure.invoiceUrl ?? undefined,
+        });
+      }
     } catch (error) {
       const refused = checkoutProblemsOf(error);
       if (refused !== undefined) {
@@ -497,6 +514,39 @@ function CheckoutFlow({
     setLastDueNow(snapshotDueNow);
   }
   const dueNow = snapshotDueNow ?? lastDueNow ?? 0;
+
+  if (unpaid !== null) {
+    return (
+      <div
+        className="schematic-checkout__unpaid"
+        data-testid="schematic-checkout-unpaid"
+      >
+        <p className="schematic-notice schematic-notice--warning" role="alert">
+          {t("checkoutUnpaid", { message: unpaid.message })}
+        </p>
+        <div className="schematic-checkout__unpaid-actions">
+          {unpaid.invoiceUrl !== undefined && (
+            <a
+              className="schematic-cta schematic-checkout__pay-invoice"
+              href={unpaid.invoiceUrl}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {t("checkoutPayInvoice")}
+            </a>
+          )}
+          <button
+            className="schematic-cta schematic-cta--outline"
+            data-testid="schematic-checkout-unpaid-close"
+            type="button"
+            onClick={() => onOpenChange(false)}
+          >
+            {t("checkoutClose")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const action =
     next === undefined ? (
