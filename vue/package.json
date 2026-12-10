@@ -31,7 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@microsoft/api-extractor": "^7.60.2",
-    "@schematichq/schematic-js": "^1.21.0",
+    "@schematichq/schematic-js": "^1.22.1",
     "@testing-library/dom": "^10.4.2",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
