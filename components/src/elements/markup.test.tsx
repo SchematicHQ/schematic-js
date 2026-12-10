@@ -768,12 +768,14 @@ async function renderCheckout(
   checkout = checkoutDraft(),
   props: Partial<React.ComponentProps<typeof Checkout>> = {},
   data: Partial<BillingData> = {},
+  actions: React.ComponentProps<typeof BillingDataProvider>["actions"] = {},
 ) {
   const starter = contractStarter;
   const { container } = render(
     <BillingDataProvider
       actions={{
         createCheckout: vi.fn(async () => ({ checkout })),
+        ...actions,
       }}
       data={{
         catalog: catalog({ plans: [starter, contractPro] }),
@@ -1134,6 +1136,47 @@ describe("Checkout markup contract", () => {
       "schematic-payment-methods__label",
       "schematic-payment-methods__last4",
       "schematic-payment-methods__method",
+    ]);
+  });
+
+  test("a change that applied unpaid", async () => {
+    const root = await renderCheckout(
+      "payment",
+      undefined,
+      checkoutDraft(),
+      {},
+      {},
+      {
+        finalizeCheckout: vi.fn(async () => ({
+          paymentFailure: {
+            invoiceUrl: "https://invoice.test/in_1",
+            message: "Your card was declined.",
+          },
+        })) as never,
+      },
+    );
+    const pay = screen.getByTestId("schematic-checkout-finalize");
+    await waitFor(() => expect(pay).toBeEnabled());
+    fireEvent.click(pay);
+    await waitFor(() =>
+      expect(root.querySelector(".schematic-checkout__unpaid")).not.toBeNull(),
+    );
+    expect(classNames(root)).toEqual([
+      "schematic-checkout__frame",
+      "schematic-checkout__pay-invoice",
+      "schematic-checkout__unpaid",
+      "schematic-checkout__unpaid-actions",
+      "schematic-cta",
+      "schematic-cta--outline",
+      "schematic-dialog__body",
+      "schematic-dialog__close",
+      "schematic-dialog__header",
+      "schematic-dialog__title",
+      "schematic-element",
+      "schematic-icon",
+      "schematic-icon--close",
+      "schematic-notice",
+      "schematic-notice--warning",
     ]);
   });
 

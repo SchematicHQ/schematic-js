@@ -578,8 +578,48 @@ async function checkoutWithBundle() {
   );
 }
 
+/** The notice a change that applied unpaid leaves in place of the steps. */
+async function checkoutUnpaid() {
+  const root = tree(
+    <Checkout
+      locale="en-US"
+      open
+      steps={{ initial: "payment" }}
+      onOpenChange={() => {}}
+    />,
+    checkoutData(),
+    undefined,
+    {
+      createCheckout: vi.fn(async () => ({
+        checkout: checkoutDraft({
+          priceSnapshot: priceSnapshot({ paymentMethodRequired: false }),
+        }),
+      })),
+      finalizeCheckout: vi.fn(async () => ({
+        paymentFailure: {
+          invoiceUrl: "https://invoice.test/in_1",
+          message: "Your card was declined.",
+        },
+      })),
+    } as never,
+  );
+  const pay = await waitFor(() => {
+    const button = root.querySelector(
+      '[data-testid="schematic-checkout-finalize"]:not(:disabled)',
+    );
+    expect(button).not.toBeNull();
+    return button as Element;
+  });
+  fireEvent.click(pay);
+  await waitFor(() =>
+    expect(root.querySelector(".schematic-checkout__unpaid")).not.toBeNull(),
+  );
+  return root;
+}
+
 /** Every checkout render that reaches a selector in the sheet. */
 async function everyCheckout() {
+  const unpaid = checkoutUnpaid();
   return [
     await checkoutAt({ selection: { planId: "plan_main" } }),
     await checkoutWithProrationOpen(),
@@ -603,6 +643,7 @@ async function everyCheckout() {
     // A bundle beside the plan: the one-time lines under their caption.
     await checkoutWithBundle(),
     await checkoutAt({ display: { container: "inline" } }),
+    await unpaid,
     tree(<Checkout locale="en-US" open onOpenChange={() => {}} />, {
       ...checkoutData(),
       catalog: catalog({

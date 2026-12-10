@@ -377,6 +377,84 @@ describe("Checkout", () => {
     expect(actions.updateCheckout).not.toHaveBeenCalled();
   });
 
+  test("stays open on a change whose charge failed, with the invoice to pay", async () => {
+    const unpaid = {
+      ...charged,
+      paymentFailure: {
+        invoiceUrl: "https://invoice.test/in_1",
+        message: "Your card was declined.",
+      },
+    };
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => unpaid),
+    });
+    const { onComplete, onOpenChange } = renderCheckout(
+      { steps: { initial: "payment" } },
+      baseData(),
+      actions,
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Your plan has changed, but the payment failed: Your card was declined.",
+      ),
+    );
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith(unpaid);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("schematic-checkout-finalize")).toBeNull();
+    expect(screen.getByRole("link", { name: "Pay invoice" })).toHaveAttribute(
+      "href",
+      "https://invoice.test/in_1",
+    );
+    expect(actions.finalizeCheckout).toHaveBeenCalledTimes(1);
+    expect(actions.updateCheckout).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("schematic-checkout-unpaid-close"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  test("says the charge failed without a link when there is no invoice to pay", async () => {
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => ({
+        ...charged,
+        paymentFailure: { message: "Your card has insufficient funds." },
+      })),
+    });
+    renderCheckout({ steps: { initial: "payment" } }, baseData(), actions);
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Your plan has changed, but the payment failed: Your card has insufficient funds.",
+      ),
+    );
+    expect(screen.queryByRole("link", { name: "Pay invoice" })).toBeNull();
+    expect(screen.getByTestId("schematic-checkout-unpaid-close")).toBeEnabled();
+  });
+
+  test("closes once the customer confirms a payment the finalize reported failed", async () => {
+    const actions = fakeActions({
+      finalizeCheckout: vi.fn(async () => ({
+        ...charged,
+        confirmPaymentIntentClientSecret: "pi_secret",
+        paymentFailure: { message: "Authentication required." },
+      })),
+    });
+    const { onComplete, onOpenChange } = renderCheckout(
+      { steps: { initial: "payment" } },
+      baseData(),
+      actions,
+    );
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByTestId("schematic-checkout-unpaid")).toBeNull();
+  });
+
   test("shows a refused finalize's problems on the step that can fix them", async () => {
     const actions = fakeActions({
       finalizeCheckout: vi.fn(async () => {

@@ -105,6 +105,23 @@ export const checkoutCss = `
   padding: calc(var(--schematic-space) * 1.5);
 }
 
+.schematic-checkout__unpaid {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--schematic-space) * 1.5);
+  padding: calc(var(--schematic-space) * 1.5);
+}
+
+.schematic-checkout__unpaid .schematic-notice {
+  margin: 0;
+}
+
+.schematic-checkout__unpaid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--schematic-space);
+}
+
 .schematic-checkout__stepper {
   display: flex;
   flex-wrap: wrap;

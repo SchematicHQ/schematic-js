@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { vi } from "vitest";
 
-import { Checkout, type CheckoutProps } from "./Checkout";
+import {
+  CHECKOUT_PRICE_DELAY_MS,
+  Checkout,
+  type CheckoutProps,
+} from "./Checkout";
 import type { PaymentMethodFormProps } from "./PaymentMethodForm";
 import { cardPaymentMethod } from "./fixtures/builders";
 import {
@@ -65,6 +69,7 @@ type ServerOptions = Partial<
     | "company"
     | "confirmSecret"
     | "conflictOnce"
+    | "paymentFailure"
     | "paymentMethods"
     | "refuse"
   >
@@ -357,6 +362,36 @@ describe("Checkout end to end on the server's own pricing", () => {
       "Choose how many seats.",
     );
     expect(seen.some((s) => s.path.endsWith("/finalize"))).toBe(true);
+  });
+
+  test("stays open on a change the server applied unpaid, with its invoice", async () => {
+    const paymentFailure = {
+      invoiceUrl: "https://invoice.test/in_1",
+      message: "Your card was declined.",
+    };
+    const { onComplete, onOpenChange, seen } = priced({}, { paymentFailure });
+    await waitFor(() => expect(finalizeButton()).toBeEnabled());
+    fireEvent.click(finalizeButton());
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Your plan has changed, but the payment failed: Your card was declined.",
+      ),
+    );
+    expect(onComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentFailure }),
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Pay invoice" })).toHaveAttribute(
+      "href",
+      paymentFailure.invoiceUrl,
+    );
+    const written = writes(seen);
+    expect(written.filter((w) => w.endsWith("/finalize")).length).toBe(1);
+
+    await new Promise((resolve) =>
+      setTimeout(resolve, CHECKOUT_PRICE_DELAY_MS * 2),
+    );
+    expect(writes(seen)).toEqual(written);
   });
 
   test("confirms a payment the customer must approve before completing", async () => {
