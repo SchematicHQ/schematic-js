@@ -459,6 +459,12 @@ export const SETTINGS_LAYER_BY_SOURCE: Record<SettingsSource, SettingsLayer> = {
   consumer: "settingsOverrides",
 };
 
+export interface PaymentFailureNotice {
+  message: string;
+  invoiceUrl?: string;
+  acknowledged: boolean;
+}
+
 export interface EmbedState {
   isPending: boolean;
   stale: boolean;
@@ -481,6 +487,7 @@ export interface EmbedState {
   currencyFilter?: string[];
   warningThresholdConfig?: WarningThresholdConfig;
   checkoutPrefill?: CheckoutPrefill;
+  paymentFailure?: PaymentFailureNotice;
 }
 
 /** Collapse the settings layers into the effective settings. */

@@ -65,6 +65,7 @@ const it: SchematicTranslations = {
   "Choose bundle": "Scegli il pacchetto",
   "Choose plan": "Scegli il piano",
   "Choose your base plan": "Scegli il tuo piano base",
+  "Close": "Chiudi",
   "Credit Auto Top-up": "Ricarica automatica di {{unit}}",
   "Credit bundles": "Pacchetti di crediti",
   "Credits": "Crediti",
@@ -142,8 +143,10 @@ const it: SchematicTranslations = {
   "Error saving custom field values. Please try again.":
     "Errore durante il salvataggio dei campi personalizzati. Riprova.",
   "Pay and close": "Paga e chiudi",
+  "Pay invoice": "Paga la fattura",
   "Pay now": "Paga ora",
   "Payment Details": "Dati di pagamento",
+  "Payment failed": "Pagamento non riuscito",
   "Payment due": "Pagamento entro il {{date}}",
   "Plan selected": "Piano selezionato",
   "Please accept the agreement to continue.":
@@ -197,6 +200,8 @@ const it: SchematicTranslations = {
   "Try another payment method.": "Prova con un altro metodo di pagamento.",
   "Your plan has not changed. Try another payment method.":
     "Il tuo piano non è cambiato. Prova con un altro metodo di pagamento.",
+  "Your plan has changed, but the payment failed":
+    "Il tuo piano è cambiato, ma il pagamento non è andato a buon fine: {{message}}",
   "Show details": "Mostra dettagli",
   "Start trial": "Inizia la prova",
   "Start X day trial": "Inizia la prova di {{days}} giorni",

@@ -1,8 +1,17 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { vi } from "vitest";
 
+import type { ChangeSubscriptionRequestBody } from "../api/checkoutexternal";
 import { SchematicEmbed } from "../components/embed";
+import { FETCH_DEBOUNCE_TIMEOUT } from "../const";
 import { useEmbed } from "../hooks";
 import hydrate from "../test/mocks/handlers/response/hydrate.json";
 import { server } from "../test/mocks/node";
@@ -255,5 +264,143 @@ describe("consumer settings vs. the stored design", () => {
     await waitFor(() => expect(result.current.stale).toBe(false));
 
     expect(result.current.settings.theme.card.background).toBe("#111111");
+  });
+});
+
+describe("a checkout that applied unpaid", () => {
+  const accessToken = "token_abc12345678901234567890123456";
+  const message = "Your card was declined.";
+  const invoiceUrl = "https://invoice.example/in_1";
+  const notice = `Your plan has changed, but the payment failed: ${message}`;
+
+  const renderEmbedded = () =>
+    renderHook(() => useEmbed(), {
+      wrapper: ({ children }) => (
+        <EmbedProvider apiKey="api_0">
+          <SchematicEmbed id="comp_test" accessToken={accessToken} />
+          {children}
+        </EmbedProvider>
+      ),
+    });
+
+  const checkoutBody = {
+    addOnIds: [],
+    autoTopupOverrides: [],
+    creditBundles: [],
+    customCreditAmounts: [],
+    customFieldValues: [],
+    newPlanId: "plan_1",
+    newPriceId: "price_1",
+    payInAdvance: [],
+  } as unknown as ChangeSubscriptionRequestBody;
+
+  const serveCheckout = (paymentFailure?: Record<string, unknown>) =>
+    server.use(
+      http.post("https://api.schematichq.com/checkout", () =>
+        HttpResponse.json({
+          data: {
+            id: "bilsub_1",
+            status: "past_due",
+            created_at: "2026-12-10T00:00:00Z",
+            payment_failure: paymentFailure,
+          },
+          params: {},
+        }),
+      ),
+    );
+
+  const pastHydrateDebounce = () =>
+    act(
+      () =>
+        new Promise<void>((resolve) =>
+          setTimeout(resolve, FETCH_DEBOUNCE_TIMEOUT + 50),
+        ),
+    );
+
+  const hydrated = async () => {
+    const rendered = renderEmbedded();
+    await waitFor(() => expect(rendered.result.current.data).toBeDefined());
+    await pastHydrateDebounce();
+
+    return rendered;
+  };
+
+  const checkedOut = async () => {
+    const rendered = await hydrated();
+
+    const rehydrated = vi.fn();
+    server.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/components/comp_test/hydrate")) {
+        rehydrated();
+      }
+    });
+
+    await act(async () => {
+      await rendered.result.current.checkout(checkoutBody);
+    });
+    await waitFor(() => expect(rehydrated).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(rendered.result.current.stale).toBe(false));
+
+    return rendered;
+  };
+
+  test("shows the failure once the embed has re-hydrated", async () => {
+    serveCheckout({ message, invoice_url: invoiceUrl });
+
+    const { result } = await checkedOut();
+
+    expect(result.current.paymentFailure).toEqual({
+      message,
+      invoiceUrl,
+      acknowledged: false,
+    });
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(notice)).toBeInTheDocument();
+    expect(within(dialog).getByText("Pay invoice")).toHaveAttribute(
+      "href",
+      invoiceUrl,
+    );
+  });
+
+  test("closing the dialog keeps the failure for the plan manager", async () => {
+    serveCheckout({ message, invoice_url: invoiceUrl });
+
+    const { result } = await checkedOut();
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.click(within(dialog).getByText("Close"));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(result.current.paymentFailure).toEqual({
+      message,
+      invoiceUrl,
+      acknowledged: true,
+    });
+  });
+
+  test("says nothing after a paid checkout", async () => {
+    serveCheckout();
+
+    const { result } = await checkedOut();
+
+    expect(result.current.paymentFailure).toBeUndefined();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("forgets the failure when the payment confirms afterwards", async () => {
+    const { result } = await hydrated();
+
+    act(() => {
+      result.current.finishCheckout({
+        id: "bilsub_1",
+        paymentFailure: { message: "The payment needs to be authenticated." },
+      } as Parameters<typeof result.current.finishCheckout>[0]);
+    });
+    await waitFor(() => expect(result.current.stale).toBe(false));
+
+    expect(result.current.paymentFailure).toBeUndefined();
   });
 });

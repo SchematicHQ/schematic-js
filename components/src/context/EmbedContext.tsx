@@ -112,6 +112,7 @@ export interface EmbedContextProps extends Omit<EmbedState, SettingsLayer> {
   setLayout: (layout: EmbedLayout) => void;
   setCheckoutState: (state: CheckoutState) => void;
   clearCheckoutState: () => void;
+  acknowledgePaymentFailure: () => void;
   initializeWithPlan: (config: string | BypassConfig) => void;
   requestUnsubscribe: () => void;
   setData: (data: HydrateDataWithCompanyContext) => void;
@@ -166,6 +167,7 @@ export const initialContext = {
   setLayout: stub,
   setCheckoutState: stub,
   clearCheckoutState: stub,
+  acknowledgePaymentFailure: stub,
   initializeWithPlan: stub,
   requestUnsubscribe: stub,
   setData: stub,

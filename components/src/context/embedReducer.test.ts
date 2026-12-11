@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { PaymentMethodResponseData } from "../api/checkoutexternal";
+import type {
+  CheckoutResponseData,
+  DeleteResponse,
+  PaymentMethodResponseData,
+} from "../api/checkoutexternal";
 import type { HydrateDataWithCompanyContext } from "../types";
 
 import { reducer } from "./embedReducer";
@@ -778,4 +782,99 @@ describe("embedReducer - UPDATE_SETTINGS", () => {
       initialState.settings.theme.card.padding,
     );
   });
+});
+
+describe("embedReducer - payment failure", () => {
+  const unpaid = {
+    id: "sub_1",
+    paymentFailure: {
+      message: "Your card was declined.",
+      invoiceUrl: "https://invoice.example/in_1",
+    },
+  } as unknown as CheckoutResponseData;
+  const paid = { id: "sub_1" } as unknown as CheckoutResponseData;
+  const notice = {
+    message: "Your card was declined.",
+    invoiceUrl: "https://invoice.example/in_1",
+    acknowledged: false,
+  };
+
+  const afterUnpaidCheckout = (): EmbedState =>
+    reducer(initialState, { type: "CHECKOUT", data: unpaid });
+
+  it("keeps the failure a checkout reported", () => {
+    expect(afterUnpaidCheckout().paymentFailure).toEqual(notice);
+  });
+
+  it("drops a null invoice URL", () => {
+    const result = reducer(initialState, {
+      type: "CHECKOUT",
+      data: {
+        id: "sub_1",
+        paymentFailure: { message: "The payment failed.", invoiceUrl: null },
+      } as unknown as CheckoutResponseData,
+    });
+
+    expect(result.paymentFailure).toEqual({
+      message: "The payment failed.",
+      invoiceUrl: undefined,
+      acknowledged: false,
+    });
+  });
+
+  it("survives the re-hydration that follows the checkout", () => {
+    const data = {
+      activePlans: [],
+      activeAddOns: [],
+    } as unknown as HydrateDataWithCompanyContext;
+
+    const started = reducer(afterUnpaidCheckout(), { type: "HYDRATE_STARTED" });
+    const hydrated = reducer(started, { type: "HYDRATE_COMPONENT", data });
+
+    expect(hydrated.stale).toBe(false);
+    expect(hydrated.paymentFailure).toEqual(notice);
+  });
+
+  it("stays, acknowledged, once the dialog is closed", () => {
+    const result = reducer(afterUnpaidCheckout(), {
+      type: "ACKNOWLEDGE_PAYMENT_FAILURE",
+    });
+
+    expect(result.paymentFailure).toEqual({ ...notice, acknowledged: true });
+  });
+
+  it("has nothing to acknowledge without a failure", () => {
+    const result = reducer(initialState, {
+      type: "ACKNOWLEDGE_PAYMENT_FAILURE",
+    });
+
+    expect(result.paymentFailure).toBeUndefined();
+  });
+
+  it.each([
+    ["a paid checkout", { type: "CHECKOUT", data: paid }],
+    ["an unsubscribe", { type: "UNSUBSCRIBE", data: {} as DeleteResponse }],
+    ["opening the checkout", { type: "CHANGE_LAYOUT", layout: "checkout" }],
+    ["a checkout with a selection", { type: "SET_CHECKOUT_STATE", state: {} }],
+    [
+      "a pre-selected checkout",
+      { type: "SET_PLANID_BYPASS", config: "plan_1" },
+    ],
+  ] as const)("is cleared by %s", (_, action) => {
+    expect(
+      reducer(afterUnpaidCheckout(), action).paymentFailure,
+    ).toBeUndefined();
+  });
+
+  it.each(["portal", "payment", "unsubscribe"] as const)(
+    "is kept when the layout changes to %s",
+    (layout) => {
+      const result = reducer(afterUnpaidCheckout(), {
+        type: "CHANGE_LAYOUT",
+        layout,
+      });
+
+      expect(result.paymentFailure).toEqual(notice);
+    },
+  );
 });

@@ -191,9 +191,11 @@ export const EmbedProvider = ({
 
   const finishCheckout = useCallback(
     (checkoutData: CheckoutResponseData) => {
+      // Called once the payment intent has confirmed, so a failure the
+      // response reported before confirmation no longer holds.
       dispatch({
         type: "CHECKOUT",
-        data: checkoutData,
+        data: { ...checkoutData, paymentFailure: undefined },
       });
     },
     [dispatch],
@@ -703,6 +705,10 @@ export const EmbedProvider = ({
     dispatch({ type: "CLEAR_CHECKOUT_STATE" });
   }, []);
 
+  const acknowledgePaymentFailure = useCallback(() => {
+    dispatch({ type: "ACKNOWLEDGE_PAYMENT_FAILURE" });
+  }, []);
+
   const initializeWithPlan = useCallback((config: string | BypassConfig) => {
     dispatch({ type: "SET_PLANID_BYPASS", config });
   }, []);
@@ -832,6 +838,7 @@ export const EmbedProvider = ({
         currencyFilter: state.currencyFilter,
         warningThresholdConfig: state.warningThresholdConfig,
         checkoutPrefill: state.checkoutPrefill,
+        paymentFailure: state.paymentFailure,
         hydratePublic: debouncedHydratePublic,
         hydrate: debouncedHydrate,
         hydrateComponent: debouncedHydrateComponent,
@@ -858,6 +865,7 @@ export const EmbedProvider = ({
         setLayout,
         setCheckoutState,
         clearCheckoutState,
+        acknowledgePaymentFailure,
         initializeWithPlan,
         requestUnsubscribe,
         setData,

@@ -114,7 +114,8 @@ export const PlanManager = forwardRef<
 
   const { t, locale } = useTranslation();
 
-  const { data, settings, setCheckoutState, setLayout } = useEmbed();
+  const { data, paymentFailure, settings, setCheckoutState, setLayout } =
+    useEmbed();
 
   const isLightBackground = useIsLightBackground();
 
@@ -292,7 +293,43 @@ export const PlanManager = forwardRef<
 
   return (
     <>
-      {isTrialSubscription && !willSubscriptionCancel ? (
+      {paymentFailure ? (
+        <Notice
+          as={Flex}
+          $flexDirection="column"
+          $gap="0.5rem"
+          $padding="1.5rem"
+          $textAlign="center"
+          $backgroundColor={
+            isLightBackground
+              ? darken(settings.theme.card.background, 0.04)
+              : lighten(settings.theme.card.background, 0.04)
+          }
+        >
+          <Text as="h3" display="heading3">
+            {t("Payment failed")}
+          </Text>
+
+          <Text as="p" $size={0.8125 * settings.theme.typography.text.fontSize}>
+            {t("Your plan has changed, but the payment failed", {
+              message: paymentFailure.message,
+            })}
+          </Text>
+
+          {paymentFailure.invoiceUrl && (
+            <Button
+              as="a"
+              href={paymentFailure.invoiceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              $size="md"
+              $color="primary"
+            >
+              {t("Pay invoice")}
+            </Button>
+          )}
+        </Notice>
+      ) : isTrialSubscription && !willSubscriptionCancel ? (
         <Notice
           as={Flex}
           $flexDirection="column"
