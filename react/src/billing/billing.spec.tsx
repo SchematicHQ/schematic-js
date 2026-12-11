@@ -3080,6 +3080,30 @@ describe("useUnsubscribe", () => {
     expect(client.fetchCreditBalances).not.toHaveBeenCalled();
   });
 
+  it_(
+    "reloads a loaded usage history, whose renewal date it changes",
+    async () => {
+      const client = fakeClient();
+      const { result } = renderHook(
+        () => ({
+          handle: useUnsubscribe(),
+          history: useUsageHistory({ credit: "a" }),
+        }),
+        {
+          wrapper: ({ children }) => (
+            <BillingProvider billingClient={client}>{children}</BillingProvider>
+          ),
+        },
+      );
+      await flush();
+      expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await result.current.handle.unsubscribe();
+      });
+      expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it_("records the failure and rejects with it", async () => {
     const client = fakeClient({
       cancelSubscription: vi.fn(async () => {
