@@ -20,6 +20,13 @@ import {
   CheckoutPriceSnapshotToJSON,
   CheckoutPriceSnapshotToJSONTyped,
 } from "./CheckoutPriceSnapshot";
+import type { PaymentFailureResponseData } from "./PaymentFailureResponseData";
+import {
+  PaymentFailureResponseDataFromJSON,
+  PaymentFailureResponseDataFromJSONTyped,
+  PaymentFailureResponseDataToJSON,
+  PaymentFailureResponseDataToJSONTyped,
+} from "./PaymentFailureResponseData";
 import type { CheckoutStatus } from "./CheckoutStatus";
 import {
   CheckoutStatusFromJSON,
@@ -90,6 +97,12 @@ export interface CheckoutDraftResponseData {
    * @memberof CheckoutDraftResponseData
    */
   lastActivityAt: Date;
+  /**
+   *
+   * @type {PaymentFailureResponseData}
+   * @memberof CheckoutDraftResponseData
+   */
+  paymentFailure?: PaymentFailureResponseData;
   /**
    *
    * @type {CheckoutPriceSnapshot}
@@ -198,6 +211,10 @@ export function CheckoutDraftResponseDataFromJSONTyped(
         : json["hosted_payment_url"],
     id: json["id"],
     lastActivityAt: new Date(json["last_activity_at"]),
+    paymentFailure:
+      json["payment_failure"] == null
+        ? undefined
+        : PaymentFailureResponseDataFromJSON(json["payment_failure"]),
     priceSnapshot:
       json["price_snapshot"] == null
         ? undefined
@@ -251,6 +268,7 @@ export function CheckoutDraftResponseDataToJSONTyped(
     hosted_payment_url: value["hostedPaymentUrl"],
     id: value["id"],
     last_activity_at: value["lastActivityAt"].toISOString(),
+    payment_failure: PaymentFailureResponseDataToJSON(value["paymentFailure"]),
     price_snapshot: CheckoutPriceSnapshotToJSON(value["priceSnapshot"]),
     priced_at:
       value["pricedAt"] == null

@@ -135,6 +135,12 @@ export interface CheckoutResponseData {
    */
   expiredAt?: Date | null;
   /**
+   * Set while the billing provider holds the change until its payment succeeds. The hold lapses at this time, and nothing has changed yet.
+   * @type {Date}
+   * @memberof CheckoutResponseData
+   */
+  heldUntil?: Date | null;
+  /**
    *
    * @type {Date}
    * @memberof CheckoutResponseData
