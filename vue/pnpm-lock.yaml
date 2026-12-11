@@ -28,8 +28,8 @@ importers:
         specifier: ^7.60.2
         version: 7.60.2(@types/node@26.6.11)
       '@schematichq/schematic-js':
-        specifier: ^1.22.1
-        version: 1.22.1
+        specifier: ^1.23.0
+        version: 1.23.0
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -1057,8 +1057,8 @@ packages:
     resolution: {integrity: sha512-qPniAxmwWkdxC814p3hDA8yn10z0Oi2IDKC66VzYP/4a+YWu4cSs/+1MUdzb+fgvpoK9LLdugqSahxSQpwVY2w==}
     engines: {node: '>=20.9.0'}
 
-  '@schematichq/schematic-js@1.22.1':
-    resolution: {integrity: sha512-VVotp0hpxeryn33oqDZBVSPux4r8szC+yo02cbxP5T5UpsSbi2NGXxbzS4A81ruHfXUnm0YW1Ohb8dWcJacfxg==}
+  '@schematichq/schematic-js@1.23.0':
+    resolution: {integrity: sha512-TWmA5no+9geox4PcPBYsvUdytvUW1durNxzsGulyWKzw6dWmGzUc0p8NnQf+0Zef/3MmCM2go04oBZXWQ0UtQA==}
 
   '@sinclair/typebox@0.34.52':
     resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
@@ -1085,8 +1085,8 @@ packages:
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
 
-  '@types/babel__generator@7.27.0':
-    resolution: {integrity: sha512-ufFd2Xi92OAVPYsy+P4n7/U7e68fex0+Ee8gSG9KX7eo084CWiQ4sdxktvdl0bOPupXtVJPY19zk6EwWqUQ8lg==}
+  '@types/babel__generator@7.27.1':
+    resolution: {integrity: sha512-KQmpJ5FrfariHVkTg8oN3AGmEaJLXXLLHain6TMy2Y6P+Lak/Kjro0TZUsclHnNYxZVr9d96aPVJ4dj6nTQh2g==}
 
   '@types/babel__template@7.4.4':
     resolution: {integrity: sha512-h/NUaSyG5EyxBIp8YRxo4RMe2/qQgvyowRwVMzhYhBCONbW8PUsg4lkFMrhgZhUe5z3L3MiLDuvyJ/CaPa2A8A==}
@@ -1701,8 +1701,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  electron-to-chromium@1.5.504:
-    resolution: {integrity: sha512-O0cyU+BBK9YG23S9lMVw0fshIhB/RKuQCs8pgeefj7YltmFlSrqLMDyiQHBP8xWlg+mhdE3lZsmwTrQm9CtTWA==}
+  electron-to-chromium@1.5.505:
+    resolution: {integrity: sha512-kxiBs+FZMQyYMRjM1JMxwC374KRfarCiFnNSlCkFPEUqFOn2oDc8l3Nq2fEEkCuZ/L67GLJiPlVJkcGQcmnCEQ==}
 
   emittery@0.13.1:
     resolution: {integrity: sha512-DeWwawk6r5yR9jFgnDKYt4sLS0LmHJJi3ZOnb5/JdbYwj3nW+FxQnHIjhBKz8YLC7oRNPVM9NQ47I3CVx34eqQ==}
@@ -2527,8 +2527,8 @@ packages:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
     engines: {node: 20 || >=22}
 
-  lru-cache@11.5.4:
-    resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
+  lru-cache@11.6.0:
+    resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
 
   lru-cache@5.1.1:
@@ -2612,8 +2612,8 @@ packages:
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
 
-  node-releases@2.0.67:
-    resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
+  node-releases@2.0.68:
+    resolution: {integrity: sha512-lZJDB8ekFEoJtlzAyNZnUXcMYT+bXeLvC4IwVJf4J1rCUfDlMPphEVPzj9b7ysEJqIglwP5qS92CXFqDCg5VxA==}
     engines: {node: '>=18'}
 
   nopt@10.0.1:
@@ -4360,7 +4360,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@schematichq/schematic-js@1.22.1':
+  '@schematichq/schematic-js@1.23.0':
     dependencies:
       cross-fetch: 4.1.0
       uuid: 14.0.3
@@ -4401,11 +4401,11 @@ snapshots:
     dependencies:
       '@babel/parser': 7.29.18
       '@babel/types': 7.29.18
-      '@types/babel__generator': 7.27.0
+      '@types/babel__generator': 7.27.1
       '@types/babel__template': 7.4.4
       '@types/babel__traverse': 7.28.0
 
-  '@types/babel__generator@7.27.0':
+  '@types/babel__generator@7.27.1':
     dependencies:
       '@babel/types': 7.29.18
 
@@ -4922,8 +4922,8 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.43
       caniuse-lite: 1.0.30001832
-      electron-to-chromium: 1.5.504
-      node-releases: 2.0.67
+      electron-to-chromium: 1.5.505
+      node-releases: 2.0.68
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
   bs-logger@0.2.6:
@@ -5096,7 +5096,7 @@ snapshots:
       minimatch: 11.0.10
       semver: 7.8.6
 
-  electron-to-chromium@1.5.504: {}
+  electron-to-chromium@1.5.505: {}
 
   emittery@0.13.1: {}
 
@@ -6296,7 +6296,7 @@ snapshots:
 
   lru-cache@11.5.3: {}
 
-  lru-cache@11.5.4: {}
+  lru-cache@11.6.0: {}
 
   lru-cache@5.1.1:
     dependencies:
@@ -6359,7 +6359,7 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  node-releases@2.0.67: {}
+  node-releases@2.0.68: {}
 
   nopt@10.0.1:
     dependencies:
@@ -6483,7 +6483,7 @@ snapshots:
 
   path-scurry@3.0.3:
     dependencies:
-      lru-cache: 11.5.4
+      lru-cache: 11.6.0
       minipass: 7.1.3
 
   picocolors@1.1.1: {}
