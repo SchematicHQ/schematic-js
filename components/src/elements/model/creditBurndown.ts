@@ -1,9 +1,12 @@
 import type {
+  CreditBalanceEntry,
   CreditUsageHistory,
   FeatureUsageHistory,
 } from "@schematichq/schematic-react";
 
+import { overdraftDebt } from "./creditUsage";
 import { formatCredits, formatDate, formatNumber, usableDate } from "./format";
+import { OVERAGE_LIMIT_WARN_AT, overageMoney } from "./overageLimit";
 
 /**
  * `deriveCreditBurndown` and `deriveFeatureBurndown`: a usage history as the
@@ -48,6 +51,11 @@ export interface CreditBurndownDay {
   change: number;
   /** Signed, as "+500" or "−120"; empty when `change` is zero. */
   changeText: string;
+  /**
+   * Set when every grant behind `change` paid postpaid overage off: an
+   * invoice paid (`settled`) or written off (`forgiven`).
+   */
+  changeReason?: "forgiven" | "settled";
   consumed: number;
   consumedText: string;
   date: Date;
@@ -59,22 +67,50 @@ export interface CreditBurndownDay {
 export type CreditBurndownForecast =
   | {
       kind: "runsOut";
-      /** The day the balance reaches zero at the trailing rate. */
+      /**
+       * The day the balance reaches its floor at the trailing rate: zero, or
+       * the overage limit below it while billing in arrears is on (`toLimit`).
+       */
       zeroAt: Date;
       zeroText: string;
-      /** Days from today until zero, fractional. */
+      /** Days from today until the floor, fractional. */
       daysLeft: number;
       ratePerDay: number;
       rateText: string;
-      /** Zero lands before the credit's next reset. */
+      /** The floor lands before the credit's next reset. */
       beforeReset: boolean;
+      toLimit: boolean;
     }
   | {
+      /** At its floor: zero, or the overage limit while arrears are on. */
       kind: "depleted";
-      /** How far the balance is below zero; 0 when it sits at zero. */
+      /** The overage still owed; 0 when there is none. */
       pastZero: number;
       pastZeroText: string;
     };
+
+/**
+ * A credit whose plan bills usage past zero in arrears, read from the
+ * balance's `overdraft`. Keyed on the company's effective state: with
+ * arrears turned off, usage stops at zero and what was used past it is
+ * still billed.
+ */
+export interface CreditBurndownArrears {
+  /** Usage may run past zero now. */
+  enabled: boolean;
+  /** The overage owed, from the overdraft grant; it stays until paid. */
+  debt: number;
+  debtText: string;
+  /** The debt at the credit's rate, such as "$4.38"; `null` without one. */
+  debtMoney: string | null;
+  /** How far below zero usage may go while on; `undefined` for no limit. */
+  limit: number | undefined;
+  limitText: string | undefined;
+  /** The company may change its limit, so a paused credit can resume. */
+  canChangeLimit: boolean;
+  /** `warning` from `warnAt` percent of the limit, `blocked` at it. */
+  tone: "ok" | "warning" | "blocked";
+}
 
 export interface CreditBurndownView {
   mode: "credit";
@@ -97,6 +133,8 @@ export interface CreditBurndownView {
   /** No consumption anywhere in the window. */
   empty: boolean;
   /** `null` when the trailing burn is zero. */
+  /** `null` for a credit billed up front. */
+  arrears: CreditBurndownArrears | null;
   forecast: CreditBurndownForecast | null;
   /** The highest balance plotted, opening and grant steps included; the balance axis's top. */
   maxBalance: number;
@@ -167,6 +205,10 @@ export interface FeatureBurndownView {
 export interface DeriveCreditBurndownOptions {
   locale: string;
   groupBy?: BurndownGroupBy;
+  /** The credit's entry from `useCreditBalances`, for its overdraft. */
+  balance?: CreditBalanceEntry;
+  /** Percent of the overage limit the caption turns amber at; 80 by default. */
+  warnAt?: number;
 }
 
 export interface DeriveFeatureBurndownOptions {
@@ -186,7 +228,12 @@ export interface DeriveFeatureBurndownOptions {
  */
 export function deriveCreditBurndown(
   history: CreditUsageHistory,
-  { groupBy = "feature", locale }: DeriveCreditBurndownOptions,
+  {
+    balance: entry,
+    groupBy = "feature",
+    locale,
+    warnAt = OVERAGE_LIMIT_WARN_AT,
+  }: DeriveCreditBurndownOptions,
 ): CreditBurndownView {
   const sorted = [...history.days].sort(
     (a, b) => a.date.getTime() - b.date.getTime(),
@@ -195,16 +242,24 @@ export function deriveCreditBurndown(
   const slotOf = new Map(series.map((one) => [one.key, one]));
 
   const changes = new Map<number, number>();
+  const reasons = new Map<number, CreditBurndownDay["changeReason"] | null>();
   for (const event of history.events) {
     if (event.kind !== "grant" && event.kind !== "zero_out") {
       continue;
     }
     const day = startOfUtcDay(event.eventAt).getTime();
     changes.set(day, (changes.get(day) ?? 0) + event.amount);
+    const reason = settlementReason(event.grantReason);
+    reasons.set(
+      day,
+      reasons.has(day) && reasons.get(day) !== reason ? null : reason,
+    );
   }
 
   const days = sorted.map((day): CreditBurndownDay => {
     const change = changes.get(startOfUtcDay(day.date).getTime()) ?? 0;
+    const changeReason =
+      reasons.get(startOfUtcDay(day.date).getTime()) ?? undefined;
     const amounts = new Map<string, number>();
     if (groupBy === "none") {
       amounts.set("total", day.consumed);
@@ -225,6 +280,7 @@ export function deriveCreditBurndown(
       balance: day.balance,
       balanceText: formatCredits(day.balance, locale),
       change,
+      changeReason: change > 0 ? changeReason : undefined,
       changeText:
         change === 0
           ? ""
@@ -255,16 +311,25 @@ export function deriveCreditBurndown(
       ? 0
       : trailing.reduce((sum, day) => sum + day.consumed, 0) / trailing.length;
 
+  const arrears = creditArrears(entry, locale, warnAt);
+  const floor =
+    arrears?.enabled === true
+      ? arrears.limit === undefined
+        ? undefined
+        : -arrears.limit
+      : 0;
+  const owed =
+    arrears?.debt ?? (entry === undefined ? 0 : overdraftDebt(entry));
+
   let forecast: CreditBurndownForecast | null = null;
-  if (balance <= 0 && days.length > 0) {
-    const pastZero = Math.max(0, -balance);
+  if (floor !== undefined && balance <= floor + 1e-9 && days.length > 0) {
     forecast = {
       kind: "depleted",
-      pastZero,
-      pastZeroText: formatCredits(pastZero, locale),
+      pastZero: owed,
+      pastZeroText: formatCredits(owed, locale),
     };
-  } else if (rate > 0) {
-    const daysLeft = balance / rate;
+  } else if (floor !== undefined && rate > 0) {
+    const daysLeft = (balance - floor) / rate;
     const zeroAt = new Date(today.getTime() + daysLeft * DAY_MS);
     forecast = {
       beforeReset:
@@ -273,6 +338,7 @@ export function deriveCreditBurndown(
       kind: "runsOut",
       ratePerDay: rate,
       rateText: formatCredits(roundRate(rate), locale),
+      toLimit: floor < 0,
       zeroAt,
       zeroText: formatUtcDay(zeroAt, locale),
     };
@@ -285,6 +351,9 @@ export function deriveCreditBurndown(
   const reached = forecast?.kind === "runsOut" && reach <= extraDays;
   const totalConsumed = days.reduce((sum, day) => sum + day.consumed, 0);
   const plotted = [history.openingBalance, 0];
+  if (floor !== undefined && floor < 0) {
+    plotted.push(floor);
+  }
   days.forEach((day, i) => {
     plotted.push(day.balance);
     if (day.change !== 0 && (i > 0 || history.openingBalance !== 0)) {
@@ -305,6 +374,7 @@ export function deriveCreditBurndown(
       reached && forecast?.kind === "runsOut" ? forecast.zeroText : undefined,
       locale,
     ),
+    arrears,
     endWarn: reached && forecast?.kind === "runsOut" && forecast.beforeReset,
     extraDays,
     forecast,
@@ -558,6 +628,53 @@ function daysAfter(date: Date, day: Date): number {
       (startOfUtcDay(date).getTime() - startOfUtcDay(day).getTime()) / DAY_MS,
     ),
   );
+}
+
+function creditArrears(
+  entry: CreditBalanceEntry | undefined,
+  locale: string,
+  warnAt: number,
+): CreditBurndownArrears | null {
+  const overdraft = entry?.overdraft;
+  if (entry === undefined || overdraft === null || overdraft === undefined) {
+    return null;
+  }
+  const enabled = overdraft.postpaidEnabled !== false;
+  const limit =
+    !enabled || overdraft.overdraftLimit === null
+      ? undefined
+      : (overdraft.overdraftLimit ?? undefined);
+  const debt = overdraftDebt(entry);
+  let tone: CreditBurndownArrears["tone"] = "ok";
+  if (enabled && limit !== undefined) {
+    if (debt >= limit - 1e-9) {
+      tone = "blocked";
+    } else if (limit > 0 && (debt / limit) * 100 >= warnAt) {
+      tone = "warning";
+    }
+  }
+  return {
+    canChangeLimit: overdraft.canChangeLimit,
+    debt,
+    debtMoney: overageMoney(debt, overdraft, locale),
+    debtText: formatCredits(debt, locale),
+    enabled,
+    limit,
+    limitText: limit === undefined ? undefined : formatCredits(limit, locale),
+    tone,
+  };
+}
+
+function settlementReason(
+  reason: string | null | undefined,
+): CreditBurndownDay["changeReason"] {
+  if (reason === "postpaid_settlement") {
+    return "settled";
+  }
+  if (reason === "postpaid_forgiven") {
+    return "forgiven";
+  }
+  return undefined;
 }
 
 function startOfUtcDay(date: Date): Date {

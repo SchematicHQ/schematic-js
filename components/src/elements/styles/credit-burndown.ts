@@ -313,6 +313,10 @@ export const creditBurndownCss = `
   color: var(--schematic-warning);
 }
 
+.schematic-credit-burndown__caption--danger {
+  color: var(--schematic-danger);
+}
+
 
 .schematic-credit-burndown__add {
   font-size: inherit;

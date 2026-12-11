@@ -1,5 +1,6 @@
 import {
   NOW,
+  arrearsCreditBalance,
   creditUsageHistory,
   featureUsageHistory,
   utcDayFromNow,
@@ -138,9 +139,10 @@ describe("deriveCreditBurndown", () => {
     });
     expect(spent.forecast).toEqual({
       kind: "depleted",
-      pastZero: 450,
-      pastZeroText: "450",
+      pastZero: 0,
+      pastZeroText: "0",
     });
+    expect(spent.arrears).toBeNull();
   });
 
   test("scales from a balance below zero up to a grant's peak", () => {
@@ -170,7 +172,140 @@ describe("deriveCreditBurndown", () => {
     );
     expect(view.minBalance).toBe(-146);
     expect(view.maxBalance).toBe(5);
-    expect(view.forecast).toMatchObject({ kind: "depleted", pastZero: 146 });
+    expect(view.forecast).toMatchObject({ kind: "depleted", pastZero: 0 });
+  });
+
+  describe("billed in arrears", () => {
+    const below = (balance: number) =>
+      creditUsageHistory({
+        burn: 60,
+        days: creditUsageHistory({ burn: 60 }).days.map((day) => ({
+          ...day,
+          balance: day.balance - 130 + balance,
+        })),
+      });
+
+    test("forecasts to the overage limit and draws it", () => {
+      const view = deriveCreditBurndown(below(130), {
+        balance: arrearsCreditBalance({
+          debt: 0,
+          overdraft: { overdraftLimit: 200 },
+        }),
+        locale: L,
+      });
+      expect(view.arrears).toMatchObject({
+        enabled: true,
+        limit: 200,
+        limitText: "200",
+        tone: "ok",
+      });
+      expect(view.forecast).toMatchObject({
+        kind: "runsOut",
+        toLimit: true,
+        zeroText: "Aug 27",
+      });
+      expect(view.minBalance).toBe(-200);
+    });
+
+    test("turns amber at the warning share and depletes at the limit", () => {
+      const warning = deriveCreditBurndown(below(-170), {
+        balance: arrearsCreditBalance({
+          debt: 170,
+          overdraft: { overdraftLimit: 200 },
+        }),
+        locale: L,
+      });
+      expect(warning.arrears).toMatchObject({
+        debtMoney: "$3.40",
+        debtText: "170",
+        tone: "warning",
+      });
+      expect(warning.forecast).toMatchObject({ kind: "runsOut" });
+
+      const blocked = deriveCreditBurndown(below(-200), {
+        balance: arrearsCreditBalance({
+          debt: 200,
+          overdraft: { overdraftLimit: 200 },
+        }),
+        locale: L,
+      });
+      expect(blocked.arrears?.tone).toBe("blocked");
+      expect(blocked.forecast).toMatchObject({
+        kind: "depleted",
+        pastZero: 200,
+      });
+    });
+
+    test("stops at zero with arrears off, its debt still owed", () => {
+      const view = deriveCreditBurndown(below(-146), {
+        balance: arrearsCreditBalance({
+          debt: 146,
+          overdraft: { overdraftLimit: 0, postpaidEnabled: false },
+        }),
+        locale: L,
+      });
+      expect(view.arrears).toMatchObject({ enabled: false, limit: undefined });
+      expect(view.forecast).toMatchObject({
+        kind: "depleted",
+        pastZero: 146,
+      });
+
+      const above = deriveCreditBurndown(below(130), {
+        balance: arrearsCreditBalance({
+          debt: 0,
+          overdraft: { overdraftLimit: 0, postpaidEnabled: false },
+        }),
+        locale: L,
+      });
+      expect(above.forecast).toMatchObject({ kind: "runsOut", toLimit: false });
+      expect(above.minBalance).toBe(0);
+    });
+
+    test("has no run-out with no overage limit", () => {
+      const view = deriveCreditBurndown(below(130), {
+        balance: arrearsCreditBalance({
+          debt: 0,
+          overdraft: { overdraftLimit: null },
+        }),
+        locale: L,
+      });
+      expect(view.forecast).toBeNull();
+    });
+
+    test("names a day's settled or forgiven overage", () => {
+      const history = creditUsageHistory();
+      history.events.push(
+        {
+          amount: 146,
+          eventAt: utcDayFromNow(-3),
+          grantReason: "postpaid_settlement",
+          kind: "grant",
+        },
+        {
+          amount: 20,
+          eventAt: utcDayFromNow(-2),
+          grantReason: "postpaid_forgiven",
+          kind: "grant",
+        },
+        {
+          amount: 30,
+          eventAt: utcDayFromNow(-1),
+          grantReason: "postpaid_settlement",
+          kind: "grant",
+        },
+        {
+          amount: 500,
+          eventAt: utcDayFromNow(-1),
+          grantReason: "purchased",
+          kind: "grant",
+        },
+      );
+      const view = deriveCreditBurndown(history, { locale: L });
+      expect(view.days[11].changeReason).toBe("settled");
+      expect(view.days[12].changeReason).toBe("forgiven");
+      expect(view.days[13]).toMatchObject({ change: 530 });
+      expect(view.days[13].changeReason).toBeUndefined();
+    });
   });
 
   test("names the start's year when the range crosses one", () => {

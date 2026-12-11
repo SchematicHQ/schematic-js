@@ -10,7 +10,9 @@ import { vi } from "vitest";
 import { CreditBurndown, type CreditBurndownProps } from "./CreditBurndown";
 import {
   NOW,
+  arrearsCreditBalance,
   creditBalance,
+  creditGrant,
   creditUsageHistory,
   featureUsage,
   featureUsageHistory,
@@ -85,7 +87,17 @@ describe("CreditBurndown, a credit", () => {
         }),
         data: {
           creditBalances: [
-            creditBalance({ creditId: "bcr_ai", creditName: "AI credit" }),
+            creditBalance({
+              creditId: "bcr_ai",
+              creditName: "AI credit",
+              grants: [
+                creditGrant({
+                  grantReason: "postpaid_overdraft",
+                  quantity: 0,
+                  quantityRemaining: -146,
+                }),
+              ],
+            }),
           ],
         },
       },
@@ -306,6 +318,118 @@ describe("CreditBurndown, a credit", () => {
     const removed = heads.indexOf("Removed");
     const row = container.querySelectorAll("tbody tr")[9];
     expect(row.children[removed]).toHaveTextContent("−120");
+  });
+});
+
+describe("CreditBurndown, a credit billed in arrears", () => {
+  const below = (balance: number) =>
+    creditUsageHistory({
+      burn: 60,
+      days: creditUsageHistory({ burn: 60 }).days.map((day) => ({
+        ...day,
+        balance: day.balance - 130 + balance,
+      })),
+    });
+
+  test("says what was used past zero and when the overage limit is reached", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      {
+        credit: below(-170),
+        data: {
+          creditBalances: [
+            arrearsCreditBalance({
+              debt: 170,
+              overdraft: { overdraftLimit: 200 },
+            }),
+          ],
+        },
+      },
+    );
+    const caption = container.querySelector(
+      ".schematic-credit-burndown__caption",
+    );
+    expect(caption).toHaveTextContent(
+      "170 extra AI credits used · $3.40. At this rate you reach your overage limit on Aug 22.",
+    );
+    expect(caption).toHaveClass("schematic-credit-burndown__caption--warning");
+    expect(
+      container.querySelector(".schematic-credit-burndown__limit-label"),
+    ).toHaveTextContent("Overage limit 200");
+    expect(
+      container.querySelector(".schematic-credit-burndown__limit"),
+    ).not.toBeNull();
+  });
+
+  test("says usage is paused at the limit, and offers credits", () => {
+    const onAddCredits = vi.fn();
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai", onAddCredits },
+      {
+        credit: below(-200),
+        data: {
+          creditBalances: [
+            arrearsCreditBalance({
+              debt: 200,
+              overdraft: { canChangeLimit: false, overdraftLimit: 200 },
+            }),
+          ],
+        },
+      },
+    );
+    const caption = container.querySelector(
+      ".schematic-credit-burndown__caption",
+    );
+    expect(caption).toHaveTextContent(
+      "200 extra AI credits used · $4.00. Limit reached. Extra usage is paused until your invoice for it is paid.",
+    );
+    expect(caption).toHaveClass("schematic-credit-burndown__caption--danger");
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    expect(onAddCredits).toHaveBeenCalledOnce();
+  });
+
+  test("says the overage is still billed once arrears are off", () => {
+    renderBurndown(
+      { creditId: "bcr_ai" },
+      {
+        credit: below(-146),
+        data: {
+          creditBalances: [
+            arrearsCreditBalance({
+              debt: 146,
+              overdraft: { overdraftLimit: 0, postpaidEnabled: false },
+            }),
+          ],
+        },
+      },
+    );
+    expect(
+      screen.getByText(
+        "None left. 146 extra AI credits used · $2.92, still billed.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Overage limit/)).toBeNull();
+  });
+
+  test("labels a paid invoice's step", () => {
+    const history = creditUsageHistory();
+    history.events.push({
+      amount: 146,
+      eventAt: utcDayFromNow(0),
+      grantReason: "postpaid_settlement",
+      kind: "grant",
+    });
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: history },
+    );
+    expect(
+      Array.from(
+        container.querySelectorAll(".schematic-credit-burndown__marker-label"),
+      ).map((label) => label.textContent),
+    ).toContain("Invoice paid");
+    fireEvent.focus(screen.getByRole("group", { name: /^Usage by day/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Invoice paid+146");
   });
 });
 

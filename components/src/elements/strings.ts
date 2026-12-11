@@ -255,6 +255,16 @@ export type ElementStrings = {
   creditBurndownForecastAfterReset: string;
   creditBurndownDepleted: string;
   creditBurndownPastZero: string;
+  creditBurndownExtraUsed: string;
+  creditBurndownExtraUsedMoney: string;
+  creditBurndownExtraBilled: string;
+  creditBurndownExtraBilledMoney: string;
+  creditBurndownForecastLimit: string;
+  creditBurndownOverageBlocked: string;
+  creditBurndownOverageBlockedLocked: string;
+  creditBurndownOverageLimit: string;
+  creditBurndownInvoicePaid: string;
+  creditBurndownForgiven: string;
   creditBurndownAddCredits: string;
   creditBurndownFeatureUsed: string;
   creditBurndownFeatureUsedUnlimited: string;
@@ -824,6 +834,21 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
     "At this rate you have enough until the {{reset}} reset.",
   creditBurndownDepleted: "None left.",
   creditBurndownPastZero: "None left. {{amount}} extra {{units}} used.",
+  creditBurndownExtraUsed: "{{amount}} extra {{units}} used.",
+  creditBurndownExtraUsedMoney: "{{amount}} extra {{units}} used · {{money}}.",
+  creditBurndownExtraBilled:
+    "None left. {{amount}} extra {{units}} used, still billed.",
+  creditBurndownExtraBilledMoney:
+    "None left. {{amount}} extra {{units}} used · {{money}}, still billed.",
+  creditBurndownForecastLimit:
+    "At this rate you reach your overage limit on {{date}}.",
+  creditBurndownOverageBlocked:
+    "Limit reached. Extra usage is paused until you raise the limit or your invoice for it is paid.",
+  creditBurndownOverageBlockedLocked:
+    "Limit reached. Extra usage is paused until your invoice for it is paid.",
+  creditBurndownOverageLimit: "Overage limit {{limit}}",
+  creditBurndownInvoicePaid: "Invoice paid",
+  creditBurndownForgiven: "Forgiven",
   creditBurndownAddCredits: "Add credits",
   creditBurndownFeatureUsed: "{{used}} of {{limit}} used.",
   creditBurndownFeatureUsedUnlimited: "{{used}} used.",

@@ -302,6 +302,36 @@ export function creditBalance(
   };
 }
 
+/**
+ * AI credits billed in arrears, `debt` past zero on the overdraft grant, with
+ * a plan default overage limit of 5,000 at 2¢ a credit.
+ */
+export function arrearsCreditBalance({
+  debt,
+  overdraft = {},
+}: {
+  debt: number;
+  overdraft?: Partial<CreditOverdraft>;
+}): CreditBalanceEntry {
+  return creditBalance({
+    creditId: "bcr_ai",
+    grants: [
+      creditGrant({
+        grantReason: "postpaid_overdraft",
+        planId: undefined,
+        planName: undefined,
+        quantity: 0,
+        quantityRemaining: -debt,
+        quantityUsed: debt,
+        renewalPeriod: undefined,
+        resetsAt: undefined,
+      }),
+    ],
+    overdraft: creditOverdraft({ debt, ...overdraft }),
+    remaining: -debt,
+  });
+}
+
 /** A plan default of 5,000 credits at 2¢ each, with up to 20,000 allowed. */
 export function creditOverdraft(
   overrides: Partial<CreditOverdraft> = {},

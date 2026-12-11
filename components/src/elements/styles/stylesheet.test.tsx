@@ -20,6 +20,7 @@ import { PricingTable } from "../PricingTable";
 import { UnsubscribeButton } from "../UnsubscribeButton";
 import { UpcomingBill } from "../UpcomingBill";
 import {
+  arrearsCreditBalance,
   cardPaymentMethod,
   catalogPrice,
   company,
@@ -227,8 +228,28 @@ function burndowns() {
       <CreditBurndown creditId="bcr_ai" locale="en-US" />
     </BillingDataProvider>,
   ).container.firstElementChild as HTMLElement;
+  const paused = creditUsageHistory({ burn: 60 });
+  paused.days = paused.days.map((day) => ({
+    ...day,
+    balance: day.balance - 330,
+  }));
+  const blocked = render(
+    <BillingDataProvider
+      creditUsageHistory={{ bcr_ai: paused }}
+      data={{
+        creditBalances: [
+          arrearsCreditBalance({
+            debt: 200,
+            overdraft: { overdraftLimit: 200 },
+          }),
+        ],
+      }}
+    >
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
   const pending = tree(<CreditBurndown creditId="bcr_ai" locale="en-US" />, {});
-  return [credit, fiveHues, named, idle, overdrawn, pending];
+  return [credit, fiveHues, named, idle, overdrawn, blocked, pending];
 }
 
 /** A default card expiring this month, judged against the real clock, so

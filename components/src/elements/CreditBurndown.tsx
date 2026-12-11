@@ -4,7 +4,7 @@ import {
   useUsageHistory,
   type UsageHistoryPeriod,
 } from "@schematichq/schematic-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   StatusFrame,
@@ -22,6 +22,7 @@ import {
   httpStatus,
   type BurndownGroupBy,
   type BurndownSeries,
+  type CreditBurndownDay,
   type CreditBurndownView,
   type FeatureBurndownView,
 } from "./model";
@@ -91,14 +92,14 @@ function CreditMode({
   const locale = useResolvedLocale(rest.locale);
   const t = useTranslator(rest.strings, rest.locale);
 
+  const balance = balances?.find((entry) => entry.creditId === creditId);
   const view = useMemo(
     () =>
       handle.data === undefined || handle.data.external
         ? undefined
-        : deriveCreditBurndown(handle.data, { groupBy, locale }),
-    [groupBy, handle.data, locale],
+        : deriveCreditBurndown(handle.data, { balance, groupBy, locale }),
+    [balance, groupBy, handle.data, locale],
   );
-  const balance = balances?.find((entry) => entry.creditId === creditId);
 
   if (handle.data?.external === true && handle.error === undefined) {
     return null;
@@ -130,18 +131,19 @@ function CreditMode({
       {view !== undefined && (
         <CreditChart
           {...rest}
-          pastZeroUnits={
-            balance === undefined || view.forecast?.kind !== "depleted"
+          unitsFor={
+            balance === undefined
               ? undefined
-              : featureName(
-                  {
-                    name: balance.creditName,
-                    pluralName: balance.creditPluralName,
-                    singularName: balance.creditSingularName,
-                  },
-                  view.forecast.pastZero,
-                  locale,
-                )
+              : (amount: number) =>
+                  featureName(
+                    {
+                      name: balance.creditName,
+                      pluralName: balance.creditPluralName,
+                      singularName: balance.creditSingularName,
+                    },
+                    amount,
+                    locale,
+                  )
           }
           resolvedLocale={locale}
           showForecast={showForecast}
@@ -358,17 +360,17 @@ function CreditChart({
   addCreditsTarget,
   addCreditsUrl,
   onAddCredits,
-  pastZeroUnits,
   showForecast,
   resolvedLocale,
   showLegend = true,
   t,
+  unitsFor,
   view,
 }: CreditBurndownCommonProps & {
-  pastZeroUnits: string | undefined;
   resolvedLocale: string;
   showForecast: boolean;
   t: Translator;
+  unitsFor: ((amount: number) => string) | undefined;
   view: CreditBurndownView;
 }) {
   const { days, forecast, series } = view;
@@ -398,7 +400,10 @@ function CreditChart({
       const after = before + day.change;
       linePoints.push([i, before], [i, after]);
       steps.push({
-        label: day.changeText,
+        label:
+          day.changeReason === undefined
+            ? day.changeText
+            : t(changeLabel(day.changeReason)),
         step: day.change > 0 ? "up" : "down",
         x: i,
         y: yOf((before + after) / 2, scale),
@@ -410,11 +415,14 @@ function CreditChart({
     .map(([x, value]) => `${x},${yOf(value, scale)}`)
     .join(" ");
 
+  const overageLimit =
+    view.arrears?.enabled === true ? view.arrears.limit : undefined;
+  const floor = overageLimit === undefined ? 0 : -overageLimit;
   let forecastPoints: string | undefined;
   if (showForecast && forecast?.kind === "runsOut" && last !== undefined) {
     const from = days.length - 0.5;
     const span = Math.min(forecast.daysLeft, slots - from);
-    const end = Math.max(0, last.balance - forecast.ratePerDay * span);
+    const end = Math.max(floor, last.balance - forecast.ratePerDay * span);
     forecastPoints = `${from},${yOf(last.balance, scale)} ${from + span},${yOf(end, scale)}`;
   }
 
@@ -454,11 +462,13 @@ function CreditChart({
         ? []
         : [
             {
-              id: day.change > 0 ? "added" : "removed",
+              id: day.changeReason ?? (day.change > 0 ? "added" : "removed"),
               label: t(
-                day.change > 0
-                  ? "creditBurndownAdded"
-                  : "creditBurndownRemoved",
+                day.changeReason !== undefined
+                  ? changeLabel(day.changeReason)
+                  : day.change > 0
+                    ? "creditBurndownAdded"
+                    : "creditBurndownRemoved",
               ),
               value: day.changeText,
             },
@@ -479,12 +489,15 @@ function CreditChart({
   const heads = [
     { id: "balance", label: t("creditBurndownBalance") },
     { id: "consumed", label: t("creditBurndownUsedPerDay") },
-    ...(days.some((day) => day.change > 0)
+    ...(days.some((day) => day.change > 0 && day.changeReason === undefined)
       ? [{ id: "added", label: t("creditBurndownAdded") }]
       : []),
     ...(days.some((day) => day.change < 0)
       ? [{ id: "removed", label: t("creditBurndownRemoved") }]
       : []),
+    ...(["settled", "forgiven"] as const)
+      .filter((reason) => days.some((day) => day.changeReason === reason))
+      .map((reason) => ({ id: reason, label: t(changeLabel(reason)) })),
     ...(series.length > 1
       ? series.map((one) => ({
           id: `series:${one.key}`,
@@ -493,10 +506,7 @@ function CreditChart({
       : []),
   ];
 
-  const warn =
-    showForecast &&
-    (forecast?.kind === "depleted" ||
-      (forecast?.kind === "runsOut" && forecast.beforeReset));
+  const caption = creditCaption(view, showForecast, t, unitsFor);
 
   return (
     <div className="schematic-credit-burndown__body" ref={ref}>
@@ -506,6 +516,16 @@ function CreditChart({
         endText={axis.endText}
         endWarn={axis.endWarn}
         extraDays={extraDays}
+        limit={
+          overageLimit === undefined
+            ? undefined
+            : {
+                label: t("creditBurndownOverageLimit", {
+                  limit: view.arrears?.limitText,
+                }),
+                y: yOf(-overageLimit, scale),
+              }
+        }
         markers={markers}
         startText={days[0]?.dateText ?? ""}
         t={t}
@@ -532,6 +552,15 @@ function CreditChart({
             );
           });
         })}
+        {overageLimit !== undefined && (
+          <line
+            className="schematic-credit-burndown__limit"
+            x1={0}
+            x2={slots}
+            y1={yOf(-overageLimit, scale)}
+            y2={yOf(-overageLimit, scale)}
+          />
+        )}
         {view.minBalance < 0 && (
           <line
             className="schematic-credit-burndown__zero"
@@ -572,60 +601,158 @@ function CreditChart({
           </li>
         </ul>
       )}
-      {view.empty ? (
-        <p className="schematic-muted schematic-small schematic-credit-burndown__caption">
-          {t("creditBurndownEmpty")}
+      {caption.sentences.length > 0 && (
+        <p
+          className={cx(
+            "schematic-small",
+            "schematic-credit-burndown__caption",
+            caption.muted && "schematic-muted",
+            caption.tone === "warning" &&
+              "schematic-credit-burndown__caption--warning",
+            caption.tone === "danger" &&
+              "schematic-credit-burndown__caption--danger",
+          )}
+        >
+          {caption.sentences.map((sentence, i) => (
+            <Fragment key={i}>
+              {i > 0 && " "}
+              {sentence}
+            </Fragment>
+          ))}
+          {caption.addCredits && (
+            <AddCredits
+              label={t("creditBurndownAddCredits")}
+              onAddCredits={onAddCredits}
+              target={addCreditsTarget}
+              url={addCreditsUrl}
+            />
+          )}
         </p>
-      ) : (
-        showForecast &&
-        forecast !== null && (
-          <p
-            className={cx(
-              "schematic-small",
-              "schematic-credit-burndown__caption",
-              warn && "schematic-credit-burndown__caption--warning",
-            )}
-          >
-            {forecast.kind === "depleted"
-              ? forecast.pastZero > 0 && pastZeroUnits !== undefined
-                ? t("creditBurndownPastZero", {
-                    amount: forecast.pastZeroText,
-                    units: pastZeroUnits,
-                  })
-                : t("creditBurndownDepleted")
-              : forecast.beforeReset
-                ? rich(
-                    t,
-                    "creditBurndownForecastBeforeReset",
-                    { date: forecast.zeroText, reset: view.resetText },
-                    ["date"],
-                  )
-                : view.resetText !== undefined
-                  ? rich(
-                      t,
-                      "creditBurndownForecastAfterReset",
-                      { reset: view.resetText },
-                      ["reset"],
-                    )
-                  : rich(
-                      t,
-                      "creditBurndownForecast",
-                      { date: forecast.zeroText },
-                      ["date"],
-                    )}
-            {warn && (
-              <AddCredits
-                label={t("creditBurndownAddCredits")}
-                onAddCredits={onAddCredits}
-                target={addCreditsTarget}
-                url={addCreditsUrl}
-              />
-            )}
-          </p>
-        )
       )}
     </div>
   );
+}
+
+function changeLabel(
+  reason: NonNullable<CreditBurndownDay["changeReason"]>,
+): StringKey {
+  return reason === "settled"
+    ? "creditBurndownInvoicePaid"
+    : "creditBurndownForgiven";
+}
+
+/**
+ * The credit's caption. Billing in arrears is read from the company's
+ * effective state: while it's on, the floor is the overage limit below zero;
+ * with it off, usage stops at zero and what ran past it is still billed.
+ */
+function creditCaption(
+  view: CreditBurndownView,
+  showForecast: boolean,
+  t: Translator,
+  unitsFor: ((amount: number) => string) | undefined,
+): {
+  addCredits: boolean;
+  muted: boolean;
+  sentences: React.ReactNode[];
+  tone: "warning" | "danger" | undefined;
+} {
+  const { arrears, forecast } = view;
+  const sentences: React.ReactNode[] = [];
+  let tone: "warning" | "danger" | undefined;
+  let addCredits = false;
+
+  if (arrears?.enabled === true) {
+    const units = unitsFor?.(arrears.debt);
+    if (arrears.debt > 0 && units !== undefined) {
+      sentences.push(
+        arrears.debtMoney === null
+          ? t("creditBurndownExtraUsed", {
+              amount: arrears.debtText,
+              units,
+            })
+          : t("creditBurndownExtraUsedMoney", {
+              amount: arrears.debtText,
+              money: arrears.debtMoney,
+              units,
+            }),
+      );
+    }
+    if (forecast?.kind === "depleted") {
+      sentences.push(
+        t(
+          arrears.canChangeLimit
+            ? "creditBurndownOverageBlocked"
+            : "creditBurndownOverageBlockedLocked",
+        ),
+      );
+      tone = "danger";
+      addCredits = true;
+    } else if (showForecast && forecast?.kind === "runsOut") {
+      sentences.push(
+        rich(t, "creditBurndownForecastLimit", { date: forecast.zeroText }, [
+          "date",
+        ]),
+      );
+      addCredits = forecast.beforeReset;
+    }
+    if (tone === undefined && arrears.tone !== "ok") {
+      tone = arrears.tone === "blocked" ? "danger" : "warning";
+    }
+  } else if (forecast?.kind === "depleted") {
+    const units = unitsFor?.(forecast.pastZero);
+    if (forecast.pastZero > 0 && units !== undefined) {
+      const vars = { amount: forecast.pastZeroText, units };
+      sentences.push(
+        arrears === null
+          ? t("creditBurndownPastZero", vars)
+          : arrears.debtMoney === null
+            ? t("creditBurndownExtraBilled", vars)
+            : t("creditBurndownExtraBilledMoney", {
+                ...vars,
+                money: arrears.debtMoney,
+              }),
+      );
+    } else {
+      sentences.push(t("creditBurndownDepleted"));
+    }
+    tone = "warning";
+    addCredits = true;
+  } else if (!view.empty && showForecast && forecast?.kind === "runsOut") {
+    sentences.push(
+      forecast.beforeReset
+        ? rich(
+            t,
+            "creditBurndownForecastBeforeReset",
+            { date: forecast.zeroText, reset: view.resetText },
+            ["date"],
+          )
+        : view.resetText !== undefined
+          ? rich(
+              t,
+              "creditBurndownForecastAfterReset",
+              { reset: view.resetText },
+              ["reset"],
+            )
+          : rich(t, "creditBurndownForecast", { date: forecast.zeroText }, [
+              "date",
+            ]),
+    );
+    if (forecast.beforeReset) {
+      tone = "warning";
+      addCredits = true;
+    }
+  }
+
+  if (sentences.length === 0 && view.empty) {
+    return {
+      addCredits: false,
+      muted: true,
+      sentences: [t("creditBurndownEmpty")],
+      tone: undefined,
+    };
+  }
+  return { addCredits, muted: false, sentences, tone };
 }
 
 function FeatureChart({
