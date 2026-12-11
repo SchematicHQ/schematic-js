@@ -101,7 +101,7 @@ export function deriveCreditUsage(
 
 // The API keeps arrears debt on the overdraft grant until the invoice is paid,
 // so a later grant raises `remaining` without clearing it.
-function overdraftDebt(balance: CreditBalanceEntry): number {
+export function overdraftDebt(balance: CreditBalanceEntry): number {
   const owed = balance.grants
     .filter((grant) => grant.grantReason === "postpaid_overdraft")
     .reduce((sum, grant) => sum - grant.quantityRemaining, 0);

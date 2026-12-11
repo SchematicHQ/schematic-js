@@ -7,6 +7,7 @@ import { SchematicProvider } from "@schematichq/schematic-react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
+import { CreditBurndown } from "./CreditBurndown";
 import { CreditLog } from "./CreditLog";
 import { CreditUsage } from "./CreditUsage";
 import { IncludedFeatures } from "./IncludedFeatures";
@@ -18,7 +19,12 @@ import { PlanManager } from "./PlanManager";
 import { UnsubscribeButton } from "./UnsubscribeButton";
 import { UpcomingBill } from "./UpcomingBill";
 import { billingResources } from "./common";
-import { featureUserUsage, invoice } from "./fixtures/builders";
+import {
+  creditUsageHistory,
+  featureUsageHistory,
+  featureUserUsage,
+  invoice,
+} from "./fixtures/builders";
 import { SCENARIOS } from "./fixtures/scenarios";
 
 /**
@@ -103,6 +109,34 @@ function serve(
                 ),
               has_more: offset + limit < ledger.length,
             },
+            params: {},
+          }),
+          { status: 200 },
+        );
+      }
+      const creditHistory = /^\/company\/credits\/([^/]+)\/history$/.exec(
+        url.pathname,
+      );
+      if (flagged && creditHistory !== null) {
+        return new Response(
+          JSON.stringify({
+            data: billingApi.CompanyCreditUsageHistoryResponseDataToJSON(
+              creditUsageHistory({ creditId: creditHistory[1] }),
+            ),
+            params: { period: url.searchParams.get("period") },
+          }),
+          { status: 200 },
+        );
+      }
+      const featureHistory = /^\/company\/usage\/([^/]+)\/history$/.exec(
+        url.pathname,
+      );
+      if (flagged && featureHistory !== null) {
+        return new Response(
+          JSON.stringify({
+            data: billingApi.CompanyFeatureUsageHistoryResponseDataToJSON(
+              featureUsageHistory({ featureId: featureHistory[1] }),
+            ),
             params: {},
           }),
           { status: 200 },
@@ -279,6 +313,38 @@ describe("end to end", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("3,000 AI credits")).toBeInTheDocument();
     expect(screen.getByText("1,760 left")).toBeInTheDocument();
+  });
+
+  test("CreditBurndown", async () => {
+    renderStack(
+      <CreditBurndown creditId="bcr_ai" locale="en-US" period="7d" />,
+      "tok",
+    );
+    expect(
+      await screen.findByText(/At this rate you have enough until the/),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelectorAll(".schematic-credit-burndown__bar"),
+    ).toHaveLength(45);
+  });
+
+  test("CreditBurndown, a feature", async () => {
+    renderStack(<CreditBurndown featureId="feat_api" locale="en-US" />, "tok");
+    expect(await screen.findByText("720 of 1,000 used.")).toBeInTheDocument();
+  });
+
+  test("CreditBurndown, an account off the flag", async () => {
+    renderStack(
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />,
+      "tok",
+      SCENARIOS.pro(),
+      false,
+    );
+    expect(
+      await screen.findByText(
+        "Usage history is not available for this account.",
+      ),
+    ).toBeInTheDocument();
   });
 
   test("CreditUsage", async () => {

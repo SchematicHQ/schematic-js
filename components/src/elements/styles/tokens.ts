@@ -44,6 +44,11 @@ export const SCHEMATIC_TOKENS: Record<string, string> = {
   "--schematic-primary": ld("#000000", "#ffffff"),
   "--schematic-primary-contrast": ld("#ffffff", "#000000"),
   "--schematic-radius": "0.625rem",
+  "--schematic-series-a": ld("#2a78d6", "#3987e5"),
+  "--schematic-series-b": ld("#eb6834", "#d95926"),
+  "--schematic-series-c": ld("#1baf7a", "#199e70"),
+  "--schematic-series-d": ld("#eda100", "#c98500"),
+  "--schematic-series-e": ld("#e87ba4", "#d55181"),
   "--schematic-shadow": `0px 1px 20px 0px ${ld("#1018280f", "#00000099")}, 0px 1px 3px 0px ${ld("#1018281a", "#0000007a")}`,
   "--schematic-space": "1rem",
   "--schematic-surface": ld(

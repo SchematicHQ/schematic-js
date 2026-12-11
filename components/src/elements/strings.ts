@@ -236,6 +236,45 @@ export type ElementStrings = {
   overageLimitTurnOff: string;
   overageLimitKeepOn: string;
   overageLimitToggleError: string;
+  creditBurndownLoading: string;
+  creditBurndownHeader: string;
+  creditBurndownFeatureHeader: string;
+  creditBurndownError: string;
+  creditBurndownUnavailable: string;
+  creditBurndownEmpty: string;
+  creditBurndownNoCredits: string;
+  creditBurndownBalance: string;
+  creditBurndownAdded: string;
+  creditBurndownRemoved: string;
+  creditBurndownUsedPerDay: string;
+  creditBurndownPeriodTotal: string;
+  creditBurndownLimit: string;
+  creditBurndownOther: string;
+  creditBurndownTotal: string;
+  creditBurndownForecast: string;
+  creditBurndownForecastBeforeReset: string;
+  creditBurndownForecastAfterReset: string;
+  creditBurndownDepleted: string;
+  creditBurndownPastZero: string;
+  creditBurndownExtraUsed: string;
+  creditBurndownExtraUsedMoney: string;
+  creditBurndownExtraBilled: string;
+  creditBurndownExtraBilledMoney: string;
+  creditBurndownForecastLimit: string;
+  creditBurndownOverageBlocked: string;
+  creditBurndownOverageBlockedLocked: string;
+  creditBurndownOverageLimit: string;
+  creditBurndownInvoicePaid: string;
+  creditBurndownForgiven: string;
+  creditBurndownAddCredits: string;
+  creditBurndownFeatureUsed: string;
+  creditBurndownFeatureUsedUnlimited: string;
+  creditBurndownFeatureForecast: string;
+  creditBurndownFeatureForecastBeforeReset: string;
+  creditBurndownLimitReached: string;
+  creditBurndownChartLabel: string;
+  creditBurndownColumnDate: string;
+  creditBurndownRange: string;
 
   planManagerLoading: string;
   planManagerError: string;
@@ -775,6 +814,53 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitTurnOff: "Turn off",
   overageLimitKeepOn: "Keep on",
   overageLimitToggleError: "Your overages could not be changed.",
+  creditBurndownLoading: "Loading usage history",
+  creditBurndownHeader: "Credit burndown",
+  creditBurndownFeatureHeader: "Usage history",
+  creditBurndownError: "There was a problem retrieving your usage history.",
+  creditBurndownUnavailable: "Usage history is not available for this account.",
+  creditBurndownEmpty: "No usage this period",
+  creditBurndownNoCredits: "This account holds none of these credits.",
+  creditBurndownBalance: "Balance",
+  creditBurndownAdded: "Added",
+  creditBurndownRemoved: "Removed",
+  creditBurndownUsedPerDay: "Used per day",
+  creditBurndownPeriodTotal: "Used this period",
+  creditBurndownLimit: "Limit {{limit}}",
+  creditBurndownOther: "Other",
+  creditBurndownTotal: "Usage",
+  creditBurndownForecast: "At this rate you run out around {{date}}.",
+  creditBurndownForecastBeforeReset:
+    "At this rate you run out around {{date}}, before the {{reset}} reset.",
+  creditBurndownForecastAfterReset:
+    "At this rate you have enough until the {{reset}} reset.",
+  creditBurndownDepleted: "None left.",
+  creditBurndownPastZero: "None left. {{amount}} extra {{units}} used.",
+  creditBurndownExtraUsed: "{{amount}} extra {{units}} used.",
+  creditBurndownExtraUsedMoney: "{{amount}} extra {{units}} used · {{money}}.",
+  creditBurndownExtraBilled:
+    "None left. {{amount}} extra {{units}} used, still billed.",
+  creditBurndownExtraBilledMoney:
+    "None left. {{amount}} extra {{units}} used · {{money}}, still billed.",
+  creditBurndownForecastLimit:
+    "At this rate you reach your overage limit on {{date}}.",
+  creditBurndownOverageBlocked:
+    "Limit reached. Extra usage is paused until you raise the limit or your invoice for it is paid.",
+  creditBurndownOverageBlockedLocked:
+    "Limit reached. Extra usage is paused until your invoice for it is paid.",
+  creditBurndownOverageLimit: "Overage limit {{limit}}",
+  creditBurndownInvoicePaid: "Invoice paid",
+  creditBurndownForgiven: "Forgiven",
+  creditBurndownAddCredits: "Add credits",
+  creditBurndownFeatureUsed: "{{used}} of {{limit}} used.",
+  creditBurndownFeatureUsedUnlimited: "{{used}} used.",
+  creditBurndownFeatureForecast: "At this rate you reach the limit {{date}}.",
+  creditBurndownFeatureForecastBeforeReset:
+    "At this rate you reach the limit {{date}}, before the {{reset}} reset.",
+  creditBurndownLimitReached: "Limit reached.",
+  creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
+  creditBurndownColumnDate: "Date",
+  creditBurndownRange: "{{start}} to {{end}}",
 
   planManagerLoading: "Loading your plan",
   planManagerError: "There was a problem retrieving your plan.",

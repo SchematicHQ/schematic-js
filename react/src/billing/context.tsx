@@ -14,12 +14,17 @@ import type {
   CheckoutWrite,
   CreditLedgerQuery,
   CreditOverdraftUpdate,
+  CreditUsageHistory,
   CreditUserUsage,
+  FeatureUsageHistory,
   FeatureUserUsage,
   InvoiceQuery,
   ResourceState,
   SetupIntent,
   TaxIdInput,
+  UsageHistory,
+  UsageHistoryParams,
+  UsageHistoryPeriod,
 } from "./contract";
 import type { SessionEvent } from "./client";
 
@@ -103,6 +108,15 @@ export interface BillingDataSource {
   /** One credit's consumption by user, keyed like `featureUserUsage`. */
   subscribeCreditUserUsage(creditId: string, listener: () => void): () => void;
   creditUserUsage(creditId: string): ResourceHandle<CreditUserUsage>;
+  /**
+   * One credit's or feature's history by day, keyed like `featureUserUsage`.
+   * `params` arrive normalized, with `period` set.
+   */
+  subscribeUsageHistory(
+    params: UsageHistoryParams,
+    listener: () => void,
+  ): () => void;
+  usageHistory(params: UsageHistoryParams): ResourceHandle<UsageHistory>;
   /** Never rejects: a failure lands on the resource's `error`. */
   loadMoreInvoices: (query: InvoiceQuery) => Promise<void>;
   /** Never rejects, as `loadMoreInvoices`. */
@@ -211,6 +225,8 @@ export const missingBillingSource: BillingDataSource = {
   featureUserUsage: () => missingHandle,
   subscribeCreditUserUsage: () => () => {},
   creditUserUsage: () => missingHandle,
+  subscribeUsageHistory: () => () => {},
+  usageHistory: () => missingHandle,
   loadMoreInvoices: () => Promise.resolve(),
   loadMoreCreditLedger: () => Promise.resolve(),
   invalidateAll: () => {},
@@ -239,6 +255,16 @@ interface BillingDataProviderDataProps {
   featureUserUsage?: Record<string, FeatureUserUsage>;
   /** Consumption by user, by credit id; a credit left out reports as pending. */
   creditUserUsage?: Record<string, CreditUserUsage>;
+  /**
+   * History by credit id: one answer for every period, or one per period
+   * (`billing`, `30d`, `7d`). A credit or period left out reports as pending.
+   */
+  creditUsageHistory?: Record<string, UsageHistoryFixture<CreditUsageHistory>>;
+  /** As `creditUsageHistory`, by feature id. */
+  featureUsageHistory?: Record<
+    string,
+    UsageHistoryFixture<FeatureUsageHistory>
+  >;
   /** Simulated loading / failure per resource; wins over `data`. */
   status?: BillingDataStatus;
   onRefetch?: (name: BillingResourceName) => void;
@@ -262,11 +288,28 @@ interface BillingDataProviderDataProps {
 export type BillingDataProviderProps = BillingDataProviderDataProps &
   SchematicI18nConfig;
 
+/** One history for every period, or one per period. */
+export type UsageHistoryFixture<T> = T | Partial<Record<UsageHistoryPeriod, T>>;
+
+function forPeriod<T extends object>(
+  fixture: T | Partial<Record<UsageHistoryPeriod, T>> | undefined,
+  period: UsageHistoryPeriod,
+): T | undefined {
+  if (fixture === undefined) {
+    return undefined;
+  }
+  return "days" in fixture
+    ? (fixture as T)
+    : (fixture as Partial<Record<UsageHistoryPeriod, T>>)[period];
+}
+
 export function BillingDataProvider({
   actions,
   children,
+  creditUsageHistory,
   creditUserUsage,
   data,
+  featureUsageHistory,
   featureUserUsage,
   locale,
   onLoadMoreCreditLedger,
@@ -287,6 +330,7 @@ export function BillingDataProvider({
       string,
       ResourceHandle<CreditUserUsage>
     >();
+    const historyHandles = new Map<string, ResourceHandle<UsageHistory>>();
     return {
       actions: rejectingActions(
         (name) => new Error(BILLING_ACTION_UNAVAILABLE_MESSAGE(name)),
@@ -344,6 +388,28 @@ export function BillingDataProvider({
         creditUsageHandles.set(creditId, handle);
         return handle;
       },
+      subscribeUsageHistory: () => () => {},
+      usageHistory: ({ credit, feature, period = "billing" }) => {
+        const key = `${credit !== undefined ? `credit:${credit}` : `feature:${feature}`}:${period}`;
+        const cached = historyHandles.get(key);
+        if (cached !== undefined) {
+          return cached;
+        }
+        const value = forPeriod<UsageHistory>(
+          credit !== undefined
+            ? creditUsageHistory?.[credit]
+            : featureUsageHistory?.[feature],
+          period,
+        );
+        const handle = {
+          data: value,
+          error: undefined,
+          isPending: value === undefined,
+          refetch: () => {},
+        };
+        historyHandles.set(key, handle);
+        return handle;
+      },
       loadMoreInvoices: (query) => {
         onLoadMoreInvoices?.(query);
         return Promise.resolve();
@@ -357,8 +423,10 @@ export function BillingDataProvider({
     };
   }, [
     actions,
+    creditUsageHistory,
     creditUserUsage,
     data,
+    featureUsageHistory,
     featureUserUsage,
     onLoadMoreCreditLedger,
     onLoadMoreInvoices,
