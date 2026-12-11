@@ -14,7 +14,7 @@ The server prepares the ledger before it arrives:
 - `purchasable` says whether a bundle of the credit is on offer to the company's plan.
 - `composition` states how a per-license plan grant adds up per period.
 
-`deriveCreditUsage` turns the balances into display parts: each credit's remaining amount (to ten fraction digits), its ledger rows by `kind` (`plan`, `bundle`, `autoTopup`, `promotional`) with their dates, and the composition, where the renewal day is an ordinal in English ("1st") and a plain number in other languages.
+`deriveCreditUsage` turns the balances into display parts: each credit's remaining amount (to ten fraction digits; the server's net balance, with unpaid overage moved out of it rather than shown below zero), `extraUsed` for the unpaid overage on its postpaid overdraft grant, which a later grant doesn't clear, its ledger rows by `kind` (`plan`, `bundle`, `autoTopup`, `promotional`) with their dates, leaving out the grants that book and clear a postpaid credit's overage, and the composition, where the renewal day is an ordinal in English ("1st") and a plain number in other languages.
 
 `useCreditUserUsage(creditId)` reads one credit's usage by user, which the store loads from `GET /company/credits/:credit_id/users` the first time it is read: the heaviest 20 users of a credit over the span of its live grants. A credit the company holds no live grant of gets an empty breakdown, so the element doesn't ask for one.
 
@@ -57,7 +57,7 @@ function Credits() {
 | `className`, `locale`         | —       | Root class; BCP 47 tag for formatting.                          |
 | `strings`                     | —       | Copy for this element by key; wins over the provider's.         |
 
-"Buy More" shows only on a credit a bundle sells to the company's plan, and only when the host gives it somewhere to go. "See balance details" opens the ledger, which shows three grants and then "See all" for the rest; a credit with no grants shows neither the ledger nor usage by user. A company with no credits, and a plan that draws on none, renders nothing.
+"Buy More" shows only on a credit a bundle sells to the company's plan, and only when the host gives it somewhere to go. "See balance details" opens the ledger, which shows three grants and then "See all" for the rest; a credit with no grants shows neither the ledger nor usage by user. A credit with unpaid overage says how much extra was used, and its remaining leaves that overage out: 0 while it has nothing else, what is left after the debt once a later grant lands, and any other shortfall below zero as it is. The ledger leaves out the postpaid grants, so a credit owing only overage has no ledger but still shows usage by user; a host building its own card should gate the breakdown on `source.grants`, not on `ledger`. A company with no credits, and a plan that draws on none, renders nothing.
 
 ## Localizing it
 

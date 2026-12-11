@@ -49,6 +49,7 @@ export const creditUsageCss = `
   min-width: 0;
 }
 
+.schematic-credit-usage__extra,
 .schematic-credit-usage__composition {
   margin-top: calc(var(--schematic-space) * -1.5);
 }

@@ -1,3 +1,5 @@
+import type { CreditGrant } from "@schematichq/schematic-react";
+
 import { creditBalance, creditGrant } from "../fixtures/builders";
 
 import { deriveCreditUsage } from "./creditUsage";
@@ -34,6 +36,23 @@ describe("deriveCreditUsage", () => {
     expect(row.ledger[3].date).toBeNull();
   });
 
+  test("leaves postpaid debt and its clearing out of the ledger", () => {
+    const [row] = deriveCreditUsage(
+      [
+        creditBalance({
+          grants: [
+            creditGrant({ grantReason: "plan" }),
+            creditGrant({ grantReason: "postpaid_overdraft", quantity: 0 }),
+            creditGrant({ grantReason: "postpaid_settlement", quantity: 40 }),
+            creditGrant({ grantReason: "postpaid_forgiven", quantity: 10 }),
+          ],
+        }),
+      ],
+      { locale: L },
+    );
+    expect(row.ledger.map((g) => g.kind)).toEqual(["plan"]);
+  });
+
   test("names the renewal day as an ordinal", () => {
     const composition = (day: number) =>
       deriveCreditUsage(
@@ -57,6 +76,54 @@ describe("deriveCreditUsage", () => {
     expect(composition(23)?.renewsOn).toBe("23rd");
     expect(composition(11)?.renewsOn).toBe("11th");
     expect(composition(1)?.companyGrant).toBeNull();
+  });
+
+  test("reads extra used from the unpaid debt on the overdraft grant", () => {
+    const owing = (
+      remaining: number,
+      debt: number,
+      extra: CreditGrant[] = [],
+    ) =>
+      creditBalance({
+        remaining,
+        grants: [
+          creditGrant({
+            grantReason: "postpaid_overdraft",
+            quantity: 0,
+            quantityRemaining: -debt,
+          }),
+          ...extra,
+        ],
+      });
+    const rows = deriveCreditUsage(
+      [
+        owing(-146, 146),
+        owing(354, 146, [creditGrant({ quantityRemaining: 500 })]),
+        owing(-1, 1),
+        owing(0, 0),
+        owing(-1e-11, 1e-11),
+        owing(-80, 50, [creditGrant({ quantityRemaining: -30 })]),
+        owing(-46 - 1e-11, 1e-11, [creditGrant({ quantityRemaining: -46 })]),
+      ],
+      { locale: L },
+    );
+    expect(rows.map((row) => [row.remaining.amount, row.extraUsed])).toEqual([
+      ["0", { amount: "146", units: "AI credits" }],
+      ["354", { amount: "146", units: "AI credits" }],
+      ["0", { amount: "1", units: "AI credit" }],
+      ["0", null],
+      ["0", null],
+      ["-30", { amount: "50", units: "AI credits" }],
+      ["-46", null],
+    ]);
+  });
+
+  test("shows a balance below zero as it is when no overage is owed", () => {
+    const [prepaid] = deriveCreditUsage([creditBalance({ remaining: -46 })], {
+      locale: L,
+    });
+    expect(prepaid.remaining).toEqual({ amount: "-46", units: "AI credits" });
+    expect(prepaid.extraUsed).toBeNull();
   });
 
   test("keeps a small remainder rather than rounding it away", () => {

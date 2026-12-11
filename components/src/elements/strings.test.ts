@@ -186,6 +186,7 @@ const KEYS = [
   "creditUsageCompositionWithGrant",
   "creditUsageError",
   "creditUsageExpires",
+  "creditUsageExtraUsed",
   "creditUsageGrantAutoTopup",
   "creditUsageGrantBundle",
   "creditUsageGrantPlan",

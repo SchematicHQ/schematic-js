@@ -11,6 +11,14 @@ import {
   usableDate,
 } from "./format";
 
+// Postpaid debt and its clearing, booked as grants. Mirrors the postpaid grant
+// reasons in the API's apps/enums/credits.go.
+const POSTPAID_BOOKKEEPING = new Set<string>([
+  "postpaid_forgiven",
+  "postpaid_overdraft",
+  "postpaid_settlement",
+]);
+
 /**
  * `deriveCreditUsage`: the company's credit balances as the cards show them,
  * with numbers, names and dates formatted here. The wording is the
@@ -56,8 +64,14 @@ export interface CreditUsageRow {
   icon: string | null;
   /** What is left, to ten fraction digits, and the credit's name for it. */
   remaining: { amount: string; units: string };
+  /** Overage billed in arrears and not yet paid; `null` when none is owed. */
+  extraUsed: { amount: string; units: string } | null;
   purchasable: boolean;
-  /** Newest first. Empty for a plan credit the company holds none of. */
+  /**
+   * Newest first, without postpaid bookkeeping grants. Empty for a plan credit
+   * the company holds none of, or one it holds only debt on; `source.grants`
+   * says whether it has any live grant.
+   */
   ledger: CreditLedgerRow[];
   composition: CreditCompositionLine | null;
   /** The credit's names, for a host labelling amounts itself. */
@@ -85,6 +99,15 @@ export function deriveCreditUsage(
   return ordered.map((balance) => creditUsageRow(balance, options.locale));
 }
 
+// The API keeps arrears debt on the overdraft grant until the invoice is paid,
+// so a later grant raises `remaining` without clearing it.
+function overdraftDebt(balance: CreditBalanceEntry): number {
+  const owed = balance.grants
+    .filter((grant) => grant.grantReason === "postpaid_overdraft")
+    .reduce((sum, grant) => sum - grant.quantityRemaining, 0);
+  return Math.max(0, owed);
+}
+
 function creditUsageRow(
   balance: CreditBalanceEntry,
   locale: string,
@@ -95,6 +118,12 @@ function creditUsageRow(
     pluralName: balance.creditPluralName ?? undefined,
   };
   const composition = balance.composition;
+  const owed = overdraftDebt(balance);
+  const debt = Number(owed.toFixed(10));
+  const left = Math.min(
+    Math.max(balance.remaining, 0),
+    balance.remaining + owed,
+  );
   return {
     creditId: balance.creditId,
     name: balance.creditName,
@@ -107,11 +136,20 @@ function creditUsageRow(
         ? null
         : balance.creditIcon,
     remaining: {
-      amount: formatCredits(balance.remaining, locale),
-      units: featureName(unit, balance.remaining, locale),
+      amount: formatCredits(left, locale),
+      units: featureName(unit, left, locale),
     },
+    extraUsed:
+      debt > 0
+        ? {
+            amount: formatCredits(debt, locale),
+            units: featureName(unit, debt, locale),
+          }
+        : null,
     purchasable: balance.purchasable,
-    ledger: balance.grants.map((grant) => ledgerRow(grant, unit, locale)),
+    ledger: balance.grants
+      .filter((grant) => !POSTPAID_BOOKKEEPING.has(grant.grantReason))
+      .map((grant) => ledgerRow(grant, unit, locale)),
     composition:
       composition === undefined || composition === null
         ? null

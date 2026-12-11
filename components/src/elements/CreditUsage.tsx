@@ -181,6 +181,14 @@ export function CreditUsage({
                     />
                   )}
                 </div>
+                {showUsage && credit.extraUsed !== null && (
+                  <p
+                    className="schematic-muted schematic-small schematic-credit-usage__extra"
+                    data-testid="schematic-credit-extra-used"
+                  >
+                    {t("creditUsageExtraUsed", credit.extraUsed)}
+                  </p>
+                )}
                 {credit.composition !== null && (
                   <p className="schematic-muted schematic-small schematic-credit-usage__composition">
                     {compositionText(credit, t)}
@@ -197,7 +205,7 @@ export function CreditUsage({
               />
             )}
             {/* As in the embed: without grants there is no span to break down. */}
-            {showUsageByUser && credit.ledger.length > 0 && (
+            {showUsageByUser && credit.source.grants.length > 0 && (
               <CreditUserBreakdown credit={credit} locale={locale} t={t} />
             )}
           </section>

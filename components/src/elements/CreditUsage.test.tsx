@@ -8,7 +8,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { CreditUsage, type CreditUsageProps } from "./CreditUsage";
-import { creditUserUsage } from "./fixtures/builders";
+import { creditGrant, creditUserUsage } from "./fixtures/builders";
 import { SCENARIOS } from "./fixtures/scenarios";
 
 const L = "en-US";
@@ -109,6 +109,34 @@ describe("CreditUsage", () => {
     expect(section("AI credit")).toHaveTextContent(
       "850.25 AI credits remaining",
     );
+  });
+
+  test("a balance below zero reads none left and the extra used", () => {
+    const data = SCENARIOS.credits();
+    renderCredits({
+      ...data,
+      creditBalances: data.creditBalances?.map((balance) =>
+        balance.creditId === "bcr_ai"
+          ? {
+              ...balance,
+              remaining: -146,
+              grants: [
+                creditGrant({
+                  grantReason: "postpaid_overdraft",
+                  quantity: 0,
+                  quantityRemaining: -146,
+                }),
+              ],
+            }
+          : balance,
+      ),
+    });
+    const ai = section("AI credit");
+    expect(ai).toHaveTextContent("0 AI credits remaining");
+    expect(ai).toHaveTextContent("146 extra AI credits used");
+    expect(
+      section("Seat credit").querySelector(".schematic-credit-usage__extra"),
+    ).toBeNull();
   });
 
   test("the composition says how the plan's grants add up and when they renew", () => {
@@ -221,6 +249,35 @@ describe("CreditUsage", () => {
     expect(seat).toHaveTextContent("0 Seat credits remaining");
     expect(within(seat).queryByText("See balance details")).toBeNull();
     expect(seat.querySelector(".schematic-usage-by-user")).toBeNull();
+  });
+
+  test("a credit owing only overage still breaks down usage by user", () => {
+    const data = SCENARIOS.credits();
+    renderCredits(
+      {
+        ...data,
+        creditBalances: data.creditBalances?.map((balance) =>
+          balance.creditId === "bcr_ai"
+            ? {
+                ...balance,
+                remaining: -146,
+                grants: [
+                  creditGrant({
+                    grantReason: "postpaid_overdraft",
+                    quantity: 0,
+                    quantityRemaining: -146,
+                  }),
+                ],
+              }
+            : balance,
+        ),
+      },
+      { visibleCredits: ["bcr_ai"] },
+      { creditUserUsage: { bcr_ai: creditUserUsage() } },
+    );
+    const ai = section("AI credit");
+    expect(within(ai).queryByText("See balance details")).toBeNull();
+    expect(ai.querySelector(".schematic-usage-by-user")).not.toBeNull();
   });
 
   test("consumption by user lists who spent the credit", () => {
