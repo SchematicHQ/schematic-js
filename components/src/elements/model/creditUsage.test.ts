@@ -1,3 +1,5 @@
+import type { CreditGrant } from "@schematichq/schematic-react";
+
 import { creditBalance, creditGrant } from "../fixtures/builders";
 
 import { deriveCreditUsage } from "./creditUsage";
@@ -76,23 +78,52 @@ describe("deriveCreditUsage", () => {
     expect(composition(1)?.companyGrant).toBeNull();
   });
 
-  test("reads a balance below zero as none left and the rest as extra used", () => {
-    const [below, at, above] = deriveCreditUsage(
+  test("reads extra used from the unpaid debt on the overdraft grant", () => {
+    const owing = (
+      remaining: number,
+      debt: number,
+      extra: CreditGrant[] = [],
+    ) =>
+      creditBalance({
+        remaining,
+        grants: [
+          creditGrant({
+            grantReason: "postpaid_overdraft",
+            quantity: 0,
+            quantityRemaining: -debt,
+          }),
+          ...extra,
+        ],
+      });
+    const rows = deriveCreditUsage(
       [
-        creditBalance({ creditId: "below", remaining: -146 }),
-        creditBalance({ creditId: "at", remaining: 0 }),
-        creditBalance({ creditId: "above", remaining: 1 }),
+        owing(-146, 146),
+        owing(354, 146, [creditGrant({ quantityRemaining: 500 })]),
+        owing(-1, 1),
+        owing(0, 0),
+        owing(-1e-11, 1e-11),
+        owing(-80, 50, [creditGrant({ quantityRemaining: -30 })]),
+        owing(-46 - 1e-11, 1e-11, [creditGrant({ quantityRemaining: -46 })]),
       ],
       { locale: L },
     );
-    expect(below.remaining).toEqual({ amount: "0", units: "AI credits" });
-    expect(below.extraUsed).toEqual({ amount: "146", units: "AI credits" });
-    expect(at.extraUsed).toBeNull();
-    expect(above.extraUsed).toBeNull();
-    const [one] = deriveCreditUsage([creditBalance({ remaining: -1 })], {
+    expect(rows.map((row) => [row.remaining.amount, row.extraUsed])).toEqual([
+      ["0", { amount: "146", units: "AI credits" }],
+      ["354", { amount: "146", units: "AI credits" }],
+      ["0", { amount: "1", units: "AI credit" }],
+      ["0", null],
+      ["0", null],
+      ["-30", { amount: "50", units: "AI credits" }],
+      ["-46", null],
+    ]);
+  });
+
+  test("shows a balance below zero as it is when no overage is owed", () => {
+    const [prepaid] = deriveCreditUsage([creditBalance({ remaining: -46 })], {
       locale: L,
     });
-    expect(one.extraUsed).toEqual({ amount: "1", units: "AI credit" });
+    expect(prepaid.remaining).toEqual({ amount: "-46", units: "AI credits" });
+    expect(prepaid.extraUsed).toBeNull();
   });
 
   test("keeps a small remainder rather than rounding it away", () => {

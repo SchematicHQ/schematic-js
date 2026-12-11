@@ -205,7 +205,7 @@ export function CreditUsage({
               />
             )}
             {/* As in the embed: without grants there is no span to break down. */}
-            {showUsageByUser && credit.ledger.length > 0 && (
+            {showUsageByUser && credit.source.grants.length > 0 && (
               <CreditUserBreakdown credit={credit} locale={locale} t={t} />
             )}
           </section>

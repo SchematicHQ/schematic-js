@@ -659,6 +659,13 @@ async function everyCard() {
       creditBalances: SCENARIOS.credits().creditBalances?.map((balance) => ({
         ...balance,
         remaining: -146,
+        grants: [
+          creditGrant({
+            grantReason: "postpaid_overdraft",
+            quantity: 0,
+            quantityRemaining: -146,
+          }),
+        ],
       })),
     }),
     tree(<PaymentMethods locale="en-US" />, everyExpiry()),
