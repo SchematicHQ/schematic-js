@@ -142,12 +142,6 @@ export interface CheckoutResponseData {
   heldUntil?: Date | null;
   /**
    *
-   * @type {Date}
-   * @memberof CheckoutResponseData
-   */
-  heldUntil?: Date | null;
-  /**
-   *
    * @type {string}
    * @memberof CheckoutResponseData
    */
