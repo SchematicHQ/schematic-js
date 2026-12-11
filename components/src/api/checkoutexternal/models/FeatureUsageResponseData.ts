@@ -166,6 +166,12 @@ export interface FeatureUsageResponseData {
    */
   creditRemaining?: number | null;
   /**
+   * For credit-based entitlements, when a plan or add-on grant next replenishes the credit. Null when no plan or add-on grant for the credit renews.
+   * @type {Date}
+   * @memberof FeatureUsageResponseData
+   */
+  creditResetAt?: Date | null;
+  /**
    * Deprecated: Use credit_remaining instead.
    * @type {number}
    * @memberof FeatureUsageResponseData
@@ -251,13 +257,13 @@ export interface FeatureUsageResponseData {
    */
   isUnlimited?: boolean | null;
   /**
-   * The time at which the metric will reset.
+   * The time at which the metric will reset. Not meaningful for credit-based entitlements, whose metric period is not tied to the credit grant; use credit_reset_at instead.
    * @type {Date}
    * @memberof FeatureUsageResponseData
    */
   metricResetAt?: Date | null;
   /**
-   * If the period is current_month, when the month resets.
+   * If the period is current_month, when the month resets. Deprecated for credit-based entitlements, whose metric period is not tied to the credit grant; use credit_reset_at instead.
    * @type {MetricPeriodMonthReset}
    * @memberof FeatureUsageResponseData
    */
@@ -281,7 +287,7 @@ export interface FeatureUsageResponseData {
    */
   percentUsed?: number | null;
   /**
-   * The period over which usage is measured.
+   * The period over which usage is measured. Deprecated for credit-based entitlements, whose metric period is not tied to the credit grant; use credit_reset_at instead.
    * @type {MetricPeriod}
    * @memberof FeatureUsageResponseData
    */
@@ -387,6 +393,10 @@ export function FeatureUsageResponseDataFromJSONTyped(
         : BillingCreditGrantReasonFromJSON(json["credit_grant_reason"]),
     creditRemaining:
       json["credit_remaining"] == null ? undefined : json["credit_remaining"],
+    creditResetAt:
+      json["credit_reset_at"] == null
+        ? undefined
+        : new Date(json["credit_reset_at"]),
     creditTotal:
       json["credit_total"] == null ? undefined : json["credit_total"],
     creditTypeIcon:
@@ -497,6 +507,10 @@ export function FeatureUsageResponseDataToJSONTyped(
       value["creditGrantReason"],
     ),
     credit_remaining: value["creditRemaining"],
+    credit_reset_at:
+      value["creditResetAt"] == null
+        ? undefined
+        : (value["creditResetAt"] as any).toISOString(),
     credit_total: value["creditTotal"],
     credit_type_icon: value["creditTypeIcon"],
     credit_usage_aggregation: CreditUsageAggregationToJSON(
