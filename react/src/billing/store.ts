@@ -405,6 +405,18 @@ export class KeyedResource<T, P> {
     }
   }
 
+  async reloadAll(): Promise<void> {
+    await Promise.all(
+      Array.from(this._entries.values())
+        .filter(
+          ({ resource }) =>
+            resource.snapshot.data !== undefined ||
+            resource.subscriberCount > 0,
+        )
+        .map(({ resource }) => resource.refetch()),
+    );
+  }
+
   private _evict(): void {
     const idle = Array.from(this._entries).filter(
       ([, e]) => e.resource.subscriberCount === 0,

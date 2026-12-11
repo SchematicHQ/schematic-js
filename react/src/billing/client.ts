@@ -667,8 +667,8 @@ export class BillingStore {
 
   /**
    * Cancels the subscription at period end, then reloads what that changes:
-   * the company, its next bill and its credits' renewals. Rejects as
-   * `setDefaultPaymentMethod` does.
+   * the company, its next bill and its credits' renewals, which the usage
+   * histories carry too. Rejects as `setDefaultPaymentMethod` does.
    */
   async unsubscribe(): Promise<void> {
     await this._client.cancelSubscription();
@@ -676,6 +676,7 @@ export class BillingStore {
       this._reload(this.company),
       this._reload(this.creditBalances),
       this._reload(this.upcomingInvoice),
+      this.usageHistory.reloadAll(),
     ]);
   }
 
