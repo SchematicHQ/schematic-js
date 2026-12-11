@@ -29,9 +29,13 @@ export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
  * decided:
  *
  * * `billing` spans the credit's live grants, from the earliest one's start
- *   to now; `30d` and `7d` end today.
+ *   to now, or the last 30 days when it has none; `30d` and `7d` end today.
  * * Each day's `balance` is its closing balance, and `openingBalance` the
- *   balance before the first day.
+ *   balance before the first day. Both follow the grants the company owns: a
+ *   parent's include its children's draws on its grants, and a child's leave
+ *   out its draws on its parent's.
+ * * `consumed` counts usage only; holding credits and releasing them move the
+ *   balance without adding to it.
  * * `events` are the grants and zero-outs inside the window; transfers
  *   between grants are left out, as they leave the balance where it was.
  * * `external` — the ledger lives with the billing provider, and `days` is

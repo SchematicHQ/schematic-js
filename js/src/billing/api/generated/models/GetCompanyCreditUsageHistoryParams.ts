@@ -28,7 +28,7 @@ import {
  */
 export interface GetCompanyCreditUsageHistoryParams {
   /**
-   * The window to chart. billing (the default) is the current period: a credit's live grants, or a feature's metric period. 30d and 7d are the last 30 or 7 UTC days, today included.
+   * The window to chart. billing (the default) is the current period: the span of a credit's live grants, or the last 30 days when it has none, or a feature's metric period. 30d and 7d are the last 30 or 7 UTC days, today included.
    * @type {UsageHistoryPeriod}
    * @memberof GetCompanyCreditUsageHistoryParams
    */
