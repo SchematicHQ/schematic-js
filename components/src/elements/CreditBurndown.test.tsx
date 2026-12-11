@@ -321,6 +321,54 @@ describe("CreditBurndown, a credit", () => {
   });
 });
 
+describe("CreditBurndown, a credit the company holds none of", () => {
+  const flat = () =>
+    creditUsageHistory({
+      days: creditUsageHistory().days.map((day) => ({
+        ...day,
+        balance: 0,
+        byFeature: [],
+        consumed: 0,
+      })),
+      events: [],
+      openingBalance: 0,
+      resetsAt: undefined,
+    });
+
+  test.each([
+    ["missing from its balances", []],
+    [
+      "listed with no grants",
+      [creditBalance({ creditId: "bcr_ai", grants: [], remaining: 0 })],
+    ],
+  ])("says so instead of charting zero when %s", (_, creditBalances) => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: flat(), data: { creditBalances } },
+    );
+    expect(
+      screen.getByText("This account holds none of these credits."),
+    ).toBeInTheDocument();
+    expect(
+      container.querySelector(".schematic-credit-burndown__chart"),
+    ).toBeNull();
+    expect(screen.queryByText("None left.")).toBeNull();
+  });
+
+  test("charts a credit it does hold, even at zero", () => {
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      {
+        credit: flat(),
+        data: { creditBalances: [creditBalance({ creditId: "bcr_ai" })] },
+      },
+    );
+    expect(
+      container.querySelector(".schematic-credit-burndown__chart"),
+    ).not.toBeNull();
+  });
+});
+
 describe("CreditBurndown, a credit billed in arrears", () => {
   const below = (balance: number) =>
     creditUsageHistory({

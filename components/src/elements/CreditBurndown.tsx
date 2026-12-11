@@ -88,7 +88,7 @@ function CreditMode({
   ...rest
 }: CreditBurndownCommonProps & { creditId: string }) {
   const handle = useUsageHistory({ credit: creditId, period });
-  const { data: balances } = useCreditBalances();
+  const { data: balances, isPending: balancesPending } = useCreditBalances();
   const locale = useResolvedLocale(rest.locale);
   const t = useTranslator(rest.strings, rest.locale);
 
@@ -101,6 +101,15 @@ function CreditMode({
     [balance, groupBy, handle.data, locale],
   );
 
+  // A child company drawing on its parent's pool holds none of the credit, so
+  // its own history is a flat zero that would read as run out.
+  const holdsNone =
+    view !== undefined &&
+    balances !== undefined &&
+    (balance === undefined || balance.grants.length === 0) &&
+    view.openingBalance === 0 &&
+    view.days.every((day) => day.balance === 0 && day.change === 0);
+
   if (handle.data?.external === true && handle.error === undefined) {
     return null;
   }
@@ -110,9 +119,9 @@ function CreditMode({
       {...rest}
       error={handle.error}
       hasData={view !== undefined}
-      isPending={handle.isPending}
+      isPending={handle.isPending || balancesPending}
       onRetry={handle.refetch}
-      range={view}
+      range={holdsNone ? undefined : view}
       t={t}
       title={
         balance === undefined
@@ -128,28 +137,34 @@ function CreditMode({
             )
       }
     >
-      {view !== undefined && (
-        <CreditChart
-          {...rest}
-          unitsFor={
-            balance === undefined
-              ? undefined
-              : (amount: number) =>
-                  featureName(
-                    {
-                      name: balance.creditName,
-                      pluralName: balance.creditPluralName,
-                      singularName: balance.creditSingularName,
-                    },
-                    amount,
-                    locale,
-                  )
-          }
-          resolvedLocale={locale}
-          showForecast={showForecast}
-          t={t}
-          view={view}
-        />
+      {holdsNone ? (
+        <p className="schematic-muted schematic-small schematic-credit-burndown__caption">
+          {t("creditBurndownNoCredits")}
+        </p>
+      ) : (
+        view !== undefined && (
+          <CreditChart
+            {...rest}
+            unitsFor={
+              balance === undefined
+                ? undefined
+                : (amount: number) =>
+                    featureName(
+                      {
+                        name: balance.creditName,
+                        pluralName: balance.creditPluralName,
+                        singularName: balance.creditSingularName,
+                      },
+                      amount,
+                      locale,
+                    )
+            }
+            resolvedLocale={locale}
+            showForecast={showForecast}
+            t={t}
+            view={view}
+          />
+        )
       )}
     </Frame>
   );

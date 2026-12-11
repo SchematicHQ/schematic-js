@@ -170,6 +170,7 @@ const KEYS = [
   "creditBurndownLimit",
   "creditBurndownLimitReached",
   "creditBurndownLoading",
+  "creditBurndownNoCredits",
   "creditBurndownOther",
   "creditBurndownOverageBlocked",
   "creditBurndownOverageBlockedLocked",
