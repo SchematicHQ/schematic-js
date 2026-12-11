@@ -8,8 +8,8 @@ One credit's balance by day, or one metered feature's usage against its limit, e
 
 What the server decides:
 
-- A credit's `billing` window runs from its earliest live grant to now, leaving out the overdraft, settlement and forgiveness grants of a credit billed in arrears; one running on debt alone starts where the debt last cleared. A feature's is its current metric period, so `endTime` can be in the future.
-- Each credit day carries its closing `balance`, what was `consumed`, and the consumption `byFeature`. `openingBalance` is the balance before the first day, and `events` the grants and zero-outs inside the window.
+- A credit's `billing` window runs from its earliest live grant to now, leaving out the overdraft, settlement and forgiveness grants of a credit billed in arrears. A purchase or auto top-up opens it at its creation, and a credit holding no live grant besides those covers the last 30 days. A feature's is its current metric period, so `endTime` can be in the future.
+- Each credit day carries its closing `balance`, what was `consumed`, and the consumption `byFeature`. `openingBalance` is the balance before the first day, and `events` the grants and zero-outs inside the window. The balance follows the grants the company owns: a parent's includes its children's draws on its grants, and a child's leaves out its draws on its parent's. `consumed` counts usage only, so holding credits and releasing them move the balance without adding to it.
 - `resetsAt` is the earliest refresh among the credit's live grants that renew.
 - `external` means the ledger lives with the billing provider, and `days` is empty.
 - Each feature day carries that day's `usage` and the metric period's running `periodToDate`, which ends today on the usage counted toward the limit; `limit` is absent when the allocation is unlimited.
