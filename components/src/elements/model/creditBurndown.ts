@@ -147,8 +147,8 @@ export interface FeatureBurndownView {
   endWarn: boolean;
   empty: boolean;
   /**
-   * `null` with no limit, the limit already reached, or no usage in the
-   * last seven days.
+   * `null` with no limit, the limit already reached, no usage in the last
+   * seven days, or a limit the rate reaches only after the period resets.
    */
   forecast: FeatureBurndownForecast | null;
   /** `undefined` when the allocation is unlimited. */
@@ -171,6 +171,11 @@ export interface DeriveCreditBurndownOptions {
 
 export interface DeriveFeatureBurndownOptions {
   locale: string;
+  /**
+   * When the metric period resets, from the feature's usage. A `30d` or `7d`
+   * history ends at the request, so only the `billing` one carries it.
+   */
+  resetsAt?: Date | null;
 }
 
 /**
@@ -273,14 +278,16 @@ export function deriveCreditBurndown(
     };
   }
 
-  const reach = forecast?.kind === "runsOut" ? Math.ceil(forecast.daysLeft) : 0;
+  const lastPlotted = days[days.length - 1]?.date ?? today;
+  const reach =
+    forecast?.kind === "runsOut" ? daysAfter(forecast.zeroAt, lastPlotted) : 0;
   const extraDays = capExtra(reach, days.length);
   const reached = forecast?.kind === "runsOut" && reach <= extraDays;
   const totalConsumed = days.reduce((sum, day) => sum + day.consumed, 0);
   const plotted = [history.openingBalance, 0];
   days.forEach((day, i) => {
     plotted.push(day.balance);
-    if (day.change !== 0 && (i > 0 || history.openingBalance > 0)) {
+    if (day.change !== 0 && (i > 0 || history.openingBalance !== 0)) {
       const before = i === 0 ? history.openingBalance : days[i - 1].balance;
       plotted.push(before + day.change);
     }
@@ -322,7 +329,7 @@ export function deriveCreditBurndown(
  */
 export function deriveFeatureBurndown(
   history: FeatureUsageHistory,
-  { locale }: DeriveFeatureBurndownOptions,
+  { locale, resetsAt: periodResetsAt }: DeriveFeatureBurndownOptions,
 ): FeatureBurndownView {
   const days = [...history.days]
     .sort((a, b) => a.date.getTime() - b.date.getTime())
@@ -340,7 +347,10 @@ export function deriveFeatureBurndown(
   const resetsAt =
     lastDay === undefined
       ? undefined
-      : futureDate(history.endTime, new Date(lastDay.getTime() + DAY_MS - 1));
+      : futureDate(
+          periodResetsAt ?? history.endTime,
+          new Date(lastDay.getTime() + DAY_MS - 1),
+        );
 
   const trailing = days.slice(-FORECAST_WINDOW_DAYS);
   const rate =
@@ -356,16 +366,22 @@ export function deriveFeatureBurndown(
   ) {
     const daysLeft = (limit - used) / rate;
     const reachAt = new Date(lastDay.getTime() + (1 + daysLeft) * DAY_MS);
-    forecast = {
-      beforeReset:
-        resetsAt !== undefined && reachAt.getTime() < resetsAt.getTime(),
-      daysLeft,
-      ratePerDay: rate,
-      reachAt,
-      reachText: formatUtcDay(reachAt, locale),
-    };
+    // The count starts again at the reset, so a limit it reaches after it is
+    // never reached.
+    if (resetsAt === undefined || reachAt.getTime() < resetsAt.getTime()) {
+      forecast = {
+        beforeReset: resetsAt !== undefined,
+        daysLeft,
+        ratePerDay: rate,
+        reachAt,
+        reachText: formatUtcDay(reachAt, locale),
+      };
+    }
   }
-  const reach = forecast === null ? 0 : Math.ceil(forecast.daysLeft);
+  const reach =
+    forecast === null || lastDay === undefined
+      ? 0
+      : daysAfter(forecast.reachAt, lastDay);
   const extraDays = capExtra(reach, days.length);
   const reached = forecast !== null && reach <= extraDays;
 
@@ -532,6 +548,16 @@ function futureDate(
   return usable !== undefined && usable.getTime() > after.getTime()
     ? usable
     : undefined;
+}
+
+/** Whole UTC days from `day`'s to `date`'s, so a date later today is 0. */
+function daysAfter(date: Date, day: Date): number {
+  return Math.max(
+    0,
+    Math.round(
+      (startOfUtcDay(date).getTime() - startOfUtcDay(day).getTime()) / DAY_MS,
+    ),
+  );
 }
 
 function startOfUtcDay(date: Date): Date {

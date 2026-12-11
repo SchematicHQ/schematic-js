@@ -119,7 +119,7 @@ describe("deriveCreditBurndown", () => {
     if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
     expect(view.forecast.beforeReset).toBe(true);
     expect(view.forecast.zeroText).toBe("Aug 23");
-    expect(view.extraDays).toBe(3);
+    expect(view.extraDays).toBe(2);
     expect(view.endText).toBe("Aug 23");
     expect(view.endWarn).toBe(true);
   });
@@ -203,7 +203,40 @@ describe("deriveCreditBurndown", () => {
       { locale: L },
     );
     expect(view.resetsAt).toBeUndefined();
-    expect(view.extraDays).toBe(3);
+    expect(view.extraDays).toBe(2);
+  });
+
+  test.each([
+    { hour: 3, extraDays: 2, endText: "Aug 23" },
+    { hour: 23, extraDays: 3, endText: "Aug 24" },
+  ])(
+    "ends the axis on the run-out day for a request at $hour:00",
+    ({ hour, extraDays, endText }) => {
+      const view = deriveCreditBurndown(
+        creditUsageHistory({
+          burn: 60,
+          endTime: new Date(utcDayFromNow(0).getTime() + hour * 3_600_000),
+          resetsAt: undefined,
+        }),
+        { locale: L },
+      );
+      if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+      expect(view.forecast.zeroText).toBe(endText);
+      expect(view.extraDays).toBe(extraDays);
+      expect(view.endText).toBe(endText);
+    },
+  );
+
+  test("draws a below-zero opening and its first day's grant", () => {
+    const history = creditUsageHistory();
+    history.openingBalance = -200;
+    history.days = history.days.map((day) => ({
+      ...day,
+      balance: day.balance - 200,
+    }));
+    const view = deriveCreditBurndown(history, { locale: L });
+    expect(view.minBalance).toBe(-200);
+    expect(view.maxBalance).toBe(800);
   });
 
   test("ignores a reset already past", () => {
@@ -225,7 +258,7 @@ describe("capBurndownReach", () => {
     expect(capBurndownReach(view, 5, L)).toEqual({
       endText: "Aug 23",
       endWarn: true,
-      extraDays: 3,
+      extraDays: 2,
     });
     expect(capBurndownReach(view, 1, L)).toEqual({
       endText: "Aug 22",
@@ -263,6 +296,40 @@ describe("deriveFeatureBurndown", () => {
     expect(view.forecast).toBeNull();
     expect(view.resetsAt).toBeUndefined();
     expect(view.extraDays).toBe(0);
+  });
+
+  test("takes a trailing window's reset from the feature's usage", () => {
+    const history = featureUsageHistory({ endTime: NOW });
+    const after = deriveFeatureBurndown(history, {
+      locale: L,
+      resetsAt: utcDayFromNow(5),
+    });
+    expect(after.resetText).toBe("Aug 26");
+    expect(after.forecast).toBeNull();
+    expect(after.extraDays).toBe(0);
+
+    const before = deriveFeatureBurndown(history, {
+      locale: L,
+      resetsAt: utcDayFromNow(11),
+    });
+    expect(before.forecast).toMatchObject({
+      beforeReset: true,
+      reachText: "Aug 30",
+    });
+  });
+
+  test("ends the axis on the day a whole-day forecast names", () => {
+    const history = featureUsageHistory({ limit: 900 });
+    history.days = history.days.slice(-7).map((day, i) => ({
+      ...day,
+      periodToDate: (i + 1) * 100,
+      usage: 100,
+    }));
+    const view = deriveFeatureBurndown(history, { locale: L });
+    expect(view.forecast?.daysLeft).toBe(2);
+    expect(view.forecast?.reachText).toBe("Aug 24");
+    expect(view.extraDays).toBe(3);
+    expect(view.endText).toBe("Aug 24");
   });
 
   test("reads an unlimited feature with no usage", () => {

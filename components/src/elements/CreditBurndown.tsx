@@ -161,6 +161,7 @@ function FeatureMode({
 }: CreditBurndownCommonProps & { featureId: string }) {
   const handle = useUsageHistory({ feature: featureId, period });
   const { data: features } = useFeatureUsage();
+  const feature = features?.find((entry) => entry.featureId === featureId);
   const locale = useResolvedLocale(rest.locale);
   const t = useTranslator(rest.strings, rest.locale);
 
@@ -168,10 +169,12 @@ function FeatureMode({
     () =>
       handle.data === undefined
         ? undefined
-        : deriveFeatureBurndown(handle.data, { locale }),
-    [handle.data, locale],
+        : deriveFeatureBurndown(handle.data, {
+            locale,
+            resetsAt: feature?.resetsAt,
+          }),
+    [handle.data, locale, feature?.resetsAt],
   );
-  const feature = features?.find((entry) => entry.featureId === featureId);
 
   return (
     <Frame
@@ -285,7 +288,16 @@ function Frame({
 /** One column of the plot, as the tooltip and the table read it. */
 interface Column {
   dateText: string;
-  lines: { label: string; value: string; slot?: string }[];
+  key: number;
+  lines: ColumnLine[];
+}
+
+/** A tooltip line; `id` matches it to its table column, as labels can repeat. */
+interface ColumnLine {
+  id: string;
+  label: string;
+  slot?: string;
+  value: string;
 }
 
 /** A labelled point over the plot, in plot units (x in days, y 0–100). */
@@ -373,7 +385,7 @@ function CreditChart({
 
   // A window that opens on its first grant starts the line at that day, not
   // at the empty balance before it.
-  const fromOpening = view.openingBalance > 0 || days.length === 0;
+  const fromOpening = view.openingBalance !== 0 || days.length === 0;
   const linePoints: (readonly [number, number])[] = fromOpening
     ? [[0, view.openingBalance]]
     : [];
@@ -426,13 +438,23 @@ function CreditChart({
 
   const columns: Column[] = days.map((day) => ({
     dateText: day.dateText,
+    key: day.date.getTime(),
     lines: [
-      { label: t("creditBurndownBalance"), value: day.balanceText },
-      { label: t("creditBurndownUsedPerDay"), value: day.consumedText },
+      {
+        id: "balance",
+        label: t("creditBurndownBalance"),
+        value: day.balanceText,
+      },
+      {
+        id: "consumed",
+        label: t("creditBurndownUsedPerDay"),
+        value: day.consumedText,
+      },
       ...(day.change === 0
         ? []
         : [
             {
+              id: day.change > 0 ? "added" : "removed",
               label: t(
                 day.change > 0
                   ? "creditBurndownAdded"
@@ -445,6 +467,7 @@ function CreditChart({
         ? day.segments.map((segment) => {
             const one = byKey.get(segment.seriesKey);
             return {
+              id: `series:${segment.seriesKey}`,
               label: one === undefined ? "" : seriesName(one),
               slot: one === undefined ? undefined : slotClass(one),
               value: segment.amountText,
@@ -453,6 +476,22 @@ function CreditChart({
         : []),
     ],
   }));
+  const heads = [
+    { id: "balance", label: t("creditBurndownBalance") },
+    { id: "consumed", label: t("creditBurndownUsedPerDay") },
+    ...(days.some((day) => day.change > 0)
+      ? [{ id: "added", label: t("creditBurndownAdded") }]
+      : []),
+    ...(days.some((day) => day.change < 0)
+      ? [{ id: "removed", label: t("creditBurndownRemoved") }]
+      : []),
+    ...(series.length > 1
+      ? series.map((one) => ({
+          id: `series:${one.key}`,
+          label: seriesName(one),
+        }))
+      : []),
+  ];
 
   const warn =
     showForecast &&
@@ -463,6 +502,7 @@ function CreditChart({
     <div className="schematic-credit-burndown__body" ref={ref}>
       <Plot
         columns={columns}
+        heads={heads}
         endText={axis.endText}
         endWarn={axis.endWarn}
         extraDays={extraDays}
@@ -633,11 +673,24 @@ function FeatureChart({
 
   const columns: Column[] = days.map((day) => ({
     dateText: day.dateText,
+    key: day.date.getTime(),
     lines: [
-      { label: t("creditBurndownPeriodTotal"), value: day.periodToDateText },
-      { label: t("creditBurndownUsedPerDay"), value: day.usageText },
+      {
+        id: "periodToDate",
+        label: t("creditBurndownPeriodTotal"),
+        value: day.periodToDateText,
+      },
+      {
+        id: "usage",
+        label: t("creditBurndownUsedPerDay"),
+        value: day.usageText,
+      },
     ],
   }));
+  const heads = [
+    { id: "periodToDate", label: t("creditBurndownPeriodTotal") },
+    { id: "usage", label: t("creditBurndownUsedPerDay") },
+  ];
 
   const sentences: React.ReactNode[] = [
     view.empty
@@ -673,6 +726,7 @@ function FeatureChart({
     <div className="schematic-credit-burndown__body" ref={ref}>
       <Plot
         columns={columns}
+        heads={heads}
         endText={axis.endText}
         endWarn={axis.endWarn}
         extraDays={extraDays}
@@ -749,6 +803,7 @@ function Plot({
   endText,
   endWarn,
   extraDays,
+  heads,
   limit,
   markers,
   startText,
@@ -759,6 +814,7 @@ function Plot({
   endText: string;
   endWarn: boolean;
   extraDays: number;
+  heads: { id: string; label: string }[];
   limit?: { label: string; y: number };
   markers: Marker[];
   startText: string;
@@ -880,7 +936,7 @@ function Plot({
             {shown.lines.map((line) => (
               <span
                 className="schematic-credit-burndown__tooltip-line"
-                key={line.label}
+                key={line.id}
               >
                 {line.slot !== undefined && (
                   <span
@@ -931,21 +987,21 @@ function Plot({
           <thead>
             <tr>
               <th scope="col">{t("creditBurndownColumnDate")}</th>
-              {columns[0]?.lines.map((line) => (
-                <th key={line.label} scope="col">
-                  {line.label}
+              {heads.map((head) => (
+                <th key={head.id} scope="col">
+                  {head.label}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {columns.map((column) => (
-              <tr key={column.dateText}>
+              <tr key={column.key}>
                 <th scope="row">{column.dateText}</th>
-                {columns[0]?.lines.map((head) => (
-                  <td key={head.label}>
-                    {column.lines.find((line) => line.label === head.label)
-                      ?.value ?? ""}
+                {heads.map((head) => (
+                  <td key={head.id}>
+                    {column.lines.find((line) => line.id === head.id)?.value ??
+                      ""}
                   </td>
                 ))}
               </tr>

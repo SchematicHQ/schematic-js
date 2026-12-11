@@ -273,6 +273,40 @@ describe("CreditBurndown, a credit", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
     expect(container.querySelectorAll("tbody tr")).toHaveLength(15);
   });
+
+  test("gives the table a column for anything any day carries", () => {
+    const history = creditUsageHistory();
+    history.events.push({
+      amount: -120,
+      eventAt: utcDayFromNow(-5),
+      kind: "zero_out",
+      zeroedOutReason: "expired",
+    });
+    history.days = history.days.map((day, i) =>
+      i === 0 ? { ...day, byFeature: day.byFeature.slice(0, 1) } : day,
+    );
+    const { container } = renderBurndown(
+      { creditId: "bcr_ai" },
+      { credit: history },
+    );
+    const heads = Array.from(container.querySelectorAll("thead th")).map(
+      (th) => th.textContent,
+    );
+    expect(heads).toEqual([
+      "Date",
+      "Balance",
+      "Used per day",
+      "Added",
+      "Removed",
+      "Video generation",
+      "Chat",
+      "Search",
+      "Other",
+    ]);
+    const removed = heads.indexOf("Removed");
+    const row = container.querySelectorAll("tbody tr")[9];
+    expect(row.children[removed]).toHaveTextContent("−120");
+  });
 });
 
 describe("CreditBurndown, a feature", () => {
