@@ -79,6 +79,12 @@ export interface FeatureEntitlement {
    */
   creditReserved?: number | null;
   /**
+   * If the company has a credit-based entitlement for this feature, when a plan or add-on grant next replenishes the credit. Null when no plan or add-on grant for the credit renews
+   * @type {Date}
+   * @memberof FeatureEntitlement
+   */
+  creditResetAt?: Date | null;
+  /**
    * If the company has a credit-based entitlement for this feature, the balance net of actual consumption, unaffected by open lease holds (credit_remaining plus credit_reserved). The number to display to end users
    * @type {number}
    * @memberof FeatureEntitlement
@@ -121,19 +127,19 @@ export interface FeatureEntitlement {
    */
   featureKey: string;
   /**
-   * For event-based feature entitlements, the period over which usage is tracked
+   * For event-based feature entitlements, the period over which usage is tracked. Deprecated for credit-based entitlements, whose period is not tied to the credit grant; use credit_reset_at instead
    * @type {MetricPeriod}
    * @memberof FeatureEntitlement
    */
   metricPeriod?: MetricPeriod | null;
   /**
-   * For event-based feature entitlements, when the usage period will reset
+   * For event-based feature entitlements, when the usage period will reset. Not meaningful for credit-based entitlements, whose period is not tied to the credit grant; use credit_reset_at instead
    * @type {Date}
    * @memberof FeatureEntitlement
    */
   metricResetAt?: Date | null;
   /**
-   * For event-based feature entitlements that have a monthly period, whether that monthly reset is based on the calendar month or a billing cycle
+   * For event-based feature entitlements that have a monthly period, whether that monthly reset is based on the calendar month or a billing cycle. Deprecated for credit-based entitlements, whose period is not tied to the credit grant; use credit_reset_at instead
    * @type {MetricPeriodMonthReset}
    * @memberof FeatureEntitlement
    */
@@ -151,7 +157,7 @@ export interface FeatureEntitlement {
    */
   softLimit?: number | null;
   /**
-   * If the company has a numeric entitlement for this feature, the current usage amount
+   * If the company has a numeric entitlement for this feature, the current usage amount. Deprecated for credit-based entitlements, where it counts events over metric_period rather than credits; use credit_used instead
    * @type {number}
    * @memberof FeatureEntitlement
    */
@@ -203,6 +209,10 @@ export function FeatureEntitlementFromJSONTyped(
       json["credit_remaining"] == null ? undefined : json["credit_remaining"],
     creditReserved:
       json["credit_reserved"] == null ? undefined : json["credit_reserved"],
+    creditResetAt:
+      json["credit_reset_at"] == null
+        ? undefined
+        : new Date(json["credit_reset_at"]),
     creditSettled:
       json["credit_settled"] == null ? undefined : json["credit_settled"],
     creditTotal:
@@ -255,6 +265,10 @@ export function FeatureEntitlementToJSONTyped(
     credit_id: value["creditId"],
     credit_remaining: value["creditRemaining"],
     credit_reserved: value["creditReserved"],
+    credit_reset_at:
+      value["creditResetAt"] == null
+        ? undefined
+        : (value["creditResetAt"] as any).toISOString(),
     credit_settled: value["creditSettled"],
     credit_total: value["creditTotal"],
     credit_used: value["creditUsed"],
