@@ -191,6 +191,12 @@ export interface BillingCreditView {
   singularName?: string | null;
   /**
    *
+   * @type {boolean}
+   * @memberof BillingCreditView
+   */
+  unpriced: boolean;
+  /**
+   *
    * @type {Date}
    * @memberof BillingCreditView
    */
@@ -229,6 +235,7 @@ export function instanceOfBillingCreditView(
   if (!("ledgerAuthority" in value) || value["ledgerAuthority"] === undefined)
     return false;
   if (!("name" in value) || value["name"] === undefined) return false;
+  if (!("unpriced" in value) || value["unpriced"] === undefined) return false;
   if (!("updatedAt" in value) || value["updatedAt"] === undefined) return false;
   return true;
 }
@@ -287,6 +294,7 @@ export function BillingCreditViewFromJSONTyped(
         : BillingProductRecordResponseDataFromJSON(json["product"]),
     singularName:
       json["singular_name"] == null ? undefined : json["singular_name"],
+    unpriced: json["unpriced"],
     updatedAt: new Date(json["updated_at"]),
   };
 }
@@ -332,6 +340,7 @@ export function BillingCreditViewToJSONTyped(
     price_per_unit_decimal: value["pricePerUnitDecimal"],
     product: BillingProductRecordResponseDataToJSON(value["product"]),
     singular_name: value["singularName"],
+    unpriced: value["unpriced"],
     updated_at: value["updatedAt"].toISOString(),
   };
 }
