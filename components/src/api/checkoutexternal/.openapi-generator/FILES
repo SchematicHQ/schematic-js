@@ -108,12 +108,18 @@ models/CompanyCreditLedgerFeatureResponseData.ts
 models/CompanyCreditLedgerResponseData.ts
 models/CompanyCreditLedgerUserResponseData.ts
 models/CompanyCreditOverdraftResponseData.ts
+models/CompanyCreditUsageHistoryDayResponseData.ts
+models/CompanyCreditUsageHistoryEventResponseData.ts
+models/CompanyCreditUsageHistoryFeatureResponseData.ts
+models/CompanyCreditUsageHistoryResponseData.ts
 models/CompanyCreditUserUsageResponseData.ts
 models/CompanyCreditUserUsageRowResponseData.ts
 models/CompanyCustomerBalance.ts
 models/CompanyDetailResponseData.ts
 models/CompanyDiscountResponseData.ts
 models/CompanyEventPeriodMetricsResponseData.ts
+models/CompanyFeatureUsageHistoryDayResponseData.ts
+models/CompanyFeatureUsageHistoryResponseData.ts
 models/CompanyFeatureUsageListResponseData.ts
 models/CompanyFeatureUsageResponseData.ts
 models/CompanyFeatureUserUsageResponseData.ts
@@ -155,6 +161,7 @@ models/CreditBundleCurrencyPrice.ts
 models/CreditCompanyGrantView.ts
 models/CreditCurrencyPrice.ts
 models/CreditCurrencyPriceResponseData.ts
+models/CreditEventType.ts
 models/CreditGrantDetail.ts
 models/CreditLedgerEntryKind.ts
 models/CreditModelRate.ts
@@ -213,8 +220,12 @@ models/GetCheckoutTaxIDResponse.ts
 models/GetCompanyCreditBalancesResponse.ts
 models/GetCompanyCreditLedgerParams.ts
 models/GetCompanyCreditLedgerResponse.ts
+models/GetCompanyCreditUsageHistoryParams.ts
+models/GetCompanyCreditUsageHistoryResponse.ts
 models/GetCompanyCreditUserUsageParams.ts
 models/GetCompanyCreditUserUsageResponse.ts
+models/GetCompanyFeatureUsageHistoryParams.ts
+models/GetCompanyFeatureUsageHistoryResponse.ts
 models/GetCompanyFeatureUsageResponse.ts
 models/GetCompanyFeatureUserUsageParams.ts
 models/GetCompanyFeatureUserUsageResponse.ts
@@ -323,6 +334,7 @@ models/UpdatePayInAdvanceRequestBody.ts
 models/UpdatePaymentMethodRequestBody.ts
 models/UpdatePaymentMethodResponse.ts
 models/UsageBasedEntitlementResponseData.ts
+models/UsageHistoryPeriod.ts
 models/UserCreditUsageResponseData.ts
 models/UserFeatureUsageResponseData.ts
 models/UserResponseData.ts
