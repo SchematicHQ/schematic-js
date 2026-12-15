@@ -108,15 +108,14 @@ pnpm install --frozen-lockfile
 
 # Build
 echo "Building..."
-pnpm run build
+pnpm --filter "{.}..." run build
 
-# Determine publish directory
-# ng-packagr (used by angular) generates a complete package in dist/
-if [[ "$PACKAGE" == "schematic-angular" ]]; then
-    PUBLISH_DIR="dist"
-else
-    PUBLISH_DIR="."
-fi
+# pnpm pack, not npm: only pnpm rewrites `workspace:` ranges to the linked
+# package's version, and npm would publish them as written.
+echo "Packing..."
+PACK_DIR=$(mktemp -d)
+TARBALL=$(pnpm pack --pack-destination "$PACK_DIR" | tail -n1)
+echo "Tarball: $TARBALL"
 
 # Authenticate to npm. In CI, exchange the GitHub OIDC token for a short-lived
 # npm publish token (Trusted Publishing). For local use, fall back to NPM_TOKEN.
@@ -172,4 +171,4 @@ fi
 
 # Publish
 echo "Publishing $VERSION to NPM with '$NPM_TAG' tag..."
-npm publish "./$PUBLISH_DIR" --access public --tag "$NPM_TAG"
+npm publish "$TARBALL" --access public --tag "$NPM_TAG"

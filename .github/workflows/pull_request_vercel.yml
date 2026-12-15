@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - components/**
+      - js/**
+      - react/**
+      - pnpm-lock.yaml
       # Run when the pipeline itself changes, not only the package.
       - .github/workflows/pull_request_vercel.yml
       - .github/actions/setup-pnpm/**
@@ -36,8 +39,6 @@ jobs:
 
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-pnpm
-        with:
-          project: components
 
       - name: Install Vercel CLI
         run: npm install --global vercel@"${VERCEL_CLI_VERSION}" --ignore-scripts
@@ -47,7 +48,7 @@ jobs:
         run: |
           echo "🔨 Building components package..."
           pnpm install --frozen-lockfile
-          pnpm run build
+          pnpm --filter "{.}..." run build
 
       # Packing is the truer test: it exercises the `files` list and `exports`
       # map the demo app would get from npm, which a symlink bypasses.

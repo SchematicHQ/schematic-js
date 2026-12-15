@@ -5,6 +5,12 @@ on:
     tags:
       - 'schematic-vue@*'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Git tag to release (e.g. schematic-react@1.3.0)"
+        required: true
+        type: string
 
 permissions: {}
 
@@ -26,4 +32,4 @@ jobs:
       contents: read
     uses: ./.github/workflows/npm_publish.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ inputs.tag || github.ref_name }}

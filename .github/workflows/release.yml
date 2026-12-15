@@ -1,0 +1,141 @@
+name: Release
+
+# Publishes every package whose package.json version is not on npm yet, in
+# dependency order, then tags the commit it published from.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "*/package.json"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: runs-on=${{ github.run_id }}/runner=1cpu-linux-arm64/spot=capacity-optimized
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      js: ${{ steps.plan.outputs.js }}
+      react: ${{ steps.plan.outputs.react }}
+      vue: ${{ steps.plan.outputs.vue }}
+      angular: ${{ steps.plan.outputs.angular }}
+      components: ${{ steps.plan.outputs.components }}
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+      - name: Find unpublished versions
+        id: plan
+        run: ./scripts/release-plan.sh | tee -a "$GITHUB_OUTPUT"
+
+  js:
+    name: schematic-js
+    needs: [plan]
+    if: needs.plan.outputs.js != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy_js.yml
+    with:
+      tag: ${{ needs.plan.outputs.js }}
+    secrets:
+      SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+
+  # `!failure()` rather than the default `success()`: a skipped upstream had
+  # nothing to release and must not hold its dependents back.
+  react:
+    name: schematic-react
+    needs: [plan, js]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.react != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy_react.yml
+    with:
+      tag: ${{ needs.plan.outputs.react }}
+    secrets:
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+
+  vue:
+    name: schematic-vue
+    needs: [plan, js]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.vue != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy_vue.yml
+    with:
+      tag: ${{ needs.plan.outputs.vue }}
+
+  angular:
+    name: schematic-angular
+    needs: [plan, js]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.angular != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy_angular.yml
+    with:
+      tag: ${{ needs.plan.outputs.angular }}
+
+  components:
+    name: schematic-components
+    needs: [plan, react]
+    if: ${{ !failure() && !cancelled() && needs.plan.outputs.components != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy_components.yml
+    with:
+      tag: ${{ needs.plan.outputs.components }}
+    secrets:
+      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+
+  tag:
+    name: Tag
+    needs: [plan, js, react, vue, angular, components]
+    if: ${{ !cancelled() }}
+    runs-on: runs-on=${{ github.run_id }}/runner=1cpu-linux-arm64/spot=capacity-optimized
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: runs-on/action@4a3bfc79f21a9b97e972e2ba75a2b0b1e9688670 # v2.7.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          package-manager-cache: false
+      # Tags pushed with GITHUB_TOKEN start no workflows, so the tag-push
+      # triggers on deploy_*.yml do not publish a second time.
+      - name: Tag what reached npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ toJSON(needs.plan.outputs) }}
+        run: |
+          set -euo pipefail
+          for tag in $(jq -r '.[] | select(. != "")' <<<"${PLAN}"); do
+            package="@schematichq/${tag%@*}"
+            version="${tag##*@}"
+            if [[ -z "$(npm view "${package}@${version}" version 2>/dev/null)" ]]; then
+              echo "::warning::${package}@${version} is not on npm; not tagging"
+              continue
+            fi
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f "ref=refs/tags/${tag}" -f "sha=${GITHUB_SHA}"
+          done

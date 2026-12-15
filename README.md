@@ -26,26 +26,36 @@ This directory contains the core JavaScript/TypeScript packages and scripts for 
 
 ## Development
 
-Each package is managed independently but can be linked together for local development.  
-See the individual package READMEs for setup and usage instructions.
+The packages form one pnpm workspace. Run `pnpm install` from the repo root;
+each package links its siblings from the workspace instead of installing them
+from npm, so one PR can change `js`, `react` and `components` together.
+`pnpm --filter "{./react}..." run build` builds a package and the siblings it
+links, in dependency order. See the individual package READMEs for usage.
 
 ### Depending on a sibling package
 
-The packages install each other from npm, each with its own lockfile, and CI
-installs with `--frozen-lockfile`. Two rules keep a release of one package
-from blocking work on another:
-
+- **Bundled siblings link with `workspace:*`.** `react`, `vue` and
+  `components` bundle `schematic-js` (and `components` bundles
+  `schematic-react`) from their devDependencies, so those ranges never reach
+  consumers. Publishing rewrites them to the exact version.
+- **Ranges that consumers see stay explicit.** The `schematic-react` peer range
+  in `components` and the `schematic-js` dependency in `angular`
+  (`workspace:^1.24.1`, published as `^1.24.1`) are floors. Raise one only
+  when the package needs something newer from its sibling.
 - **A package types itself by what it consumes, not by its upstream's whole
   contract.** `react` names the billing resources it serves and picks the
   client members it calls (`react/src/billing/contract`); `components` does
-  the same against `react`. An addition upstream is then invisible until the
-  downstream package adopts it, so taking a newer upstream never carries a
-  feature with it.
-- **A floor bump is its own PR.** Once the upstream version is on npm, raise
-  the range in `package.json`, run `pnpm update @schematichq/<package>`, and
-  merge that alone. Feature PRs base on it. A bump inside a feature PR cannot
-  go green until the feature's own upstream is published, and a feature that
-  needs an unpublished upstream stays a draft until the bump lands.
+  the same against `react`. Keeping that narrow is what lets the floors above
+  stay low.
+
+### Releasing
+
+Bump `version` in the `package.json` of each package you want to release, in
+the same PR as the change. On merge, the Release workflow publishes every
+package whose version is not on npm yet, in dependency order (`js`, then
+`react`, `vue` and `angular`, then `components`), and tags the commit
+`schematic-<package>@<version>`. A change to `js` reaches React users only once
+`react` bumps too, since `react` bundles it.
 
 ## License
 
