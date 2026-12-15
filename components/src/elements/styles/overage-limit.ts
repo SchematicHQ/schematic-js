@@ -99,7 +99,7 @@ export const overageLimitCss = `
 }
 
 .schematic-overage-limit__warning {
-  color: var(--schematic-warning);
+  color: var(--schematic-warning-text);
 }
 
 .schematic-overage-limit__actions {
