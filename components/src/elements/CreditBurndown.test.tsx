@@ -629,7 +629,7 @@ describe("CreditBurndown, a credit billed in arrears", () => {
     expect(screen.queryByText(/Overage limit/)).toBeNull();
   });
 
-  test("labels a paid invoice's step", () => {
+  test("names a paid invoice's step in the tooltip, keeping its amount on the line", () => {
     const history = creditUsageHistory();
     history.events.push({
       amount: 146,
@@ -641,11 +641,11 @@ describe("CreditBurndown, a credit billed in arrears", () => {
       { creditId: "bcr_ai" },
       { credit: history },
     );
-    expect(
-      Array.from(
-        container.querySelectorAll(".schematic-credit-burndown__marker-label"),
-      ).map((label) => label.textContent),
-    ).toContain("Invoice paid");
+    const labels = Array.from(
+      container.querySelectorAll(".schematic-credit-burndown__marker-label"),
+    ).map((label) => label.textContent);
+    expect(labels).toContain("+146");
+    expect(labels).not.toContain("Invoice paid");
     fireEvent.focus(screen.getByRole("group", { name: /^Usage by day/ }));
     expect(screen.getByRole("tooltip")).toHaveTextContent("Invoice paid+146");
   });
