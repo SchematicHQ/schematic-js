@@ -1,5 +1,6 @@
 import { Checkout } from "./Checkout";
 import { CreditBundles } from "./CreditBundles";
+import { CreditBurndown } from "./CreditBurndown";
 import { CreditLog } from "./CreditLog";
 import { CreditUsage } from "./CreditUsage";
 import { IncludedFeatures } from "./IncludedFeatures";
@@ -30,6 +31,10 @@ describe("what the elements read", () => {
     expect(CreditLog.resources).toEqual(["creditLedger"]);
     expect(CreditBundles.resources).toEqual(["catalog", "company"]);
     expect(OverageLimit.resources).toEqual(["creditBalances"]);
+    expect(CreditBurndown.resources).toEqual([
+      "creditBalances",
+      "featureUsage",
+    ]);
     expect(PlanManager.resources).toEqual([
       "company",
       "featureUsage",
