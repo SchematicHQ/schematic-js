@@ -1,6 +1,6 @@
 import {
   useCreditBalances,
-  useUsageHistory,
+  useCreditUsageHistory,
   type UsageHistoryPeriod,
 } from "@schematichq/schematic-react";
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -73,7 +73,7 @@ export function CreditBurndown({
   showForecast = true,
   ...rest
 }: CreditBurndownProps) {
-  const handle = useUsageHistory({ credit: creditId, period });
+  const handle = useCreditUsageHistory(creditId, { period });
   const { data: balances, isPending: balancesPending } = useCreditBalances();
   const locale = useResolvedLocale(rest.locale);
   const t = useTranslator(rest.strings, rest.locale);

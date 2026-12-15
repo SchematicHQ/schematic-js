@@ -4,7 +4,7 @@ One credit's balance by day, projected forward to when it runs out.
 
 ## Hooks and derivation
 
-`useUsageHistory({ credit, period })` reads one credit's history from `GET /company/credits/{credit_id}/history`. `period` is `billing` (the default), `30d` or `7d`; each credit and period is read once and shared. Days are UTC days, oldest first. A 404 means the account is not on the `company-context-api` flag.
+`useCreditUsageHistory(creditId, { period })` reads one credit's history from `GET /company/credits/{credit_id}/history`. `period` is `billing` (the default), `30d` or `7d`; each credit and period is read once and shared. Days are UTC days, oldest first. A 404 means the account is not on the `company-context-api` flag.
 
 What the server decides:
 
@@ -18,11 +18,11 @@ What the server decides:
 ```tsx
 import {
   deriveCreditBurndown,
-  useUsageHistory,
+  useCreditUsageHistory,
 } from "@schematichq/schematic-components/elements";
 
 function RunsOut() {
-  const { data } = useUsageHistory({ credit: "bcr_ai" });
+  const { data } = useCreditUsageHistory("bcr_ai");
   if (data === undefined || data.external) return null;
 
   const { forecast } = deriveCreditBurndown(data, { locale: "en-US" });
