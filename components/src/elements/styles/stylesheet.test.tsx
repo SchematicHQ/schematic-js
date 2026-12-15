@@ -36,6 +36,7 @@ import {
   invoice,
   invoicePage,
   publicCatalogPlan,
+  recentCreditDays,
 } from "../fixtures/builders";
 import {
   autoTopup,
@@ -251,8 +252,40 @@ function burndowns() {
       <CreditBurndown creditId="bcr_ai" locale="en-US" />
     </BillingDataProvider>,
   ).container.firstElementChild as HTMLElement;
+  const gathering = render(
+    <BillingDataProvider
+      creditUsageHistory={{
+        bcr_ai: {
+          ...creditUsageHistory(),
+          days: creditUsageHistory().days.slice(-1),
+          recentDays: recentCreditDays(creditUsageHistory().days.slice(-1)),
+          firstActiveAt: daysFromNow(0),
+          events: [
+            {
+              amount: 500,
+              eventAt: daysFromNow(0),
+              grantReason: "purchased",
+              kind: "grant",
+            },
+          ],
+        },
+      }}
+      data={{}}
+    >
+      <CreditBurndown creditId="bcr_ai" locale="en-US" />
+    </BillingDataProvider>,
+  ).container.firstElementChild as HTMLElement;
   const pending = tree(<CreditBurndown creditId="bcr_ai" locale="en-US" />, {});
-  return [credit, fiveHues, named, idle, overdrawn, blocked, pending];
+  return [
+    credit,
+    fiveHues,
+    named,
+    idle,
+    overdrawn,
+    blocked,
+    gathering,
+    pending,
+  ];
 }
 
 /** A default card expiring this month, judged against the real clock, so

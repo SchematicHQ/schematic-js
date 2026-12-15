@@ -601,6 +601,15 @@ const BURN_FEATURES = [
   { featureId: "feat_search", featureName: "Search", share: 0.1 },
 ];
 
+/** A history's last seven days, as `recentDays` carries them. */
+export function recentCreditDays(
+  days: CreditUsageHistory["days"],
+): CreditUsageHistory["recentDays"] {
+  return days
+    .slice(-7)
+    .map(({ balance, consumed, date }) => ({ balance, consumed, date }));
+}
+
 /**
  * AI credits over a billing period that began 14 days ago with a 1,000
  * credit plan grant and resets in 10: `burn` credits a day, split across
@@ -641,7 +650,12 @@ export function creditUsageHistory({
     openingBalance: 0,
     resetsAt: utcDayFromNow(10),
     startTime: utcDayFromNow(-14),
+    firstActiveAt: utcDayFromNow(-14),
+    recentDays: [],
     ...overrides,
   };
-  return history;
+  return {
+    ...history,
+    recentDays: overrides.recentDays ?? recentCreditDays(history.days),
+  };
 }

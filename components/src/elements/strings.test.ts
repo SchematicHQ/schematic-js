@@ -160,6 +160,7 @@ const KEYS = [
   "creditBurndownForecastBeforeReset",
   "creditBurndownForecastLimit",
   "creditBurndownForgiven",
+  "creditBurndownGathering",
   "creditBurndownHeader",
   "creditBurndownInvoicePaid",
   "creditBurndownLoading",

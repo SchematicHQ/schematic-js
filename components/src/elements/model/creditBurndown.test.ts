@@ -394,12 +394,111 @@ describe("deriveCreditBurndown", () => {
   });
 });
 
-describe("an empty history", () => {
+describe("minimum history", () => {
+  test("waits for a credit first granted today", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 20, firstActiveAt: utcDayFromNow(0) }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 1, enoughHistory: false });
+    expect(view.forecast).toBeNull();
+  });
+
+  test("counts from the first grant, past a quiet week", () => {
+    const history = creditUsageHistory({
+      burn: 20,
+      firstActiveAt: utcDayFromNow(-30),
+      recentDays: Array.from({ length: 7 }, (_, i) => ({
+        balance: i < 5 ? 0 : 480,
+        consumed: i < 5 ? 0 : 20,
+        date: utcDayFromNow(i - 6),
+      })),
+    });
+    const view = deriveCreditBurndown(history, { locale: L });
+    expect(view).toMatchObject({ activeDays: 31, enoughHistory: true });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.ratePerDay).toBeCloseTo(40 / 6.5);
+  });
+
+  test("rates a new credit from its first grant", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        burn: 20,
+        firstActiveAt: utcDayFromNow(-3),
+        recentDays: Array.from({ length: 7 }, (_, i) => ({
+          balance: i < 3 ? 0 : 500,
+          consumed: i < 3 ? 0 : 20,
+          date: utcDayFromNow(i - 6),
+        })),
+      }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 4, enoughHistory: true });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.ratePerDay).toBeCloseTo(80 / 3.5);
+  });
+
+  test("still says a credit has run out on its first day", () => {
+    const view = deriveCreditBurndown(
+      {
+        ...creditUsageHistory(),
+        days: [
+          { balance: -4, byFeature: [], consumed: 14, date: utcDayFromNow(0) },
+        ],
+        events: [],
+        firstActiveAt: utcDayFromNow(0),
+        openingBalance: 0,
+        recentDays: [{ balance: -4, consumed: 14, date: utcDayFromNow(0) }],
+      },
+      {
+        balance: arrearsCreditBalance({
+          debt: 4,
+          overdraft: { overdraftLimit: 4 },
+        }),
+        locale: L,
+      },
+    );
+    expect(view.enoughHistory).toBe(false);
+    expect(view.forecast).toMatchObject({ kind: "depleted" });
+  });
+
+  test("falls back to the week's first active day without firstActiveAt", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        burn: 20,
+        firstActiveAt: undefined,
+        recentDays: Array.from({ length: 7 }, (_, i) => ({
+          balance: i < 5 ? 0 : 480,
+          consumed: i < 5 ? 0 : 20,
+          date: utcDayFromNow(i - 6),
+        })),
+      }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 2, enoughHistory: false });
+  });
+
+  test("keeps waiting past a week for a minimum above it", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 20, firstActiveAt: utcDayFromNow(-8) }),
+      { locale: L, minHistoryDays: 10 },
+    );
+    expect(view).toMatchObject({ activeDays: 9, enoughHistory: false });
+  });
+
+  test("caps the minimum at the week it can see without firstActiveAt", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 20, firstActiveAt: undefined }),
+      { locale: L, minHistoryDays: 10 },
+    );
+    expect(view.enoughHistory).toBe(true);
+  });
+
   test("derives without days", () => {
     expect(() =>
       deriveCreditBurndown(
-        { ...creditUsageHistory(), days: [], events: [] },
-        { locale: L },
+        { ...creditUsageHistory(), days: [], events: [], recentDays: [] },
+        { locale: L, minHistoryDays: 0 },
       ),
     ).not.toThrow();
   });

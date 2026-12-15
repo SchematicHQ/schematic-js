@@ -21,6 +21,9 @@ export const BURNDOWN_SERIES_LIMIT = 4;
 /** The days the forecast rate is averaged over. */
 export const FORECAST_WINDOW_DAYS = 7;
 
+/** Days of history, today included, before the chart and forecast show. */
+export const MIN_HISTORY_DAYS = 3;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface BurndownSeries {
@@ -135,6 +138,10 @@ export interface CreditBurndownView {
   endWarn: boolean;
   /** No consumption anywhere in the window. */
   empty: boolean;
+  /** Days since the credit was first granted, today included (`firstActiveAt`). */
+  activeDays: number;
+  /** `activeDays` reaches `minHistoryDays`; below it there is no forecast to run out. */
+  enoughHistory: boolean;
   /** `null` for a credit billed up front. */
   arrears: CreditBurndownArrears | null;
   /** `null` when the trailing burn is zero. */
@@ -160,13 +167,16 @@ export interface DeriveCreditBurndownOptions {
   balance?: CreditBalanceEntry;
   /** Percent of the overage limit the caption turns amber at; 80 by default. */
   warnAt?: number;
+  /** Days of history needed for a forecast; `MIN_HISTORY_DAYS` by default. */
+  minHistoryDays?: number;
 }
 
 /**
  * The days by UTC date, oldest first, with each day's draws split by feature
- * when `groupBy` is `feature`. The forecast takes the consumption over the
- * last seven days since the credit was first held, today's so far included,
- * per day elapsed, and runs the latest balance down to its floor along it.
+ * when `groupBy` is `feature`. Once the credit has been held for
+ * `minHistoryDays`, the forecast takes its consumption over the last week
+ * (`recentDays`, whatever the window) since it was first held, today's so far
+ * included, per day elapsed, and runs the latest balance down to its floor.
  */
 export function deriveCreditBurndown(
   history: CreditUsageHistory,
@@ -174,6 +184,7 @@ export function deriveCreditBurndown(
     balance: entry,
     groupBy = "feature",
     locale,
+    minHistoryDays = MIN_HISTORY_DAYS,
     warnAt = OVERAGE_LIMIT_WARN_AT,
   }: DeriveCreditBurndownOptions,
 ): CreditBurndownView {
@@ -250,12 +261,23 @@ export function deriveCreditBurndown(
   const today = history.endTime;
   const resetsAt = futureDate(history.resetsAt, today);
   const balance = days[days.length - 1]?.balance ?? history.openingBalance;
-  const rate = windowRate(
-    days.map((day) => ({
-      active: day.balance !== 0 || day.consumed > 0 || day.change !== 0,
-      amount: day.consumed,
-      date: day.date,
-    })),
+  const recentDays = history.recentDays?.length
+    ? [...history.recentDays]
+        .sort((a, b) => a.date.getTime() - b.date.getTime())
+        .map((day) => ({
+          active: day.balance !== 0 || day.consumed > 0,
+          amount: day.consumed,
+          date: day.date,
+        }))
+    : days.map((day) => ({
+        active: day.balance !== 0 || day.consumed > 0 || day.change !== 0,
+        amount: day.consumed,
+        date: day.date,
+      }));
+  const { activeDays, enoughHistory, rate } = recentActivity(
+    recentDays,
+    history.firstActiveAt ?? undefined,
+    minHistoryDays,
     today,
   );
 
@@ -319,7 +341,9 @@ export function deriveCreditBurndown(
     rangeStartText: rangeStart(days[0]?.date, today, locale),
     rangeEndText: formatUtcDay(today, locale, { withYear: true }),
     rangeEndShortText: formatUtcDay(today, locale),
+    activeDays,
     empty: totalConsumed <= 0,
+    enoughHistory,
     endText: endLabel(
       days,
       extraDays,
@@ -553,22 +577,54 @@ function trailingRate(
   return total / Math.max(elapsed, 1);
 }
 
-/** The rate over the last week since the first held or used day. */
-function windowRate(
+/**
+ * Days since the credit was first held or the feature first used, today
+ * included, and the rate over the last week from then: an idle day after it
+ * counts as no usage. Without `firstActiveAt`, from an API that predates it,
+ * the first active day of the week stands in. Nothing to wait for with no
+ * activity at all.
+ */
+function recentActivity(
   days: { active: boolean; amount: number; date: Date }[],
+  firstActiveAt: Date | undefined,
+  minHistoryDays: number,
   now: Date,
-): number {
+): { activeDays: number; enoughHistory: boolean; rate: number } {
   const recent = days.slice(-FORECAST_WINDOW_DAYS);
-  const firstActive = recent.findIndex((day) => day.active);
   const last = recent[recent.length - 1];
-  return firstActive < 0 || last === undefined
-    ? 0
-    : trailingRate(
-        recent.map((day) => day.amount),
-        firstActive,
-        last.date,
-        now,
-      );
+  if (last === undefined) {
+    return { activeDays: 0, enoughHistory: true, rate: 0 };
+  }
+  let firstActive: number;
+  let activeDays: number;
+  if (firstActiveAt !== undefined) {
+    const firstDay = startOfUtcDay(firstActiveAt).getTime();
+    activeDays = Math.max(
+      0,
+      Math.round((startOfUtcDay(last.date).getTime() - firstDay) / DAY_MS) + 1,
+    );
+    firstActive = recent.findIndex((day) => day.date.getTime() >= firstDay);
+  } else {
+    firstActive = recent.findIndex((day) => day.active);
+    activeDays = firstActive < 0 ? 0 : recent.length - firstActive;
+  }
+  // A week is all the fallback can see.
+  const enoughHistory =
+    firstActive < 0 ||
+    activeDays >=
+      (firstActiveAt === undefined
+        ? Math.min(minHistoryDays, FORECAST_WINDOW_DAYS)
+        : minHistoryDays);
+  const rate =
+    enoughHistory && firstActive >= 0
+      ? trailingRate(
+          recent.map((day) => day.amount),
+          firstActive,
+          last.date,
+          now,
+        )
+      : 0;
+  return { activeDays, enoughHistory, rate };
 }
 
 function startOfUtcDay(date: Date): Date {

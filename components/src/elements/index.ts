@@ -107,6 +107,7 @@ export {
 export {
   BURNDOWN_SERIES_LIMIT,
   FORECAST_WINDOW_DAYS,
+  MIN_HISTORY_DAYS,
   OVERAGE_LIMIT_CEILING,
   bundlePlanId,
   capBurndownReach,
