@@ -50,8 +50,10 @@ import {
   useCompany,
   useCreditBalances,
   useCreditLedger,
+  useCreditUsageHistory,
   useCreditUserUsage,
   useFeatureUsage,
+  useFeatureUsageHistory,
   useFeatureUserUsage,
   pickOverageCredit,
   useInvoices,
@@ -3006,6 +3008,86 @@ describe("useUsageHistory", () => {
       data: undefined,
       isPending: true,
     });
+  });
+});
+
+describe("useCreditUsageHistory and useFeatureUsageHistory", () => {
+  const wrap = (client: BillingProviderClient) =>
+    function Wrapper({ children }: { children: React.ReactNode }) {
+      return (
+        <BillingProvider billingClient={client}>{children}</BillingProvider>
+      );
+    };
+
+  it_("read a credit's history by id and period", async () => {
+    const client = fakeClient();
+    const { result } = renderHook(
+      () => useCreditUsageHistory("a", { period: "7d" }),
+      { wrapper: wrap(client) },
+    );
+    await flush();
+    expect(result.current.data?.creditId).toBe("a");
+    expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(1);
+    expect(client.fetchCreditUsageHistory).toHaveBeenCalledWith({
+      creditId: "a",
+      period: "7d",
+    });
+    expect(client.fetchFeatureUsageHistory).not.toHaveBeenCalled();
+  });
+
+  it_("read a feature's history by id, billing by default", async () => {
+    const client = fakeClient();
+    const { result } = renderHook(() => useFeatureUsageHistory("a"), {
+      wrapper: wrap(client),
+    });
+    await flush();
+    expect(result.current.data?.limit).toBe(100);
+    expect(client.fetchFeatureUsageHistory).toHaveBeenCalledTimes(1);
+    expect(client.fetchFeatureUsageHistory).toHaveBeenCalledWith({
+      featureId: "a",
+      period: "billing",
+    });
+    expect(client.fetchCreditUsageHistory).not.toHaveBeenCalled();
+  });
+
+  it_("share one read with useUsageHistory per resource", async () => {
+    const client = fakeClient();
+    const { result } = renderHook(
+      () =>
+        [
+          useCreditUsageHistory("a"),
+          useUsageHistory({ credit: "a", period: "billing" }),
+          useFeatureUsageHistory("f", { period: "30d" }),
+          useUsageHistory({ feature: "f", period: "30d" }),
+        ] as const,
+      { wrapper: wrap(client) },
+    );
+    await flush();
+    expect(result.current[0].data).toBeDefined();
+    expect(result.current[1].data).toBe(result.current[0].data);
+    expect(result.current[2].data).toBeDefined();
+    expect(result.current[3].data).toBe(result.current[2].data);
+    expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(1);
+    expect(client.fetchFeatureUsageHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it_("keep each period apart", async () => {
+    const client = fakeClient();
+    const { result } = renderHook(
+      () =>
+        [
+          useCreditUsageHistory("a", { period: "7d" }),
+          useCreditUsageHistory("a", { period: "30d" }),
+          useFeatureUsageHistory("a", { period: "7d" }),
+          useFeatureUsageHistory("a", { period: "30d" }),
+        ] as const,
+      { wrapper: wrap(client) },
+    );
+    await flush();
+    expect(result.current[1].data).not.toBe(result.current[0].data);
+    expect(result.current[3].data).not.toBe(result.current[2].data);
+    expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(2);
+    expect(client.fetchFeatureUsageHistory).toHaveBeenCalledTimes(2);
   });
 });
 
