@@ -18,7 +18,6 @@ import type {
   CreditUserUsage,
   Discount,
   FeatureUsage,
-  FeatureUsageHistory,
   FeatureUserUsage,
   Invoice,
   InvoicePage,
@@ -642,30 +641,6 @@ export function creditUsageHistory({
     openingBalance: 0,
     resetsAt: utcDayFromNow(10),
     startTime: utcDayFromNow(-14),
-    ...overrides,
-  };
-  return history;
-}
-
-/**
- * API calls over a month that began 20 days ago, 40 a day against a limit
- * of 1,000, through today.
- */
-export function featureUsageHistory(
-  overrides: Partial<FeatureUsageHistory> = {},
-): FeatureUsageHistory {
-  let total = 0;
-  const days = Array.from({ length: 21 }, (_, i) => {
-    const usage = i % 7 === 5 ? 0 : 40;
-    total += usage;
-    return { date: utcDayFromNow(i - 20), periodToDate: total, usage };
-  });
-  const history: FeatureUsageHistory = {
-    days,
-    endTime: utcDayFromNow(11),
-    featureId: "feat_api",
-    limit: 1000,
-    startTime: utcDayFromNow(-20),
     ...overrides,
   };
   return history;

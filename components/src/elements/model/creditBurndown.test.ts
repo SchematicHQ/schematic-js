@@ -2,7 +2,6 @@ import {
   NOW,
   arrearsCreditBalance,
   creditUsageHistory,
-  featureUsageHistory,
   utcDayFromNow,
 } from "../fixtures/builders";
 
@@ -10,7 +9,6 @@ import {
   BURNDOWN_SERIES_LIMIT,
   capBurndownReach,
   deriveCreditBurndown,
-  deriveFeatureBurndown,
 } from "./creditBurndown";
 
 const L = "en-US";
@@ -404,12 +402,6 @@ describe("an empty history", () => {
         { locale: L },
       ),
     ).not.toThrow();
-    expect(() =>
-      deriveFeatureBurndown(
-        { ...featureUsageHistory(), days: [] },
-        { locale: L },
-      ),
-    ).not.toThrow();
   });
 });
 
@@ -428,115 +420,5 @@ describe("capBurndownReach", () => {
       endWarn: false,
       extraDays: 1,
     });
-  });
-});
-
-describe("deriveFeatureBurndown", () => {
-  test("reads usage against the limit and forecasts the day it is reached", () => {
-    const view = deriveFeatureBurndown(featureUsageHistory(), { locale: L });
-    expect(view.days).toHaveLength(21);
-    expect(view.limitText).toBe("1,000");
-    expect(view.usedText).toBe("720");
-    expect(view.overLimit).toBe(false);
-    expect(view.resetText).toBe("Sep 1");
-    expect(view.forecast).toMatchObject({
-      beforeReset: true,
-      reachText: "Aug 30",
-    });
-    expect(view.extraDays).toBe(9);
-    expect(view.endText).toBe("Aug 30");
-    expect(view.endWarn).toBe(true);
-    expect(view.maxTotal).toBe(1000);
-    expect(view.maxUsage).toBe(40);
-  });
-
-  test("flags the limit reached, and stops at today for a trailing window", () => {
-    const view = deriveFeatureBurndown(
-      featureUsageHistory({ endTime: NOW, limit: 500 }),
-      { locale: L },
-    );
-    expect(view.overLimit).toBe(true);
-    expect(view.forecast).toBeNull();
-    expect(view.resetsAt).toBeUndefined();
-    expect(view.extraDays).toBe(0);
-  });
-
-  test("takes a trailing window's reset from the feature's usage", () => {
-    const history = featureUsageHistory({ endTime: NOW });
-    const after = deriveFeatureBurndown(history, {
-      locale: L,
-      resetsAt: utcDayFromNow(5),
-    });
-    expect(after.resetText).toBe("Aug 26");
-    expect(after.forecast).toBeNull();
-    expect(after.extraDays).toBe(0);
-
-    const before = deriveFeatureBurndown(history, {
-      locale: L,
-      resetsAt: utcDayFromNow(11),
-    });
-    expect(before.forecast).toMatchObject({
-      beforeReset: true,
-      reachText: "Aug 30",
-    });
-  });
-
-  test("ends the axis on the day a whole-day forecast names", () => {
-    const history = featureUsageHistory({ limit: 900 });
-    history.days = history.days.slice(-7).map((day, i) => ({
-      ...day,
-      periodToDate: (i + 1) * 100,
-      usage: 100,
-    }));
-    const view = deriveFeatureBurndown(history, {
-      locale: L,
-      now: utcDayFromNow(1),
-    });
-    expect(view.forecast?.daysLeft).toBe(2);
-    expect(view.forecast?.reachText).toBe("Aug 24");
-    expect(view.extraDays).toBe(3);
-    expect(view.endText).toBe("Aug 24");
-  });
-
-  test("forecasts a feature's limit from now, not the end of today", () => {
-    const history = featureUsageHistory({ limit: 900 });
-    history.days = history.days.slice(-7).map((day, i) => ({
-      ...day,
-      periodToDate: (i + 1) * 100,
-      usage: 100,
-    }));
-    const now = new Date(utcDayFromNow(0).getTime() + 60 * 60 * 1000);
-    const view = deriveFeatureBurndown(history, { locale: L, now });
-    if (view.forecast === null) throw new Error("forecast");
-    expect(view.forecast.reachAt.getTime()).toBeCloseTo(
-      now.getTime() + view.forecast.daysLeft * 24 * 60 * 60 * 1000,
-      -1,
-    );
-    expect(view.forecast.reachText).toBe("Aug 22");
-  });
-
-  test("counts a feature's idle days in its rate", () => {
-    const history = featureUsageHistory({ limit: 100 });
-    history.days = history.days.slice(-7).map((day, i) => ({
-      ...day,
-      periodToDate: i < 5 ? 0 : (i - 4) * 40,
-      usage: i < 5 ? 0 : 40,
-    }));
-    const view = deriveFeatureBurndown(history, { locale: L, now: NOW });
-    expect(view.forecast?.ratePerDay).toBeCloseTo(80 / 6.5);
-  });
-
-  test("reads an unlimited feature with no usage", () => {
-    const history = featureUsageHistory({ limit: undefined });
-    history.days = history.days.map((day) => ({
-      ...day,
-      periodToDate: 0,
-      usage: 0,
-    }));
-    const view = deriveFeatureBurndown(history, { locale: L });
-    expect(view.limit).toBeUndefined();
-    expect(view.forecast).toBeNull();
-    expect(view.empty).toBe(true);
-    expect(view.maxTotal).toBe(0);
   });
 });

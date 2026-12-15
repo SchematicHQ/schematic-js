@@ -31,10 +31,7 @@ describe("what the elements read", () => {
     expect(CreditLog.resources).toEqual(["creditLedger"]);
     expect(CreditBundles.resources).toEqual(["catalog", "company"]);
     expect(OverageLimit.resources).toEqual(["creditBalances"]);
-    expect(CreditBurndown.resources).toEqual([
-      "creditBalances",
-      "featureUsage",
-    ]);
+    expect(CreditBurndown.resources).toEqual(["creditBalances"]);
     expect(PlanManager.resources).toEqual([
       "company",
       "featureUsage",
