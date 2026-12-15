@@ -476,26 +476,6 @@ export function useFeatureUsageHistory(
   }) as ResourceHandle<FeatureUsageHistory>;
 }
 
-/** @deprecated Use `useCreditUsageHistory`. */
-export function useUsageHistory(options: {
-  credit: string;
-  period?: UsageHistoryPeriod;
-}): ResourceHandle<CreditUsageHistory>;
-/** @deprecated Use `useFeatureUsageHistory`. */
-export function useUsageHistory(options: {
-  feature: string;
-  period?: UsageHistoryPeriod;
-}): ResourceHandle<FeatureUsageHistory>;
-/** @deprecated Use `useCreditUsageHistory` or `useFeatureUsageHistory`. */
-export function useUsageHistory(
-  options: UsageHistoryParams,
-): ResourceHandle<UsageHistory>;
-export function useUsageHistory(
-  options: UsageHistoryParams,
-): ResourceHandle<UsageHistory> {
-  return useUsageHistoryResource(options);
-}
-
 export interface UseCheckoutOptions {
   /** Resume this checkout rather than opening one on the first write. */
   checkoutId?: string;

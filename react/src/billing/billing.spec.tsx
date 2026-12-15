@@ -63,7 +63,6 @@ import {
   useUnsubscribe,
   useTaxIds,
   useUpcomingInvoice,
-  useUsageHistory,
 } from "./hooks";
 import { BillingProvider, SESSION_REPLACED_MESSAGE } from "./provider";
 
@@ -2886,7 +2885,7 @@ describe("useCreditUserUsage", () => {
   });
 });
 
-describe("useUsageHistory", () => {
+describe("useCreditUsageHistory and useFeatureUsageHistory, cached", () => {
   const wrap = (client: BillingProviderClient) =>
     function Wrapper({ children }: { children: React.ReactNode }) {
       return (
@@ -2901,9 +2900,9 @@ describe("useUsageHistory", () => {
       const { result } = renderHook(
         () =>
           [
-            useUsageHistory({ credit: "a" }),
-            useUsageHistory({ credit: "a", period: "billing" }),
-            useUsageHistory({ credit: "a", period: "7d" }),
+            useCreditUsageHistory("a"),
+            useCreditUsageHistory("a", { period: "billing" }),
+            useCreditUsageHistory("a", { period: "7d" }),
           ] as const,
         { wrapper: wrap(client) },
       );
@@ -2931,8 +2930,8 @@ describe("useUsageHistory", () => {
       const { result } = renderHook(
         () =>
           [
-            useUsageHistory({ feature: "a", period: "30d" }),
-            useUsageHistory({ credit: "a" }),
+            useFeatureUsageHistory("a", { period: "30d" }),
+            useCreditUsageHistory("a"),
           ] as const,
         { wrapper: wrap(client) },
       );
@@ -2957,9 +2956,9 @@ describe("useUsageHistory", () => {
     const { result } = renderHook(
       () =>
         [
-          useUsageHistory({ credit: "a", period: "7d" }),
-          useUsageHistory({ feature: "f" }),
-          useUsageHistory({ credit: "b" }),
+          useCreditUsageHistory("a", { period: "7d" }),
+          useFeatureUsageHistory("f"),
+          useCreditUsageHistory("b"),
         ] as const,
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -2987,9 +2986,9 @@ describe("useUsageHistory", () => {
     const { result } = renderHook(
       () =>
         [
-          useUsageHistory({ credit: "a", period: "7d" }),
-          useUsageHistory({ credit: "a", period: "30d" }),
-          useUsageHistory({ credit: "a" }),
+          useCreditUsageHistory("a", { period: "7d" }),
+          useCreditUsageHistory("a", { period: "30d" }),
+          useCreditUsageHistory("a"),
         ] as const,
       {
         wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -3048,27 +3047,6 @@ describe("useCreditUsageHistory and useFeatureUsageHistory", () => {
       period: "billing",
     });
     expect(client.fetchCreditUsageHistory).not.toHaveBeenCalled();
-  });
-
-  it_("share one read with useUsageHistory per resource", async () => {
-    const client = fakeClient();
-    const { result } = renderHook(
-      () =>
-        [
-          useCreditUsageHistory("a"),
-          useUsageHistory({ credit: "a", period: "billing" }),
-          useFeatureUsageHistory("f", { period: "30d" }),
-          useUsageHistory({ feature: "f", period: "30d" }),
-        ] as const,
-      { wrapper: wrap(client) },
-    );
-    await flush();
-    expect(result.current[0].data).toBeDefined();
-    expect(result.current[1].data).toBe(result.current[0].data);
-    expect(result.current[2].data).toBeDefined();
-    expect(result.current[3].data).toBe(result.current[2].data);
-    expect(client.fetchCreditUsageHistory).toHaveBeenCalledTimes(1);
-    expect(client.fetchFeatureUsageHistory).toHaveBeenCalledTimes(1);
   });
 
   it_("keep each period apart", async () => {
@@ -3169,7 +3147,7 @@ describe("useUnsubscribe", () => {
       const { result } = renderHook(
         () => ({
           handle: useUnsubscribe(),
-          history: useUsageHistory({ credit: "a" }),
+          history: useCreditUsageHistory("a"),
         }),
         {
           wrapper: ({ children }) => (
