@@ -15,7 +15,7 @@ fi
 echo "🔨 Building components..."
 cd ../components || exit 1
 pnpm install
-pnpm run build
+pnpm --filter "{.}..." run build
 
 # Packing is the truer test: it exercises the `files` list and `exports` map
 # the demo app would get from npm, which a symlink bypasses.

@@ -38,6 +38,14 @@ jobs:
         run: |
           set -euo pipefail
           all=(js react components vue angular)
+          # A package also runs when a sibling it links from the workspace changes.
+          declare -A paths=(
+            [js]="js"
+            [react]="js|react"
+            [components]="js|react|components"
+            [vue]="js|vue"
+            [angular]="js|angular"
+          )
           # pulls/files lists at most 3000 files, so a bigger PR runs everything.
           if (( CHANGED_FILES >= 3000 )); then
             packages=("${all[@]}")
@@ -46,7 +54,7 @@ jobs:
               --jq '.[] | .filename, (.previous_filename // empty)')
             packages=()
             for pkg in "${all[@]}"; do
-              if grep -qE "^(\.github/(workflows|actions)/|scripts/|${pkg}/)" <<<"${files}"; then
+              if grep -qE "^(\.github/(workflows|actions)/|scripts/|package\.json$|pnpm-(lock|workspace)\.yaml$|(${paths[$pkg]})/)" <<<"${files}"; then
                 packages+=("${pkg}")
               fi
             done
@@ -74,11 +82,12 @@ jobs:
           persist-credentials: false
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-pnpm
-        with:
-          project: ${{ matrix.package }}
       - name: Install dependencies
-        working-directory: ${{ matrix.package }}
         run: pnpm install --frozen-lockfile
+      - name: Build workspace dependencies
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: pnpm --filter "{./${PACKAGE}}^..." run build
       - name: Build
         working-directory: ${{ matrix.package }}
         run: pnpm run build
@@ -102,11 +111,12 @@ jobs:
           persist-credentials: false
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-pnpm
-        with:
-          project: ${{ matrix.package }}
       - name: Install dependencies
-        working-directory: ${{ matrix.package }}
         run: pnpm install --frozen-lockfile
+      - name: Build workspace dependencies
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: pnpm --filter "{./${PACKAGE}}^..." run build
       - name: Lint
         working-directory: ${{ matrix.package }}
         run: pnpm run lint
@@ -138,22 +148,13 @@ jobs:
       - name: Setup Node and pnpm
         uses: ./.github/actions/setup-pnpm
         with:
-          project: ${{ matrix.package }}
           node-version: ${{ matrix.node }}
-      # The components vitest config resolves @schematichq/schematic-js and
-      # schematic-react from ../js/src and ../react/src, so their own
-      # dependencies must be present.
-      - name: Install schematic-js dependencies
-        if: matrix.package == 'components'
-        working-directory: js
-        run: pnpm install --frozen-lockfile
-      - name: Install schematic-react dependencies
-        if: matrix.package == 'components'
-        working-directory: react
-        run: pnpm install --frozen-lockfile
       - name: Install dependencies
-        working-directory: ${{ matrix.package }}
         run: pnpm install --frozen-lockfile
+      - name: Build workspace dependencies
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: pnpm --filter "{./${PACKAGE}}^..." run build
       - name: Test
         working-directory: ${{ matrix.package }}
         run: pnpm run test

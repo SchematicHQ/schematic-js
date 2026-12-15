@@ -1,10 +1,7 @@
 name: Setup pnpm
-description: Install Node and the project's pinned pnpm, with its store cached.
+description: Install Node and the workspace's pinned pnpm, with its store cached.
 
 inputs:
-  project:
-    description: Directory holding the package.json and pnpm-lock.yaml (e.g. app).
-    required: true
   node-version:
     description: Node major to install.
     required: false
@@ -35,21 +32,12 @@ runs:
       shell: bash
       run: corepack enable pnpm
 
-    # Resolved from inside the project: corepack reads `packageManager` from the
-    # nearest package.json at invocation time, and this repo has no root one, so
-    # the same command at the root would answer for whatever pnpm corepack falls
-    # back to. That is also why setup-node's own `cache: pnpm` cannot be used
-    # here — it shells out from the workspace root, and a fallback pnpm of a
-    # different major reports a different store directory, which caches a path
-    # the real install never writes to and fails silently as a permanent miss.
-    #
     # This is the job's first pnpm call, so corepack downloads the pinned
     # version here. `tail -n1` because anything it writes to stdout doing so
     # would otherwise become the cache path.
     - name: Locate pnpm store
       id: store
       shell: bash
-      working-directory: ${{ inputs.project }}
       env:
         COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
       run: echo "path=$(pnpm store path --silent | tail -n1)" >> "$GITHUB_OUTPUT"
@@ -58,6 +46,6 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.path }}
-        key: pnpm-${{ runner.os }}-${{ inputs.project }}-${{ hashFiles(format('{0}/pnpm-lock.yaml', inputs.project)) }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: |
-          pnpm-${{ runner.os }}-${{ inputs.project }}-
+          pnpm-${{ runner.os }}-

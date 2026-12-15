@@ -1,3 +1,10 @@
+packages:
+  - js
+  - react
+  - components
+  - vue
+  - angular
+
 # Refuse to resolve a version published in the last 24h — the window in which a
 # hijacked-maintainer release usually gets yanked. Frozen installs unaffected.
 minimumReleaseAge: 1440
@@ -14,22 +21,31 @@ verifyDepsBeforeRun: install
 # with ERR_PNPM_OUTDATED_LOCKFILE, and CI already installs frozen via CI=true.
 
 overrides:
-  rollup: ">=4.59.0"
-  undici: ^7.30.1
-  fast-uri: ^3.1.9
-  ip-address: ~10.7.1
+  "@eslint/eslintrc>js-yaml": 4.3.2
+  "@istanbuljs/load-nyc-config>js-yaml": 3.15.2
   axios: ^1.20.0
-  shell-quote: ~1.11.0
-  source-map-js: ^1.2.2
-  follow-redirects: ^1.16.2
   # get-uri 8.0.1 (latest) still asks for ^5.3.1, and every 5.x is affected.
   # get-uri only calls access/lastMod/list/downloadTo/close, unchanged in 6.x;
   # 6.0.0's one break is refusing separate transfer hosts by default.
   basic-ftp: ^6.2.4
-  "minimatch@>=10.0.0 <11.0.10": ^11.0.10
+  brace-expansion@^5.0.0: ^5.0.12
+  "cross-spawn@>=7.0.0 <7.1.1": ^7.1.1
+  fast-uri: ^3.1.9
+  follow-redirects: ^1.16.2
   "glob@>=9.0.0 <14.0.2": ^14.0.2
   "glob@>=13.0.5 <14.0.6": 14.0.6
-  "cross-spawn@>=7.0.0 <7.1.1": ^7.1.1
+  handlebars: ">=4.7.10"
+  ip-address: ~10.7.1
+  katex: ~0.18.2
+  lodash: ">=4.18.0"
+  minimatch: ">=11.0.10"
+  "minimatch@>=10.0.0 <11.0.10": ^11.0.10
+  piscina: ">=5.2.0"
+  postcss-selector-parser: ^7.1.6
+  rollup: ">=4.59.0"
+  shell-quote: ~1.11.0
+  source-map-js: ^1.2.2
+  undici: ^7.30.1
   vite: ^8.2.4
 
 allowBuilds:
@@ -38,3 +54,12 @@ allowBuilds:
   # which pnpm's node shim then feeds to node ("Invalid or unexpected token").
   # Unbuilt, bin/esbuild stays the JS launcher and spawns that binary itself.
   esbuild: false
+  # Native bindings that ship prebuilt per-platform packages as optional
+  # dependencies. Their install scripts only compile or fetch a binding when
+  # the matching optional package is missing, which it never is here.
+  "@parcel/watcher": false
+  "@swc/core": false
+  unrs-resolver: false
+  # Rewrites the tracked components/mockServiceWorker.js in place. Node tests
+  # use msw's setupServer, which never touches the worker.
+  msw: false
