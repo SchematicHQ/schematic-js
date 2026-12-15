@@ -32,7 +32,6 @@ import {
   creditUserUsage,
   daysFromNow,
   featureUsage,
-  featureUsageHistory,
   featureUserUsage,
   invoice,
   invoicePage,
@@ -152,7 +151,7 @@ function tree(
 
 /**
  * Burndowns over six features (so "Other" draws) and five (so every hue does), running out
- * before the reset with a day under the pointer, and a feature at its limit.
+ * before the reset with a day under the pointer, and an overage limit drawn on the plot.
  */
 function burndowns() {
   const busy = creditUsageHistory({ burn: 60 });
@@ -192,10 +191,14 @@ function burndowns() {
   );
   const named = render(
     <BillingDataProvider
-      data={{ featureUsage: [featureUsage({ featureId: "feat_api" })] }}
-      featureUsageHistory={{ feat_api: featureUsageHistory({ limit: 500 }) }}
+      creditUsageHistory={{ bcr_ai: creditUsageHistory({ burn: 60 }) }}
+      data={{
+        creditBalances: [
+          arrearsCreditBalance({ debt: 0, overdraft: { overdraftLimit: 500 } }),
+        ],
+      }}
     >
-      <CreditBurndown featureId="feat_api" locale="en-US" />
+      <CreditBurndown creditId="bcr_ai" locale="en-US" showLegend={false} />
     </BillingDataProvider>,
   ).container.firstElementChild as HTMLElement;
   const five = creditUsageHistory();

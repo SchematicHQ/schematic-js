@@ -2,7 +2,6 @@ import {
   BillingDataProvider,
   type BillingData,
   type CreditUsageHistory,
-  type FeatureUsageHistory,
 } from "@schematichq/schematic-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
@@ -14,8 +13,6 @@ import {
   creditBalance,
   creditGrant,
   creditUsageHistory,
-  featureUsage,
-  featureUsageHistory,
   utcDayFromNow,
 } from "./fixtures/builders";
 
@@ -26,20 +23,15 @@ function renderBurndown(
   {
     credit,
     data = {},
-    feature,
   }: {
     credit?: CreditUsageHistory;
     data?: BillingData;
-    feature?: FeatureUsageHistory;
   } = {},
 ) {
   return render(
     <BillingDataProvider
       creditUsageHistory={credit === undefined ? undefined : { bcr_ai: credit }}
       data={data}
-      featureUsageHistory={
-        feature === undefined ? undefined : { feat_api: feature }
-      }
     >
       <CreditBurndown locale={L} {...props} />
     </BillingDataProvider>,
@@ -648,64 +640,5 @@ describe("CreditBurndown, a credit billed in arrears", () => {
     expect(labels).not.toContain("Invoice paid");
     fireEvent.focus(screen.getByRole("group", { name: /^Usage by day/ }));
     expect(screen.getByRole("tooltip")).toHaveTextContent("Invoice paid+146");
-  });
-});
-
-describe("CreditBurndown, a feature", () => {
-  test("plots usage against the limit, forecast to the day it is reached", () => {
-    const { container } = renderBurndown(
-      { featureId: "feat_api" },
-      {
-        data: {
-          featureUsage: [
-            featureUsage({ featureId: "feat_api", featureName: "API calls" }),
-          ],
-        },
-        feature: featureUsageHistory(),
-      },
-    );
-    expect(
-      screen.getByRole("heading", { name: "API calls" }),
-    ).toBeInTheDocument();
-    expect(
-      container.querySelector(".schematic-credit-burndown__range"),
-    ).toHaveTextContent("Aug 1 to Aug 21, 2026");
-    expect(
-      container.querySelector(".schematic-credit-burndown__limit-label"),
-    ).toHaveTextContent("Limit 1,000");
-    expect(
-      container.querySelector(".schematic-credit-burndown__caption"),
-    ).toHaveTextContent(
-      "720 of 1,000 used. At this rate you reach the limit on Aug 29, before the Sep 1 reset.",
-    );
-    expect(
-      container.querySelector(".schematic-credit-burndown__forecast"),
-    ).not.toBeNull();
-  });
-
-  test("warns at the limit", () => {
-    const { container } = renderBurndown(
-      { featureId: "feat_api" },
-      { feature: featureUsageHistory({ limit: 500 }) },
-    );
-    expect(
-      container.querySelector(".schematic-credit-burndown__caption--warning"),
-    ).toHaveTextContent("720 of 500 used. Limit reached.");
-    expect(
-      container.querySelector(".schematic-credit-burndown__forecast"),
-    ).toBeNull();
-  });
-
-  test("reads an unlimited feature without a limit line", () => {
-    const { container } = renderBurndown(
-      { featureId: "feat_api" },
-      { feature: featureUsageHistory({ limit: undefined }) },
-    );
-    expect(
-      container.querySelector(".schematic-credit-burndown__caption"),
-    ).toHaveTextContent("720 used.");
-    expect(
-      container.querySelector(".schematic-credit-burndown__limit"),
-    ).toBeNull();
   });
 });

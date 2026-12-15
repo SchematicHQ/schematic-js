@@ -238,7 +238,6 @@ export type ElementStrings = {
   overageLimitToggleError: string;
   creditBurndownLoading: string;
   creditBurndownHeader: string;
-  creditBurndownFeatureHeader: string;
   creditBurndownError: string;
   creditBurndownUnavailable: string;
   creditBurndownEmpty: string;
@@ -247,8 +246,6 @@ export type ElementStrings = {
   creditBurndownAdded: string;
   creditBurndownRemoved: string;
   creditBurndownUsedPerDay: string;
-  creditBurndownPeriodTotal: string;
-  creditBurndownLimit: string;
   creditBurndownOther: string;
   creditBurndownTotal: string;
   creditBurndownForecast: string;
@@ -267,11 +264,6 @@ export type ElementStrings = {
   creditBurndownInvoicePaid: string;
   creditBurndownForgiven: string;
   creditBurndownAddCredits: string;
-  creditBurndownFeatureUsed: string;
-  creditBurndownFeatureUsedUnlimited: string;
-  creditBurndownFeatureForecast: string;
-  creditBurndownFeatureForecastBeforeReset: string;
-  creditBurndownLimitReached: string;
   creditBurndownChartLabel: string;
   creditBurndownColumnDate: string;
   creditBurndownRange: string;
@@ -816,7 +808,6 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   overageLimitToggleError: "Your overages could not be changed.",
   creditBurndownLoading: "Loading usage history",
   creditBurndownHeader: "Credit burndown",
-  creditBurndownFeatureHeader: "Usage history",
   creditBurndownError: "There was a problem retrieving your usage history.",
   creditBurndownUnavailable: "Usage history is not available for this account.",
   creditBurndownEmpty: "No usage this period.",
@@ -825,8 +816,6 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownAdded: "Added",
   creditBurndownRemoved: "Removed",
   creditBurndownUsedPerDay: "Used per day",
-  creditBurndownPeriodTotal: "Used this period",
-  creditBurndownLimit: "Limit {{limit}}",
   creditBurndownOther: "Other",
   creditBurndownTotal: "Usage",
   creditBurndownForecast: "At this rate you run out around {{date}}.",
@@ -852,13 +841,6 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownInvoicePaid: "Invoice paid",
   creditBurndownForgiven: "Forgiven",
   creditBurndownAddCredits: "Add credits",
-  creditBurndownFeatureUsed: "{{used}} of {{limit}} used.",
-  creditBurndownFeatureUsedUnlimited: "{{used}} used.",
-  creditBurndownFeatureForecast:
-    "At this rate you reach the limit on {{date}}.",
-  creditBurndownFeatureForecastBeforeReset:
-    "At this rate you reach the limit on {{date}}, before the {{reset}} reset.",
-  creditBurndownLimitReached: "Limit reached.",
   creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
   creditBurndownColumnDate: "Date",
   creditBurndownRange: "{{start}} to {{end}}",

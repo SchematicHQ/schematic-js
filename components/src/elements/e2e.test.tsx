@@ -21,7 +21,6 @@ import { UpcomingBill } from "./UpcomingBill";
 import { billingResources } from "./common";
 import {
   creditUsageHistory,
-  featureUsageHistory,
   featureUserUsage,
   invoice,
 } from "./fixtures/builders";
@@ -124,20 +123,6 @@ function serve(
               creditUsageHistory({ creditId: creditHistory[1] }),
             ),
             params: { period: url.searchParams.get("period") },
-          }),
-          { status: 200 },
-        );
-      }
-      const featureHistory = /^\/company\/usage\/([^/]+)\/history$/.exec(
-        url.pathname,
-      );
-      if (flagged && featureHistory !== null) {
-        return new Response(
-          JSON.stringify({
-            data: billingApi.CompanyFeatureUsageHistoryResponseDataToJSON(
-              featureUsageHistory({ featureId: featureHistory[1] }),
-            ),
-            params: {},
           }),
           { status: 200 },
         );
@@ -326,11 +311,6 @@ describe("end to end", () => {
     expect(
       document.querySelectorAll(".schematic-credit-burndown__bar"),
     ).toHaveLength(45);
-  });
-
-  test("CreditBurndown, a feature", async () => {
-    renderStack(<CreditBurndown featureId="feat_api" locale="en-US" />, "tok");
-    expect(await screen.findByText("720 of 1,000 used.")).toBeInTheDocument();
   });
 
   test("CreditBurndown, an account off the flag", async () => {

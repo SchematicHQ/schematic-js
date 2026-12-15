@@ -1,7 +1,6 @@
 import type {
   CreditBalanceEntry,
   CreditUsageHistory,
-  FeatureUsageHistory,
 } from "@schematichq/schematic-react";
 
 import { overdraftDebt } from "./creditUsage";
@@ -9,8 +8,8 @@ import { formatCredits, formatDate, formatNumber, usableDate } from "./format";
 import { OVERAGE_LIMIT_WARN_AT, overageMoney } from "./overageLimit";
 
 /**
- * `deriveCreditBurndown` and `deriveFeatureBurndown`: a usage history as the
- * burndown charts it. Values are formatted here and days are counted as the
+ * `deriveCreditBurndown`: a credit's usage history as the burndown charts
+ * it. Values are formatted here and days are counted as the
  * server buckets them, in UTC; the element only maps them onto the plot.
  */
 
@@ -118,7 +117,6 @@ export interface CreditBurndownArrears {
 }
 
 export interface CreditBurndownView {
-  mode: "credit";
   days: CreditBurndownDay[];
   /** "Oct 30", the first day plotted. */
   rangeStartText: string;
@@ -155,58 +153,6 @@ export interface CreditBurndownView {
   totalConsumedText: string;
 }
 
-export interface FeatureBurndownDay {
-  date: Date;
-  dateText: string;
-  periodToDate: number;
-  periodToDateText: string;
-  usage: number;
-  usageText: string;
-}
-
-export interface FeatureBurndownForecast {
-  /** The day the period total reaches the limit at the trailing rate. */
-  reachAt: Date;
-  reachText: string;
-  /** Days from the end of today until the limit, fractional. */
-  daysLeft: number;
-  ratePerDay: number;
-  /** The limit is reached before the metric period resets. */
-  beforeReset: boolean;
-}
-
-export interface FeatureBurndownView {
-  mode: "feature";
-  days: FeatureBurndownDay[];
-  /** As for credits: the first day plotted, and today with and without its year. */
-  rangeStartText: string;
-  rangeEndText: string;
-  rangeEndShortText: string;
-  /** Day slots plotted after today, to the forecast's limit day; capped as for credits. */
-  extraDays: number;
-  /** The axis's last label: the limit day when the axis reaches it. */
-  endText: string;
-  /** The axis ends on a limit day that comes before the reset. */
-  endWarn: boolean;
-  empty: boolean;
-  /**
-   * `null` with no limit, the limit already reached, no usage in the last
-   * seven days, or a limit the rate reaches only after the period resets.
-   */
-  forecast: FeatureBurndownForecast | null;
-  /** `undefined` when the allocation is unlimited. */
-  limit: number | undefined;
-  limitText: string | undefined;
-  /** The highest period total plotted, or the limit when higher. */
-  maxTotal: number;
-  maxUsage: number;
-  /** The latest period total has reached the limit. */
-  overLimit: boolean;
-  resetsAt: Date | undefined;
-  resetText: string | undefined;
-  usedText: string;
-}
-
 export interface DeriveCreditBurndownOptions {
   locale: string;
   groupBy?: BurndownGroupBy;
@@ -214,17 +160,6 @@ export interface DeriveCreditBurndownOptions {
   balance?: CreditBalanceEntry;
   /** Percent of the overage limit the caption turns amber at; 80 by default. */
   warnAt?: number;
-}
-
-export interface DeriveFeatureBurndownOptions {
-  locale: string;
-  /**
-   * When the metric period resets, from the feature's usage. A `30d` or `7d`
-   * history ends at the request, so only the `billing` one carries it.
-   */
-  resetsAt?: Date | null;
-  /** Now, for the share of today elapsed; the current time by default. */
-  now?: Date;
 }
 
 /**
@@ -398,7 +333,6 @@ export function deriveCreditBurndown(
     maxBalance: Math.max(...plotted),
     minBalance: Math.min(...plotted),
     maxConsumed: Math.max(0, ...days.map((day) => day.consumed)),
-    mode: "credit",
     openingBalance: history.openingBalance,
     openingBalanceText: formatCredits(history.openingBalance, locale),
     resetsAt,
@@ -406,108 +340,6 @@ export function deriveCreditBurndown(
       resetsAt === undefined ? undefined : formatUtcDay(resetsAt, locale),
     series,
     totalConsumedText: formatCredits(totalConsumed, locale),
-  };
-}
-
-/**
- * The days by UTC date, oldest first, through today. The forecast takes the
- * usage over the last seven days per day elapsed, and runs the period total
- * up to the limit along it; the period ends at `endTime` for the billing
- * period.
- */
-export function deriveFeatureBurndown(
-  history: FeatureUsageHistory,
-  {
-    locale,
-    now = new Date(),
-    resetsAt: periodResetsAt,
-  }: DeriveFeatureBurndownOptions,
-): FeatureBurndownView {
-  const days = [...history.days]
-    .sort((a, b) => a.date.getTime() - b.date.getTime())
-    .map((day): FeatureBurndownDay => ({
-      date: day.date,
-      dateText: formatUtcDay(day.date, locale),
-      periodToDate: day.periodToDate,
-      periodToDateText: formatNumber(day.periodToDate, locale),
-      usage: day.usage,
-      usageText: formatNumber(day.usage, locale),
-    }));
-  const limit = history.limit ?? undefined;
-  const used = days[days.length - 1]?.periodToDate ?? 0;
-  const lastDay = days[days.length - 1]?.date;
-  const resetsAt =
-    lastDay === undefined
-      ? undefined
-      : futureDate(
-          periodResetsAt ?? history.endTime,
-          new Date(lastDay.getTime() + DAY_MS - 1),
-        );
-
-  // An idle day is usage of zero: a feature has no balance to show it was
-  // there before its first use in the week.
-  const rate = windowRate(
-    days.map((day) => ({ active: true, amount: day.usage, date: day.date })),
-    now,
-  );
-  let forecast: FeatureBurndownForecast | null = null;
-  if (
-    limit !== undefined &&
-    lastDay !== undefined &&
-    used < limit &&
-    rate > 0
-  ) {
-    const daysLeft = (limit - used) / rate;
-    const from = Math.min(now.getTime(), lastDay.getTime() + DAY_MS);
-    const reachAt = new Date(from + daysLeft * DAY_MS);
-    // The count starts again at the reset, so a limit it reaches after it is
-    // never reached.
-    if (resetsAt === undefined || reachAt.getTime() < resetsAt.getTime()) {
-      forecast = {
-        beforeReset: resetsAt !== undefined,
-        daysLeft,
-        ratePerDay: rate,
-        reachAt,
-        reachText: formatUtcDay(reachAt, locale),
-      };
-    }
-  }
-  const reach =
-    forecast === null || lastDay === undefined
-      ? 0
-      : daysAfter(forecast.reachAt, lastDay);
-  const extraDays = capExtra(reach, days.length);
-  const reached = forecast !== null && reach <= extraDays;
-
-  return {
-    days,
-    rangeStartText: rangeStart(days[0]?.date, lastDay, locale),
-    rangeEndText:
-      lastDay === undefined
-        ? ""
-        : formatUtcDay(lastDay, locale, { withYear: true }),
-    rangeEndShortText:
-      lastDay === undefined ? "" : formatUtcDay(lastDay, locale),
-    empty: days.every((day) => day.usage <= 0),
-    endText: endLabel(
-      days,
-      extraDays,
-      reached ? forecast?.reachText : undefined,
-      locale,
-    ),
-    endWarn: reached && forecast?.beforeReset === true,
-    extraDays,
-    forecast,
-    limit,
-    limitText: limit === undefined ? undefined : formatNumber(limit, locale),
-    maxTotal: Math.max(limit ?? 0, ...days.map((day) => day.periodToDate), 0),
-    maxUsage: Math.max(0, ...days.map((day) => day.usage)),
-    mode: "feature",
-    overLimit: limit !== undefined && used >= limit,
-    resetsAt,
-    resetText:
-      resetsAt === undefined ? undefined : formatUtcDay(resetsAt, locale),
-    usedText: formatNumber(used, locale),
   };
 }
 
@@ -596,7 +428,7 @@ export function formatUtcDay(
  * last slot's day when the forecast's day is cut off.
  */
 export function capBurndownReach(
-  view: CreditBurndownView | FeatureBurndownView,
+  view: CreditBurndownView,
   maxExtraDays: number,
   locale: string,
 ): { endText: string; endWarn: boolean; extraDays: number } {

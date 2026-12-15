@@ -1,6 +1,5 @@
 import {
   useCreditBalances,
-  useFeatureUsage,
   useUsageHistory,
   type UsageHistoryPeriod,
 } from "@schematichq/schematic-react";
@@ -17,7 +16,6 @@ import {
 import {
   capBurndownReach,
   deriveCreditBurndown,
-  deriveFeatureBurndown,
   featureName,
   httpStatus,
   type BurndownGroupBy,
@@ -25,7 +23,6 @@ import {
   type CreditBurndownDay,
   type CreditBurndownForecast,
   type CreditBurndownView,
-  type FeatureBurndownView,
 } from "./model";
 import type { StringKey, Translator } from "./strings";
 
@@ -33,15 +30,15 @@ interface CreditBurndownCommonProps extends ElementProps {
   /** `billing` (the default), `30d` or `7d`. */
   period?: UsageHistoryPeriod;
   /**
-   * For a credit, each day's draws split by feature (`feature`, the default)
-   * or as one bar (`none`). A feature's days are never split.
+   * Each day's draws split by feature (`feature`, the default) or as one
+   * bar (`none`).
    */
   groupBy?: BurndownGroupBy;
-  /** The projection from the last seven days: a credit's run-out or a feature's limit. Default true. */
+  /** The projection from the last seven days to the credit's floor. Default true. */
   showForecast?: boolean;
-  /** A credit's key to the feature colours and the balance line. Default true. */
+  /** The key to the feature colours and the balance line. Default true. */
   showLegend?: boolean;
-  /** The heading, naming the credit or feature, with the dates plotted. Default true. */
+  /** The heading, naming the credit, with the dates plotted. Default true. */
   showHeader?: boolean;
   /** Heading level, so the card fits the host's outline. Default 2. */
   headingLevel?: HeadingLevel;
@@ -56,38 +53,26 @@ interface CreditBurndownCommonProps extends ElementProps {
   addCreditsTarget?: string;
 }
 
-export type CreditBurndownProps = CreditBurndownCommonProps &
-  (
-    | { creditId: string; featureId?: never }
-    | { featureId: string; creditId?: never }
-  );
+export interface CreditBurndownProps extends CreditBurndownCommonProps {
+  creditId: string;
+}
 
 /** Hues in the order features take them; "Other" is muted. */
 const SLOT_CLASS = ["a", "b", "c", "d", "e"];
 
 /**
- * One credit's balance by day, or one feature's usage against its limit.
- *
- * One plot draws each day's usage as bars, on their own scale, under a line:
- * a credit's balance, projected to zero at the last seven days' mean, or a
- * feature's period total against its limit. A credit kept on the billing
- * provider's ledger has no history here and renders nothing.
+ * One credit's balance by day, projected to its floor at the last seven
+ * days' mean, with each day's draws as bars on a scale of their own. A credit
+ * kept on the billing provider's ledger has no history here and renders
+ * nothing.
  */
-export function CreditBurndown(props: CreditBurndownProps) {
-  return props.creditId !== undefined ? (
-    <CreditMode {...props} creditId={props.creditId} />
-  ) : (
-    <FeatureMode {...props} featureId={props.featureId} />
-  );
-}
-
-function CreditMode({
+export function CreditBurndown({
   creditId,
   groupBy = "feature",
   period,
   showForecast = true,
   ...rest
-}: CreditBurndownCommonProps & { creditId: string }) {
+}: CreditBurndownProps) {
   const handle = useUsageHistory({ credit: creditId, period });
   const { data: balances, isPending: balancesPending } = useCreditBalances();
   const locale = useResolvedLocale(rest.locale);
@@ -170,64 +155,6 @@ function CreditMode({
             view={view}
           />
         )
-      )}
-    </Frame>
-  );
-}
-
-function FeatureMode({
-  featureId,
-  period,
-  showForecast = true,
-  ...rest
-}: CreditBurndownCommonProps & { featureId: string }) {
-  const handle = useUsageHistory({ feature: featureId, period });
-  const { data: features } = useFeatureUsage();
-  const feature = features?.find((entry) => entry.featureId === featureId);
-  const locale = useResolvedLocale(rest.locale);
-  const t = useTranslator(rest.strings, rest.locale);
-
-  const view = useMemo(
-    () =>
-      handle.data === undefined
-        ? undefined
-        : deriveFeatureBurndown(handle.data, {
-            locale,
-            resetsAt: feature?.resetsAt,
-          }),
-    [handle.data, locale, feature?.resetsAt],
-  );
-
-  return (
-    <Frame
-      {...rest}
-      error={handle.error}
-      hasData={view !== undefined}
-      isPending={handle.isPending}
-      onRetry={handle.refetch}
-      range={view}
-      t={t}
-      title={
-        feature === undefined
-          ? t("creditBurndownFeatureHeader")
-          : featureName(
-              {
-                name: feature.featureName,
-                pluralName: feature.featurePluralName,
-                singularName: feature.featureSingularName,
-              },
-              2,
-              locale,
-            )
-      }
-    >
-      {view !== undefined && (
-        <FeatureChart
-          resolvedLocale={locale}
-          showForecast={showForecast}
-          t={t}
-          view={view}
-        />
       )}
     </Frame>
   );
@@ -808,171 +735,6 @@ function creditCaption(
   return { addCredits, muted: false, sentences, tone };
 }
 
-function FeatureChart({
-  resolvedLocale,
-  showForecast,
-  t,
-  view,
-}: {
-  resolvedLocale: string;
-  showForecast: boolean;
-  t: Translator;
-  view: FeatureBurndownView;
-}) {
-  const { days, forecast } = view;
-  const [ref, narrow] = useNarrow();
-  const axis = axisFor(view, showForecast, narrow, resolvedLocale);
-  const { extraDays } = axis;
-  const slots = days.length + extraDays;
-  const scale = lineScale(0, view.maxTotal);
-  const barTop = view.maxUsage > 0 ? view.maxUsage / BAR_SHARE : 1;
-  const last = days[days.length - 1];
-  const points = days
-    .map((day, i) => `${i + 0.5},${yOf(day.periodToDate, scale)}`)
-    .join(" ");
-
-  let forecastPoints: string | undefined;
-  if (showForecast && forecast !== null && last !== undefined) {
-    const from = days.length - 0.5;
-    const span = Math.min(forecast.daysLeft + 0.5, slots - from);
-    const end = last.periodToDate + forecast.ratePerDay * span;
-    forecastPoints = `${from},${yOf(last.periodToDate, scale)} ${from + span},${yOf(Math.min(end, view.limit ?? end), scale)}`;
-  }
-
-  const markers: Marker[] =
-    last === undefined
-      ? []
-      : [
-          {
-            dot: true,
-            label: last.periodToDateText,
-            x: days.length - 0.5,
-            y: yOf(last.periodToDate, scale),
-          },
-        ];
-
-  const columns: Column[] = days.map((day) => ({
-    dateText: day.dateText,
-    key: day.date.getTime(),
-    lines: [
-      {
-        id: "periodToDate",
-        label: t("creditBurndownPeriodTotal"),
-        value: day.periodToDateText,
-      },
-      {
-        id: "usage",
-        label: t("creditBurndownUsedPerDay"),
-        value: day.usageText,
-      },
-    ],
-  }));
-  const heads = [
-    { id: "periodToDate", label: t("creditBurndownPeriodTotal") },
-    { id: "usage", label: t("creditBurndownUsedPerDay") },
-  ];
-
-  const sentences: React.ReactNode[] = [];
-  if (!view.empty) {
-    sentences.push(
-      view.limitText === undefined
-        ? t("creditBurndownFeatureUsedUnlimited", { used: view.usedText })
-        : t("creditBurndownFeatureUsed", {
-            limit: view.limitText,
-            used: view.usedText,
-          }),
-    );
-  } else {
-    sentences.push(t("creditBurndownEmpty"));
-  }
-  if (view.overLimit) {
-    sentences.push(t("creditBurndownLimitReached"));
-  } else if (showForecast && forecast !== null) {
-    sentences.push(
-      forecast.beforeReset
-        ? rich(
-            t,
-            "creditBurndownFeatureForecastBeforeReset",
-            { date: forecast.reachText, reset: view.resetText },
-            ["date"],
-          )
-        : rich(
-            t,
-            "creditBurndownFeatureForecast",
-            { date: forecast.reachText },
-            ["date"],
-          ),
-    );
-  }
-
-  return (
-    <div className="schematic-credit-burndown__body" ref={ref}>
-      <Plot
-        columns={columns}
-        heads={heads}
-        endText={axis.endText}
-        endWarn={axis.endWarn}
-        extraDays={extraDays}
-        limit={
-          view.limit === undefined || view.limitText === undefined
-            ? undefined
-            : {
-                label: t("creditBurndownLimit", { limit: view.limitText }),
-                y: yOf(view.limit, scale),
-              }
-        }
-        markers={markers}
-        startText={days[0]?.dateText ?? ""}
-        t={t}
-      >
-        {days.map((day, i) => {
-          const height = (day.usage / barTop) * 100;
-          return (
-            <rect
-              className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
-              height={height}
-              key={day.date.getTime()}
-              width={0.8}
-              x={i + 0.1}
-              y={100 - height}
-            />
-          );
-        })}
-        {view.limit !== undefined && (
-          <line
-            className="schematic-credit-burndown__limit"
-            x1={0}
-            x2={slots}
-            y1={yOf(view.limit, scale)}
-            y2={yOf(view.limit, scale)}
-          />
-        )}
-        <polyline className="schematic-credit-burndown__line" points={points} />
-        {forecastPoints !== undefined && (
-          <polyline
-            className="schematic-credit-burndown__forecast"
-            points={forecastPoints}
-          />
-        )}
-      </Plot>
-      <p
-        className={cx(
-          "schematic-small",
-          "schematic-credit-burndown__caption",
-          view.overLimit && "schematic-credit-burndown__caption--warning",
-        )}
-      >
-        {sentences.map((sentence, i) => (
-          <span key={i}>
-            {i > 0 && " "}
-            {sentence}
-          </span>
-        ))}
-      </p>
-    </div>
-  );
-}
-
 /**
  * Daily bars with the running line over them. The bars take the lower part
  * of the plot on a scale of their own, and their values are read from the
@@ -1286,7 +1048,7 @@ function useNarrow(): [React.RefObject<HTMLDivElement | null>, boolean] {
  * the axis on a narrow plot, so the history keeps the width.
  */
 function axisFor(
-  view: CreditBurndownView | FeatureBurndownView,
+  view: CreditBurndownView,
   showForecast: boolean,
   narrow: boolean,
   locale: string,
@@ -1327,6 +1089,6 @@ function lineScale(min: number, max: number): LineScale {
 }
 
 /** What the element reads, for `fetchBillingData` on a server-rendered page. */
-CreditBurndown.resources = ["creditBalances", "featureUsage"] as const;
+CreditBurndown.resources = ["creditBalances"] as const;
 
 export default CreditBurndown;
