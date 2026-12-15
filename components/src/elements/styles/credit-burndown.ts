@@ -317,7 +317,7 @@ export const creditBurndownCss = `
 }
 
 .schematic-credit-burndown__caption--warning {
-  color: var(--schematic-warning);
+  color: var(--schematic-warning-text);
 }
 
 .schematic-credit-burndown__caption--danger {
