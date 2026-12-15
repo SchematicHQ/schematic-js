@@ -607,6 +607,21 @@ const BURN_FEATURES = [
  * credit plan grant and resets in 10: `burn` credits a day, split across
  * three features. At the default 30 the balance outlasts the reset.
  */
+/** A history's last seven days, as `recentDays` carries them. */
+export function recentCreditDays(
+  days: CreditUsageHistory["days"],
+): CreditUsageHistory["recentDays"] {
+  return days
+    .slice(-7)
+    .map(({ balance, consumed, date }) => ({ balance, consumed, date }));
+}
+
+export function recentFeatureDays(
+  days: FeatureUsageHistory["days"],
+): FeatureUsageHistory["recentDays"] {
+  return days.slice(-7).map(({ date, usage }) => ({ date, usage }));
+}
+
 export function creditUsageHistory({
   burn = 30,
   ...overrides
@@ -642,9 +657,14 @@ export function creditUsageHistory({
     openingBalance: 0,
     resetsAt: utcDayFromNow(10),
     startTime: utcDayFromNow(-14),
+    firstActiveAt: utcDayFromNow(-14),
+    recentDays: [],
     ...overrides,
   };
-  return history;
+  return {
+    ...history,
+    recentDays: overrides.recentDays ?? recentCreditDays(history.days),
+  };
 }
 
 /**
@@ -666,7 +686,12 @@ export function featureUsageHistory(
     featureId: "feat_api",
     limit: 1000,
     startTime: utcDayFromNow(-20),
+    firstActiveAt: utcDayFromNow(-20),
+    recentDays: [],
     ...overrides,
   };
-  return history;
+  return {
+    ...history,
+    recentDays: overrides.recentDays ?? recentFeatureDays(history.days),
+  };
 }

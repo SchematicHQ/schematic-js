@@ -242,6 +242,7 @@ export type ElementStrings = {
   creditBurndownError: string;
   creditBurndownUnavailable: string;
   creditBurndownEmpty: string;
+  creditBurndownGathering: string;
   creditBurndownNoCredits: string;
   creditBurndownBalance: string;
   creditBurndownAdded: string;
@@ -820,6 +821,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownError: "There was a problem retrieving your usage history.",
   creditBurndownUnavailable: "Usage history is not available for this account.",
   creditBurndownEmpty: "No usage this period.",
+  creditBurndownGathering: "The chart appears after {{count}} days of history.",
   creditBurndownNoCredits: "This account holds none of these credits.",
   creditBurndownBalance: "Balance",
   creditBurndownAdded: "Added",

@@ -3,6 +3,8 @@ import {
   arrearsCreditBalance,
   creditUsageHistory,
   featureUsageHistory,
+  recentCreditDays,
+  recentFeatureDays,
   utcDayFromNow,
 } from "../fixtures/builders";
 
@@ -396,18 +398,153 @@ describe("deriveCreditBurndown", () => {
   });
 });
 
-describe("an empty history", () => {
+describe("minimum history", () => {
+  test("waits for a credit first granted today", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 20, firstActiveAt: utcDayFromNow(0) }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 1, enoughHistory: false });
+    expect(view.forecast).toBeNull();
+  });
+
+  test("counts from the first grant, past a quiet week", () => {
+    const history = creditUsageHistory({
+      burn: 20,
+      firstActiveAt: utcDayFromNow(-30),
+      recentDays: Array.from({ length: 7 }, (_, i) => ({
+        balance: i < 5 ? 0 : 480,
+        consumed: i < 5 ? 0 : 20,
+        date: utcDayFromNow(i - 6),
+      })),
+    });
+    const view = deriveCreditBurndown(history, { locale: L });
+    expect(view).toMatchObject({ activeDays: 31, enoughHistory: true });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.ratePerDay).toBeCloseTo(40 / 6.5);
+  });
+
+  test("rates a new credit from its first grant", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        burn: 20,
+        firstActiveAt: utcDayFromNow(-3),
+        recentDays: Array.from({ length: 7 }, (_, i) => ({
+          balance: i < 3 ? 0 : 500,
+          consumed: i < 3 ? 0 : 20,
+          date: utcDayFromNow(i - 6),
+        })),
+      }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 4, enoughHistory: true });
+    if (view.forecast?.kind !== "runsOut") throw new Error("forecast");
+    expect(view.forecast.ratePerDay).toBeCloseTo(80 / 3.5);
+  });
+
+  test("still says a credit has run out on its first day", () => {
+    const view = deriveCreditBurndown(
+      {
+        ...creditUsageHistory(),
+        days: [
+          { balance: -4, byFeature: [], consumed: 14, date: utcDayFromNow(0) },
+        ],
+        events: [],
+        firstActiveAt: utcDayFromNow(0),
+        openingBalance: 0,
+        recentDays: [{ balance: -4, consumed: 14, date: utcDayFromNow(0) }],
+      },
+      {
+        balance: arrearsCreditBalance({
+          debt: 4,
+          overdraft: { overdraftLimit: 4 },
+        }),
+        locale: L,
+      },
+    );
+    expect(view.enoughHistory).toBe(false);
+    expect(view.forecast).toMatchObject({ kind: "depleted" });
+  });
+
+  test("falls back to the week's first active day without firstActiveAt", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({
+        burn: 20,
+        firstActiveAt: undefined,
+        recentDays: Array.from({ length: 7 }, (_, i) => ({
+          balance: i < 5 ? 0 : 480,
+          consumed: i < 5 ? 0 : 20,
+          date: utcDayFromNow(i - 6),
+        })),
+      }),
+      { locale: L },
+    );
+    expect(view).toMatchObject({ activeDays: 2, enoughHistory: false });
+  });
+
+  test("keeps waiting past a week for a minimum above it", () => {
+    const view = deriveCreditBurndown(
+      creditUsageHistory({ burn: 20, firstActiveAt: utcDayFromNow(-8) }),
+      { locale: L, minHistoryDays: 10 },
+    );
+    expect(view).toMatchObject({ activeDays: 9, enoughHistory: false });
+  });
+
+  test("waits for a feature first used yesterday", () => {
+    const view = deriveFeatureBurndown(
+      featureUsageHistory({ firstActiveAt: utcDayFromNow(-1) }),
+      { locale: L, now: NOW },
+    );
+    expect(view).toMatchObject({ activeDays: 2, enoughHistory: false });
+    expect(view.forecast).toBeNull();
+  });
+
+  test("rates a feature's idle days after its first use as no usage", () => {
+    const history = featureUsageHistory({
+      limit: 100,
+      recentDays: Array.from({ length: 7 }, (_, i) => ({
+        date: utcDayFromNow(i - 6),
+        usage: i < 5 ? 0 : 40,
+      })),
+    });
+    history.days = history.days.slice(-7).map((day, i) => ({
+      ...day,
+      periodToDate: i < 5 ? 0 : (i - 4) * 40,
+      usage: i < 5 ? 0 : 40,
+    }));
+    const view = deriveFeatureBurndown(history, { locale: L, now: NOW });
+    expect(view.enoughHistory).toBe(true);
+    expect(view.forecast?.ratePerDay).toBeCloseTo(80 / 6.5);
+  });
+
+  test("opens a never-used feature's chart past a week's minimum", () => {
+    const history = featureUsageHistory({ firstActiveAt: undefined });
+    history.days = history.days.map((day) => ({
+      ...day,
+      periodToDate: 0,
+      usage: 0,
+    }));
+    history.recentDays = recentFeatureDays(history.days);
+    expect(
+      deriveFeatureBurndown(history, {
+        locale: L,
+        minHistoryDays: 10,
+        now: NOW,
+      }).enoughHistory,
+    ).toBe(true);
+  });
+
   test("derives without days", () => {
     expect(() =>
       deriveCreditBurndown(
-        { ...creditUsageHistory(), days: [], events: [] },
-        { locale: L },
+        { ...creditUsageHistory(), days: [], events: [], recentDays: [] },
+        { locale: L, minHistoryDays: 0 },
       ),
     ).not.toThrow();
     expect(() =>
       deriveFeatureBurndown(
-        { ...featureUsageHistory(), days: [] },
-        { locale: L },
+        { ...featureUsageHistory(), days: [], recentDays: [] },
+        { locale: L, minHistoryDays: 0 },
       ),
     ).not.toThrow();
   });
@@ -488,6 +625,7 @@ describe("deriveFeatureBurndown", () => {
       periodToDate: (i + 1) * 100,
       usage: 100,
     }));
+    history.recentDays = recentFeatureDays(history.days);
     const view = deriveFeatureBurndown(history, {
       locale: L,
       now: utcDayFromNow(1),
@@ -505,6 +643,7 @@ describe("deriveFeatureBurndown", () => {
       periodToDate: (i + 1) * 100,
       usage: 100,
     }));
+    history.recentDays = recentFeatureDays(history.days);
     const now = new Date(utcDayFromNow(0).getTime() + 60 * 60 * 1000);
     const view = deriveFeatureBurndown(history, { locale: L, now });
     if (view.forecast === null) throw new Error("forecast");
@@ -522,6 +661,7 @@ describe("deriveFeatureBurndown", () => {
       periodToDate: i < 5 ? 0 : (i - 4) * 40,
       usage: i < 5 ? 0 : 40,
     }));
+    history.recentDays = recentFeatureDays(history.days);
     const view = deriveFeatureBurndown(history, { locale: L, now: NOW });
     expect(view.forecast?.ratePerDay).toBeCloseTo(80 / 6.5);
   });

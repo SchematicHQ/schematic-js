@@ -15,6 +15,7 @@ import {
   type HeadingLevel,
 } from "./common";
 import {
+  MIN_HISTORY_DAYS,
   capBurndownReach,
   deriveCreditBurndown,
   deriveFeatureBurndown,
@@ -39,6 +40,8 @@ interface CreditBurndownCommonProps extends ElementProps {
   groupBy?: BurndownGroupBy;
   /** The projection from the last seven days: a credit's run-out or a feature's limit. Default true. */
   showForecast?: boolean;
+  /** Days of history, today included, before the chart and forecast show. Default 3. */
+  minHistoryDays?: number;
   /** A credit's key to the feature colours and the balance line. Default true. */
   showLegend?: boolean;
   /** The heading, naming the credit or feature, with the dates plotted. Default true. */
@@ -84,6 +87,7 @@ export function CreditBurndown(props: CreditBurndownProps) {
 function CreditMode({
   creditId,
   groupBy = "feature",
+  minHistoryDays = MIN_HISTORY_DAYS,
   period,
   showForecast = true,
   ...rest
@@ -102,8 +106,9 @@ function CreditMode({
             balance,
             groupBy,
             locale,
+            minHistoryDays,
           }),
-    [balance, groupBy, handle.data, locale],
+    [balance, groupBy, handle.data, locale, minHistoryDays],
   );
 
   // A child company drawing on its parent's pool holds none of the credit, so
@@ -150,6 +155,7 @@ function CreditMode({
         view !== undefined && (
           <CreditChart
             {...rest}
+            minHistoryDays={minHistoryDays}
             unitsFor={
               balance === undefined
                 ? undefined
@@ -177,6 +183,7 @@ function CreditMode({
 
 function FeatureMode({
   featureId,
+  minHistoryDays = MIN_HISTORY_DAYS,
   period,
   showForecast = true,
   ...rest
@@ -193,9 +200,10 @@ function FeatureMode({
         ? undefined
         : deriveFeatureBurndown(handle.data, {
             locale,
+            minHistoryDays,
             resetsAt: feature?.resetsAt,
           }),
-    [handle.data, locale, feature?.resetsAt],
+    [handle.data, locale, feature?.resetsAt, minHistoryDays],
   );
 
   return (
@@ -223,6 +231,7 @@ function FeatureMode({
     >
       {view !== undefined && (
         <FeatureChart
+          minHistoryDays={minHistoryDays}
           resolvedLocale={locale}
           showForecast={showForecast}
           t={t}
@@ -379,6 +388,7 @@ function rich(
 function CreditChart({
   addCreditsTarget,
   addCreditsUrl,
+  minHistoryDays = MIN_HISTORY_DAYS,
   onAddCredits,
   showForecast,
   resolvedLocale,
@@ -531,107 +541,116 @@ function CreditChart({
 
   return (
     <div className="schematic-credit-burndown__body" ref={ref}>
-      <Plot
-        columns={columns}
-        heads={heads}
-        endText={axis.endText}
-        endWarn={axis.endWarn}
-        extraDays={extraDays}
-        limit={
-          overageLimit === undefined || showLegend
-            ? undefined
-            : {
-                label: t("creditBurndownOverageLimit", {
-                  limit: view.arrears?.limitText,
-                }),
-                y: yOf(-overageLimit, scale),
-              }
-        }
-        markers={markers}
-        startText={days[0]?.dateText ?? ""}
-        t={t}
-      >
-        {days.map((day, i) => {
-          let base = 0;
-          return day.segments.map((segment) => {
-            const one = byKey.get(segment.seriesKey);
-            const height = (segment.amount / barTop) * 100;
-            base += height;
-            return (
-              <rect
-                className={cx(
-                  "schematic-credit-burndown__bar",
-                  one !== undefined &&
-                    `schematic-credit-burndown__bar--${slotClass(one)}`,
-                )}
-                height={height}
-                key={segment.seriesKey}
-                width={0.8}
-                x={i + 0.1}
-                y={100 - base}
+      {view.enoughHistory ? (
+        <>
+          <Plot
+            columns={columns}
+            heads={heads}
+            endText={axis.endText}
+            endWarn={axis.endWarn}
+            extraDays={extraDays}
+            limit={
+              overageLimit === undefined || showLegend
+                ? undefined
+                : {
+                    label: t("creditBurndownOverageLimit", {
+                      limit: view.arrears?.limitText,
+                    }),
+                    y: yOf(-overageLimit, scale),
+                  }
+            }
+            markers={markers}
+            startText={days[0]?.dateText ?? ""}
+            t={t}
+          >
+            {days.map((day, i) => {
+              let base = 0;
+              return day.segments.map((segment) => {
+                const one = byKey.get(segment.seriesKey);
+                const height = (segment.amount / barTop) * 100;
+                base += height;
+                return (
+                  <rect
+                    className={cx(
+                      "schematic-credit-burndown__bar",
+                      one !== undefined &&
+                        `schematic-credit-burndown__bar--${slotClass(one)}`,
+                    )}
+                    height={height}
+                    key={segment.seriesKey}
+                    width={0.8}
+                    x={i + 0.1}
+                    y={100 - base}
+                  />
+                );
+              });
+            })}
+            {overageLimit !== undefined && (
+              <line
+                className="schematic-credit-burndown__limit"
+                x1={0}
+                x2={slots}
+                y1={yOf(-overageLimit, scale)}
+                y2={yOf(-overageLimit, scale)}
               />
-            );
-          });
-        })}
-        {overageLimit !== undefined && (
-          <line
-            className="schematic-credit-burndown__limit"
-            x1={0}
-            x2={slots}
-            y1={yOf(-overageLimit, scale)}
-            y2={yOf(-overageLimit, scale)}
-          />
-        )}
-        {view.minBalance < 0 && (
-          <line
-            className="schematic-credit-burndown__zero"
-            x1={0}
-            x2={slots}
-            y1={yOf(0, scale)}
-            y2={yOf(0, scale)}
-          />
-        )}
-        <polyline className="schematic-credit-burndown__line" points={points} />
-        {forecastPoints !== undefined && (
-          <polyline
-            className="schematic-credit-burndown__forecast"
-            points={forecastPoints}
-          />
-        )}
-      </Plot>
-      {showLegend && (
-        <ul className="schematic-credit-burndown__legend">
-          {(series.length > 1 ? series : []).map((one) => (
-            <li
-              className="schematic-credit-burndown__legend-item"
-              key={one.key}
-            >
-              <span
-                aria-hidden="true"
-                className={`schematic-credit-burndown__swatch schematic-credit-burndown__swatch--${slotClass(one)}`}
+            )}
+            {view.minBalance < 0 && (
+              <line
+                className="schematic-credit-burndown__zero"
+                x1={0}
+                x2={slots}
+                y1={yOf(0, scale)}
+                y2={yOf(0, scale)}
               />
-              {seriesName(one)}
-            </li>
-          ))}
-          <li className="schematic-credit-burndown__legend-item">
-            <span
-              aria-hidden="true"
-              className="schematic-credit-burndown__swatch schematic-credit-burndown__swatch--line"
+            )}
+            <polyline
+              className="schematic-credit-burndown__line"
+              points={points}
             />
-            {t("creditBurndownBalance")}
-          </li>
-          {overageLimit !== undefined && (
-            <li className="schematic-credit-burndown__legend-item">
-              <span
-                aria-hidden="true"
-                className="schematic-credit-burndown__swatch schematic-credit-burndown__swatch--limit"
+            {forecastPoints !== undefined && (
+              <polyline
+                className="schematic-credit-burndown__forecast"
+                points={forecastPoints}
               />
-              {t("creditBurndownOverageLimit", {
-                limit: view.arrears?.limitText,
-              })}
-            </li>
+            )}
+          </Plot>
+          {showLegend && (
+            <ul className="schematic-credit-burndown__legend">
+              {(series.length > 1 ? series : []).map((one) => (
+                <li
+                  className="schematic-credit-burndown__legend-item"
+                  key={one.key}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`schematic-credit-burndown__swatch schematic-credit-burndown__swatch--${slotClass(one)}`}
+                  />
+                  {seriesName(one)}
+                </li>
+              ))}
+              <li className="schematic-credit-burndown__legend-item">
+                <span
+                  aria-hidden="true"
+                  className="schematic-credit-burndown__swatch schematic-credit-burndown__swatch--line"
+                />
+                {t("creditBurndownBalance")}
+              </li>
+              {overageLimit !== undefined && (
+                <li className="schematic-credit-burndown__legend-item">
+                  <span
+                    aria-hidden="true"
+                    className="schematic-credit-burndown__swatch schematic-credit-burndown__swatch--limit"
+                  />
+                  {t("creditBurndownOverageLimit", {
+                    limit: view.arrears?.limitText,
+                  })}
+                </li>
+              )}
+            </ul>
           )}
-        </ul>
+        </>
+      ) : (
+        <Gathering count={minHistoryDays} t={t} />
       )}
       {caption.sentences.length > 0 && (
         <p
@@ -797,7 +816,7 @@ function creditCaption(
     }
   }
 
-  if (sentences.length === 0 && view.empty) {
+  if (sentences.length === 0 && view.empty && view.enoughHistory) {
     return {
       addCredits: false,
       muted: true,
@@ -809,11 +828,13 @@ function creditCaption(
 }
 
 function FeatureChart({
+  minHistoryDays,
   resolvedLocale,
   showForecast,
   t,
   view,
 }: {
+  minHistoryDays: number;
   resolvedLocale: string;
   showForecast: boolean;
   t: Translator;
@@ -882,7 +903,7 @@ function FeatureChart({
             used: view.usedText,
           }),
     );
-  } else {
+  } else if (view.enoughHistory) {
     sentences.push(t("creditBurndownEmpty"));
   }
   if (view.overLimit) {
@@ -907,54 +928,61 @@ function FeatureChart({
 
   return (
     <div className="schematic-credit-burndown__body" ref={ref}>
-      <Plot
-        columns={columns}
-        heads={heads}
-        endText={axis.endText}
-        endWarn={axis.endWarn}
-        extraDays={extraDays}
-        limit={
-          view.limit === undefined || view.limitText === undefined
-            ? undefined
-            : {
-                label: t("creditBurndownLimit", { limit: view.limitText }),
-                y: yOf(view.limit, scale),
-              }
-        }
-        markers={markers}
-        startText={days[0]?.dateText ?? ""}
-        t={t}
-      >
-        {days.map((day, i) => {
-          const height = (day.usage / barTop) * 100;
-          return (
-            <rect
-              className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
-              height={height}
-              key={day.date.getTime()}
-              width={0.8}
-              x={i + 0.1}
-              y={100 - height}
+      {view.enoughHistory ? (
+        <Plot
+          columns={columns}
+          heads={heads}
+          endText={axis.endText}
+          endWarn={axis.endWarn}
+          extraDays={extraDays}
+          limit={
+            view.limit === undefined || view.limitText === undefined
+              ? undefined
+              : {
+                  label: t("creditBurndownLimit", { limit: view.limitText }),
+                  y: yOf(view.limit, scale),
+                }
+          }
+          markers={markers}
+          startText={days[0]?.dateText ?? ""}
+          t={t}
+        >
+          {days.map((day, i) => {
+            const height = (day.usage / barTop) * 100;
+            return (
+              <rect
+                className="schematic-credit-burndown__bar schematic-credit-burndown__bar--a"
+                height={height}
+                key={day.date.getTime()}
+                width={0.8}
+                x={i + 0.1}
+                y={100 - height}
+              />
+            );
+          })}
+          {view.limit !== undefined && (
+            <line
+              className="schematic-credit-burndown__limit"
+              x1={0}
+              x2={slots}
+              y1={yOf(view.limit, scale)}
+              y2={yOf(view.limit, scale)}
             />
-          );
-        })}
-        {view.limit !== undefined && (
-          <line
-            className="schematic-credit-burndown__limit"
-            x1={0}
-            x2={slots}
-            y1={yOf(view.limit, scale)}
-            y2={yOf(view.limit, scale)}
-          />
-        )}
-        <polyline className="schematic-credit-burndown__line" points={points} />
-        {forecastPoints !== undefined && (
+          )}
           <polyline
-            className="schematic-credit-burndown__forecast"
-            points={forecastPoints}
+            className="schematic-credit-burndown__line"
+            points={points}
           />
-        )}
-      </Plot>
+          {forecastPoints !== undefined && (
+            <polyline
+              className="schematic-credit-burndown__forecast"
+              points={forecastPoints}
+            />
+          )}
+        </Plot>
+      ) : (
+        <Gathering count={minHistoryDays} t={t} />
+      )}
       <p
         className={cx(
           "schematic-small",
@@ -970,6 +998,14 @@ function FeatureChart({
         ))}
       </p>
     </div>
+  );
+}
+
+function Gathering({ count, t }: { count: number; t: Translator }) {
+  return (
+    <p className="schematic-muted schematic-small schematic-credit-burndown__gathering">
+      {t("creditBurndownGathering", { count: String(count) })}
+    </p>
   );
 }
 

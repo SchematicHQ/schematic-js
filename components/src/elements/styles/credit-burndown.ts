@@ -316,6 +316,10 @@ export const creditBurndownCss = `
   margin: calc(var(--schematic-space) / 2) 0 0;
 }
 
+.schematic-credit-burndown__gathering {
+  margin: var(--schematic-space) 0 0;
+}
+
 .schematic-credit-burndown__caption--warning {
   color: var(--schematic-warning-text);
 }

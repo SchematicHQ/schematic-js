@@ -16,6 +16,7 @@ import {
   creditUsageHistory,
   featureUsage,
   featureUsageHistory,
+  recentCreditDays,
   utcDayFromNow,
 } from "./fixtures/builders";
 
@@ -57,7 +58,7 @@ afterEach(() => {
 describe("CreditBurndown, a credit", () => {
   test("draws a zero line and says how far past zero a balance went", () => {
     const { container } = renderBurndown(
-      { creditId: "bcr_ai" },
+      { creditId: "bcr_ai", minHistoryDays: 1 },
       {
         credit: creditUsageHistory({
           days: [
@@ -376,7 +377,7 @@ describe("CreditBurndown, a credit the company holds none of", () => {
 test("labels a one-day window's balance once", () => {
   const history = creditUsageHistory({ burn: 20 });
   const { container } = renderBurndown(
-    { creditId: "bcr_ai" },
+    { creditId: "bcr_ai", minHistoryDays: 1 },
     {
       credit: {
         ...history,
@@ -405,7 +406,7 @@ test("warns a credit with no reset that runs out within a week", () => {
 
 test("ignores arrow keys on a chart with no days", () => {
   renderBurndown(
-    { creditId: "bcr_ai" },
+    { creditId: "bcr_ai", minHistoryDays: 0 },
     { credit: { ...creditUsageHistory(), days: [], events: [] } },
   );
   const chart = screen.getByRole("group", { name: /^Usage by day/ });
@@ -419,6 +420,52 @@ test("ignores arrow keys on a chart with no days", () => {
   fireEvent.keyDown(chart, { key: "ArrowLeft" });
   window.removeEventListener("error", onError);
   expect(errors).toEqual([]);
+});
+
+test("holds the chart and forecast for a credit granted today", () => {
+  const { container } = renderBurndown(
+    { creditId: "bcr_ai" },
+    {
+      credit: creditUsageHistory({ burn: 20, firstActiveAt: utcDayFromNow(0) }),
+    },
+  );
+  expect(
+    container.querySelector(".schematic-credit-burndown__gathering"),
+  ).toHaveTextContent("The chart appears after 3 days of history.");
+  expect(
+    container.querySelector(".schematic-credit-burndown__plot"),
+  ).toBeNull();
+});
+
+test("charts a renewed credit from its period's first day", () => {
+  const history = creditUsageHistory({ burn: 20 });
+  const { container } = renderBurndown(
+    { creditId: "bcr_ai" },
+    {
+      credit: {
+        ...history,
+        days: history.days.slice(-1),
+        events: [{ ...history.events[0], eventAt: utcDayFromNow(0) }],
+        startTime: utcDayFromNow(0),
+      },
+    },
+  );
+  expect(
+    container.querySelector(".schematic-credit-burndown__plot"),
+  ).not.toBeNull();
+  expect(
+    container.querySelector(".schematic-credit-burndown__caption"),
+  ).toHaveTextContent("At this rate");
+});
+
+test("holds a feature first used today", () => {
+  const { container } = renderBurndown(
+    { featureId: "feat_api" },
+    { feature: featureUsageHistory({ firstActiveAt: utcDayFromNow(0) }) },
+  );
+  expect(
+    container.querySelector(".schematic-credit-burndown__gathering"),
+  ).toHaveTextContent("The chart appears after 3 days of history.");
 });
 
 describe("CreditBurndown, a credit billed in arrears", () => {
