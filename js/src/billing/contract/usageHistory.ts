@@ -7,19 +7,23 @@
 
 import type {
   CompanyCreditUsageHistoryDayResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
+  CompanyFeatureUsageHistoryRecentDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
 } from "../api/generated/models";
 
 export type {
   CompanyCreditUsageHistoryDayResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
+  CompanyFeatureUsageHistoryRecentDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
 };
 export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
@@ -38,6 +42,8 @@ export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
  *   balance without adding to it.
  * * `events` are the grants and zero-outs inside the window; transfers
  *   between grants are left out, as they leave the balance where it was.
+ * * `recentDays` are the last seven UTC days through today whatever the
+ *   window, so a forecast reads a full week in a period's first days.
  * * `external` — the ledger lives with the billing provider, and `days` is
  *   empty.
  */
@@ -51,14 +57,21 @@ export type CreditUsageHistoryEvent =
 export type CreditUsageHistoryFeature =
   CompanyCreditUsageHistoryFeatureResponseData;
 
+export type CreditUsageHistoryRecentDay =
+  CompanyCreditUsageHistoryRecentDayResponseData;
+
 /**
  * One event-based feature's usage by UTC day, oldest first, through today.
  * For `billing` the window is the feature's current metric period, so
  * `endTime` is when it resets and can be in the future. `periodToDate` is the
  * metric period's running total, which restarts when a period does; in the
  * current period it ends today on the usage counted toward the limit. `limit`
- * is absent when the company's allocation is unlimited.
+ * is absent when the company's allocation is unlimited. `recentDays` are the
+ * last seven UTC days' usage through today whatever the window.
  */
 export type FeatureUsageHistory = CompanyFeatureUsageHistoryResponseData;
 
 export type FeatureUsageHistoryDay = CompanyFeatureUsageHistoryDayResponseData;
+
+export type FeatureUsageHistoryRecentDay =
+  CompanyFeatureUsageHistoryRecentDayResponseData;

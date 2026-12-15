@@ -2074,6 +2074,10 @@ describe("usage history", () => {
       ],
       external: false,
       opening_balance: 0,
+      recent_days: [
+        { balance: 0, consumed: 0, date: "2026-11-16T00:00:00Z" },
+        { balance: 970, consumed: 30, date: "2026-11-17T00:00:00Z" },
+      ],
       resets_at: null,
       start_time: "2026-11-16T09:00:00Z",
     },
@@ -2089,6 +2093,7 @@ describe("usage history", () => {
       end_time: "2026-12-01T00:00:00Z",
       feature_id: "feat 1",
       limit: null,
+      recent_days: [{ date: "2026-11-02T00:00:00Z", usage: 0 }],
       start_time: "2026-11-01T00:00:00Z",
     },
     params: {},
@@ -2125,6 +2130,10 @@ describe("usage history", () => {
       grantReason: "plan",
       kind: "grant",
     });
+    expect(history.recentDays[1]).toMatchObject({ balance: 970, consumed: 30 });
+    expect(history.recentDays[1].date).toEqual(
+      new Date("2026-11-17T00:00:00Z"),
+    );
 
     await client.fetchCreditUsageHistory({ creditId: "bcr_ai" });
     expect(calls[1].url).toBe(
@@ -2152,6 +2161,9 @@ describe("usage history", () => {
     expect(history.days.map((day) => [day.usage, day.periodToDate])).toEqual([
       [5, 5],
       [0, 5],
+    ]);
+    expect(history.recentDays).toEqual([
+      { date: new Date("2026-11-02T00:00:00Z"), usage: 0 },
     ]);
   });
 

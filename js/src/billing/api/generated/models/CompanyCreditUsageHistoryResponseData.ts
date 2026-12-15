@@ -27,6 +27,13 @@ import {
   CompanyCreditUsageHistoryEventResponseDataToJSON,
   CompanyCreditUsageHistoryEventResponseDataToJSONTyped,
 } from "./CompanyCreditUsageHistoryEventResponseData";
+import type { CompanyCreditUsageHistoryRecentDayResponseData } from "./CompanyCreditUsageHistoryRecentDayResponseData";
+import {
+  CompanyCreditUsageHistoryRecentDayResponseDataFromJSON,
+  CompanyCreditUsageHistoryRecentDayResponseDataFromJSONTyped,
+  CompanyCreditUsageHistoryRecentDayResponseDataToJSON,
+  CompanyCreditUsageHistoryRecentDayResponseDataToJSONTyped,
+} from "./CompanyCreditUsageHistoryRecentDayResponseData";
 
 /**
  *
@@ -71,6 +78,12 @@ export interface CompanyCreditUsageHistoryResponseData {
    */
   openingBalance: number;
   /**
+   * The last seven UTC days through today, oldest first, whatever the window, so a forecast reads a full week in a period's first days. Empty for an external credit.
+   * @type {Array<CompanyCreditUsageHistoryRecentDayResponseData>}
+   * @memberof CompanyCreditUsageHistoryResponseData
+   */
+  recentDays: Array<CompanyCreditUsageHistoryRecentDayResponseData>;
+  /**
    * The earliest refresh among the credit's live grants that renew; null when none renews.
    * @type {Date}
    * @memberof CompanyCreditUsageHistoryResponseData
@@ -96,6 +109,8 @@ export function instanceOfCompanyCreditUsageHistoryResponseData(
   if (!("events" in value) || value["events"] === undefined) return false;
   if (!("external" in value) || value["external"] === undefined) return false;
   if (!("openingBalance" in value) || value["openingBalance"] === undefined)
+    return false;
+  if (!("recentDays" in value) || value["recentDays"] === undefined)
     return false;
   if (!("startTime" in value) || value["startTime"] === undefined) return false;
   return true;
@@ -125,6 +140,9 @@ export function CompanyCreditUsageHistoryResponseDataFromJSONTyped(
     ),
     external: json["external"],
     openingBalance: json["opening_balance"],
+    recentDays: (json["recent_days"] as Array<any>).map(
+      CompanyCreditUsageHistoryRecentDayResponseDataFromJSON,
+    ),
     resetsAt:
       json["resets_at"] == null ? undefined : new Date(json["resets_at"]),
     startTime: new Date(json["start_time"]),
@@ -156,6 +174,9 @@ export function CompanyCreditUsageHistoryResponseDataToJSONTyped(
     ),
     external: value["external"],
     opening_balance: value["openingBalance"],
+    recent_days: (value["recentDays"] as Array<any>).map(
+      CompanyCreditUsageHistoryRecentDayResponseDataToJSON,
+    ),
     resets_at:
       value["resetsAt"] == null
         ? undefined
