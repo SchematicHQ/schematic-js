@@ -71,7 +71,7 @@ function TopUp() {
 
 Each row shows the bundle's name, its credits and when they expire ("500 AI credits · Never expire"), and a primary button showing its price ("$10.00"); a bundle sold by the credit reads "$0.02 per AI credit" and "Buy". With no bundle on offer the card says so and points to the account team.
 
-The button opens the nearest `CheckoutLauncherProvider`'s checkout on the credits step with the bundle staged and every other step but checkout hidden. The cart keeps the current plan, so a paid plan's subscription takes the bundle with nothing else changed, and a company on no paid plan pays for the bundle alone. Without a provider the click only logs the launcher's development warning; pass `onBuy` to handle it yourself.
+The button opens the nearest `CheckoutLauncherProvider`'s checkout on the credits step with the bundle staged and every other step but checkout hidden. The bundle is billed on its own invoice, and the company's plan, along with any trial it is on, stays as it is. Leave `defaults.selection.planId` unset on that provider: a plan there goes into the cart, and a trialing company's trial ends with the purchase. Without a provider the click only logs the launcher's development warning; pass `onBuy` to handle it yourself.
 
 The element renders nothing without a session, on a 403 or 404 from the catalog, or when the catalog cannot sell through checkout. Other failures show an error with a retry.
 
