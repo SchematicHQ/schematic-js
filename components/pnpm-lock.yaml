@@ -62,11 +62,11 @@ importers:
         specifier: ^2.44.0
         version: 2.44.0
       '@schematichq/schematic-js':
-        specifier: ^1.24.1
-        version: 1.24.1
+        specifier: ^1.25.0
+        version: 1.25.0
       '@schematichq/schematic-react':
-        specifier: ^1.24.1
-        version: 1.24.1(react@19.3.1)
+        specifier: ^1.25.0
+        version: 1.25.0(react@19.3.1)
       '@stripe/react-stripe-js':
         specifier: ^6.12.0
         version: 6.12.0(@stripe/stripe-js@9.17.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -794,11 +794,11 @@ packages:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  '@schematichq/schematic-js@1.24.1':
-    resolution: {integrity: sha512-he15/H2EvRey2hm5k9bMLdI7vg7DPkeGNk0C6nnTQBZfxGCl7CrkOtiRxiDr/M5H0/NxhxR0/wZCrEajGVDJ/A==}
+  '@schematichq/schematic-js@1.25.0':
+    resolution: {integrity: sha512-mrSQq52I6C7cARts10jJFCgm5Hm009hxBS53p6TLaLJvZ1XgwexQD5a1lRlLEDAD1yR80p3nE9yOhw3mOThhyA==}
 
-  '@schematichq/schematic-react@1.24.1':
-    resolution: {integrity: sha512-iTyrldPmY3J403kGRCH9ffqAtI6vu6nanjIGLl2plZGSXJxReHqpRBL8q5d8GVq+e0ZRYII5M6BQW1oLF1AgDA==}
+  '@schematichq/schematic-react@1.25.0':
+    resolution: {integrity: sha512-JNSygabG/FJ3tguZA4fN1vy1+kDtNKmQkmKzQ8IK/9jHZnV7MZODeTTeXqIe+zRbMbCKSTpScCq6QDMbchOsVg==}
     peerDependencies:
       react: '>=18'
 
@@ -4020,14 +4020,14 @@ snapshots:
       - css-to-react-native
       - react-native
 
-  '@schematichq/schematic-js@1.24.1':
+  '@schematichq/schematic-js@1.25.0':
     dependencies:
       cross-fetch: 4.1.0
       uuid: 14.0.3
     transitivePeerDependencies:
       - encoding
 
-  '@schematichq/schematic-react@1.24.1(react@19.3.1)':
+  '@schematichq/schematic-react@1.25.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

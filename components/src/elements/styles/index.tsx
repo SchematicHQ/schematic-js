@@ -3,6 +3,7 @@ import React from "react";
 import { cardGroupCss } from "./card-group";
 import { checkoutCss } from "./checkout";
 import { creditBundlesCss } from "./credit-bundles";
+import { creditBurndownCss } from "./credit-burndown";
 import { creditLogCss } from "./credit-log";
 import { creditUsageCss } from "./credit-usage";
 import { dialogCss } from "./dialog";
@@ -465,6 +466,7 @@ ${meteredFeaturesCss}
 ${creditUsageCss}
 ${creditLogCss}
 ${creditBundlesCss}
+${creditBurndownCss}
 ${overageLimitCss}
 ${planManagerCss}
 ${pricingTableCss}
