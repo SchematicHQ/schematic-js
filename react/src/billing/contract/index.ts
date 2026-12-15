@@ -22,10 +22,7 @@ import type {
   BillingResources as ContractResources,
   CatalogQuery,
   CreditLedgerQuery,
-  CreditUsageHistory,
-  FeatureUsageHistory,
   InvoiceQuery,
-  UsageHistoryPeriod,
 } from "@schematichq/schematic-js";
 
 export {
@@ -209,21 +206,4 @@ export function normalizeCreditLedgerQuery(
     ...(credits === undefined ? {} : { credits }),
     ...(includeGrants === undefined ? {} : { includeGrants }),
   };
-}
-
-/** One credit's or one feature's history by day; `billing` when `period` is omitted. */
-export type UsageHistoryParams =
-  | { credit: string; feature?: never; period?: UsageHistoryPeriod }
-  | { feature: string; credit?: never; period?: UsageHistoryPeriod };
-
-export type UsageHistory = CreditUsageHistory | FeatureUsageHistory;
-
-/** As `normalizeInvoiceQuery`: `{ credit }` and `{ credit, period: "billing" }` are one history. */
-export function normalizeUsageHistoryParams(
-  params: UsageHistoryParams,
-): UsageHistoryParams {
-  const period = params.period ?? "billing";
-  return params.credit !== undefined
-    ? { credit: params.credit, period }
-    : { feature: params.feature, period };
 }

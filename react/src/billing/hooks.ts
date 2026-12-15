@@ -39,8 +39,6 @@ import type {
   TaxId,
   TaxIdInput,
   UpcomingInvoice,
-  UsageHistory,
-  UsageHistoryParams,
   UsageHistoryPeriod,
 } from "./contract";
 import {
@@ -52,7 +50,6 @@ import {
   normalizeCatalogQuery,
   normalizeCreditLedgerQuery,
   normalizeInvoiceQuery,
-  normalizeUsageHistoryParams,
 } from "./contract";
 import {
   actionsOf,
@@ -426,22 +423,6 @@ export function useCreditUserUsage(
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-function useUsageHistoryResource(
-  options: UsageHistoryParams,
-): ResourceHandle<UsageHistory> {
-  const source = useBillingDataSource();
-  const params = useStableParams(normalizeUsageHistoryParams(options));
-  const subscribe = useCallback(
-    (listener: () => void) => source.subscribeUsageHistory(params, listener),
-    [params, source],
-  );
-  const getSnapshot = useCallback(
-    () => source.usageHistory(params),
-    [params, source],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
 export interface UseUsageHistoryOptions {
   /** `billing` when omitted. */
   period?: UsageHistoryPeriod;
@@ -455,10 +436,18 @@ export function useCreditUsageHistory(
   creditId: string,
   options: UseUsageHistoryOptions = {},
 ): ResourceHandle<CreditUsageHistory> {
-  return useUsageHistoryResource({
-    credit: creditId,
-    period: options.period,
-  }) as ResourceHandle<CreditUsageHistory>;
+  const source = useBillingDataSource();
+  const period = options.period ?? "billing";
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      source.subscribeCreditUsageHistory(creditId, period, listener),
+    [creditId, period, source],
+  );
+  const getSnapshot = useCallback(
+    () => source.creditUsageHistory(creditId, period),
+    [creditId, period, source],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 /**
@@ -470,10 +459,18 @@ export function useFeatureUsageHistory(
   featureId: string,
   options: UseUsageHistoryOptions = {},
 ): ResourceHandle<FeatureUsageHistory> {
-  return useUsageHistoryResource({
-    feature: featureId,
-    period: options.period,
-  }) as ResourceHandle<FeatureUsageHistory>;
+  const source = useBillingDataSource();
+  const period = options.period ?? "billing";
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      source.subscribeFeatureUsageHistory(featureId, period, listener),
+    [featureId, period, source],
+  );
+  const getSnapshot = useCallback(
+    () => source.featureUsageHistory(featureId, period),
+    [featureId, period, source],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export interface UseCheckoutOptions {

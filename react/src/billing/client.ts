@@ -28,8 +28,10 @@ import type {
   CreditLedgerPage,
   CreditLedgerQuery,
   CreditOverdraftUpdate,
+  CreditUsageHistory,
   CreditUserUsage,
   FeatureUsage,
+  FeatureUsageHistory,
   FeatureUserUsage,
   Invoice,
   InvoicePage,
@@ -40,8 +42,7 @@ import type {
   TaxId,
   TaxIdInput,
   UpcomingInvoice,
-  UsageHistory,
-  UsageHistoryParams,
+  UsageHistoryPeriod,
 } from "./contract";
 import {
   DEFAULT_CATALOG_QUERY,
@@ -152,6 +153,18 @@ export interface CreditUserUsageParams {
   creditId: string;
 }
 
+/** Which credit's history, over which window. */
+export interface CreditUsageHistoryParams {
+  creditId: string;
+  period: UsageHistoryPeriod;
+}
+
+/** Which feature's history, over which window. */
+export interface FeatureUsageHistoryParams {
+  featureId: string;
+  period: UsageHistoryPeriod;
+}
+
 export interface BillingStoreOptions {
   pageSize?: number;
   /**
@@ -192,10 +205,10 @@ interface HeldSeed {
  * key, so a session starting, changing or ending leaves it as it is, and its
  * prefetch is adopted whoever turns out to be signed in.
  *
- * `featureUserUsage`, `creditUserUsage` and `usageHistory` are keyed by
- * feature or credit, so they are not resource names: a prefetch or fixture
- * holds one value per name. They reset, clear, resume and invalidate with
- * the rest.
+ * `featureUserUsage`, `creditUserUsage`, `creditUsageHistory` and
+ * `featureUsageHistory` are keyed by feature or credit, so they are not
+ * resource names: a prefetch or fixture holds one value per name. They
+ * reset, clear, resume and invalidate with the rest.
  *
  * Nothing loads before `connect()`: a store that is not listening for the
  * session would fetch under whatever the client held when a subscriber
@@ -231,7 +244,14 @@ export class BillingStore {
     FeatureUserUsage,
     FeatureUserUsageParams
   >;
-  readonly usageHistory: KeyedResource<UsageHistory, UsageHistoryParams>;
+  readonly creditUsageHistory: KeyedResource<
+    CreditUsageHistory,
+    CreditUsageHistoryParams
+  >;
+  readonly featureUsageHistory: KeyedResource<
+    FeatureUsageHistory,
+    FeatureUsageHistoryParams
+  >;
   private readonly _pageSize: number;
   private _unsubscribe: (() => void) | undefined;
   private _connected = false;
@@ -339,14 +359,14 @@ export class BillingStore {
         }),
       { readiness },
     );
-    this.usageHistory = new KeyedResource(
-      ({ credit, feature, period }): Promise<UsageHistory> =>
-        credit !== undefined
-          ? this._client.fetchCreditUsageHistory({ creditId: credit, period })
-          : this._client.fetchFeatureUsageHistory({
-              featureId: feature,
-              period,
-            }),
+    this.creditUsageHistory = new KeyedResource(
+      ({ creditId, period }) =>
+        this._client.fetchCreditUsageHistory({ creditId, period }),
+      { readiness },
+    );
+    this.featureUsageHistory = new KeyedResource(
+      ({ featureId, period }) =>
+        this._client.fetchFeatureUsageHistory({ featureId, period }),
       { readiness },
     );
 
@@ -545,7 +565,8 @@ export class BillingStore {
     }
     this.featureUserUsage.resetAll();
     this.creditUserUsage.resetAll();
-    this.usageHistory.resetAll();
+    this.creditUsageHistory.resetAll();
+    this.featureUsageHistory.resetAll();
   }
 
   /** Forgets every resource and leaves them empty; nothing reloads. */
@@ -555,7 +576,8 @@ export class BillingStore {
     }
     this.featureUserUsage.clearAll();
     this.creditUserUsage.clearAll();
-    this.usageHistory.clearAll();
+    this.creditUsageHistory.clearAll();
+    this.featureUsageHistory.clearAll();
   }
 
   /** Loads every resource that is subscribed and has nothing yet. */
@@ -565,7 +587,8 @@ export class BillingStore {
     }
     this.featureUserUsage.resumeAll();
     this.creditUserUsage.resumeAll();
-    this.usageHistory.resumeAll();
+    this.creditUsageHistory.resumeAll();
+    this.featureUsageHistory.resumeAll();
   }
 
   /** Reloads every resource that has been loaded, keeping its current data. */
@@ -575,7 +598,8 @@ export class BillingStore {
     }
     this.featureUserUsage.invalidateAll();
     this.creditUserUsage.invalidateAll();
-    this.usageHistory.invalidateAll();
+    this.creditUsageHistory.invalidateAll();
+    this.featureUsageHistory.invalidateAll();
   }
 
   /**
@@ -676,7 +700,8 @@ export class BillingStore {
       this._reload(this.company),
       this._reload(this.creditBalances),
       this._reload(this.upcomingInvoice),
-      this.usageHistory.reloadAll(),
+      this.creditUsageHistory.reloadAll(),
+      this.featureUsageHistory.reloadAll(),
     ]);
   }
 
