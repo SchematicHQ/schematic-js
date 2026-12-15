@@ -2073,6 +2073,7 @@ describe("usage history", () => {
         },
       ],
       external: false,
+      first_active_at: "2026-11-16T09:00:00Z",
       opening_balance: 0,
       recent_days: [
         { balance: 0, consumed: 0, date: "2026-11-16T00:00:00Z" },
@@ -2092,6 +2093,7 @@ describe("usage history", () => {
       ],
       end_time: "2026-12-01T00:00:00Z",
       feature_id: "feat 1",
+      first_active_at: null,
       limit: null,
       recent_days: [{ date: "2026-11-02T00:00:00Z", usage: 0 }],
       start_time: "2026-11-01T00:00:00Z",
@@ -2131,6 +2133,7 @@ describe("usage history", () => {
       kind: "grant",
     });
     expect(history.recentDays[1]).toMatchObject({ balance: 970, consumed: 30 });
+    expect(history.firstActiveAt).toEqual(new Date("2026-11-16T09:00:00Z"));
     expect(history.recentDays[1].date).toEqual(
       new Date("2026-11-17T00:00:00Z"),
     );
@@ -2157,6 +2160,7 @@ describe("usage history", () => {
       "https://api.schematichq.com/company/usage/feat%201/history?period=billing",
     );
     expect(history.limit).toBeUndefined();
+    expect(history.firstActiveAt).toBeUndefined();
     expect(history.endTime).toEqual(new Date("2026-12-01T00:00:00Z"));
     expect(history.days.map((day) => [day.usage, day.periodToDate])).toEqual([
       [5, 5],

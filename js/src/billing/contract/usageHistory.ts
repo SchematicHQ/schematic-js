@@ -7,9 +7,9 @@
 
 import type {
   CompanyCreditUsageHistoryDayResponseData,
-  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
   CompanyFeatureUsageHistoryRecentDayResponseData,
@@ -18,9 +18,9 @@ import type {
 
 export type {
   CompanyCreditUsageHistoryDayResponseData,
-  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
   CompanyFeatureUsageHistoryRecentDayResponseData,
@@ -44,8 +44,10 @@ export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
  *   between grants are left out, as they leave the balance where it was.
  * * `recentDays` are the last seven UTC days through today whatever the
  *   window, so a forecast reads a full week in a period's first days.
- * * `external` — the ledger lives with the billing provider, and `days` is
- *   empty.
+ * * `firstActiveAt` is when the company was first granted the credit, live
+ *   or not; absent when it never was.
+ * * `external` — the ledger lives with the billing provider, and `days` and
+ *   `recentDays` are empty.
  */
 export type CreditUsageHistory = CompanyCreditUsageHistoryResponseData;
 
@@ -67,7 +69,8 @@ export type CreditUsageHistoryRecentDay =
  * metric period's running total, which restarts when a period does; in the
  * current period it ends today on the usage counted toward the limit. `limit`
  * is absent when the company's allocation is unlimited. `recentDays` are the
- * last seven UTC days' usage through today whatever the window.
+ * last seven UTC days' usage through today whatever the window, and
+ * `firstActiveAt` when the company first used the feature.
  */
 export type FeatureUsageHistory = CompanyFeatureUsageHistoryResponseData;
 

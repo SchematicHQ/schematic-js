@@ -66,11 +66,17 @@ export interface CompanyCreditUsageHistoryResponseData {
    */
   events: Array<CompanyCreditUsageHistoryEventResponseData>;
   /**
-   * The credit's ledger lives with an external billing provider, so there is no history to chart and days is empty.
+   * The credit's ledger lives with an external billing provider, so there is no history to chart and days and recent_days are empty.
    * @type {boolean}
    * @memberof CompanyCreditUsageHistoryResponseData
    */
   external: boolean;
+  /**
+   * When the company was first granted the credit, whether or not that grant is still live; null when it never was.
+   * @type {Date}
+   * @memberof CompanyCreditUsageHistoryResponseData
+   */
+  firstActiveAt?: Date | null;
   /**
    * The balance at the start of the first day.
    * @type {number}
@@ -139,6 +145,10 @@ export function CompanyCreditUsageHistoryResponseDataFromJSONTyped(
       CompanyCreditUsageHistoryEventResponseDataFromJSON,
     ),
     external: json["external"],
+    firstActiveAt:
+      json["first_active_at"] == null
+        ? undefined
+        : new Date(json["first_active_at"]),
     openingBalance: json["opening_balance"],
     recentDays: (json["recent_days"] as Array<any>).map(
       CompanyCreditUsageHistoryRecentDayResponseDataFromJSON,
@@ -173,6 +183,10 @@ export function CompanyCreditUsageHistoryResponseDataToJSONTyped(
       CompanyCreditUsageHistoryEventResponseDataToJSON,
     ),
     external: value["external"],
+    first_active_at:
+      value["firstActiveAt"] == null
+        ? undefined
+        : (value["firstActiveAt"] as any).toISOString(),
     opening_balance: value["openingBalance"],
     recent_days: (value["recentDays"] as Array<any>).map(
       CompanyCreditUsageHistoryRecentDayResponseDataToJSON,

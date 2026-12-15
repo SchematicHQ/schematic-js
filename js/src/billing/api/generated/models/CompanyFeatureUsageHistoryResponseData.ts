@@ -53,6 +53,12 @@ export interface CompanyFeatureUsageHistoryResponseData {
    */
   featureId: string;
   /**
+   * When the company first used the feature; null when it never has.
+   * @type {Date}
+   * @memberof CompanyFeatureUsageHistoryResponseData
+   */
+  firstActiveAt?: Date | null;
+  /**
    * The company's allocation of the feature; null when it is unlimited.
    * @type {number}
    * @memberof CompanyFeatureUsageHistoryResponseData
@@ -106,6 +112,10 @@ export function CompanyFeatureUsageHistoryResponseDataFromJSONTyped(
     ),
     endTime: new Date(json["end_time"]),
     featureId: json["feature_id"],
+    firstActiveAt:
+      json["first_active_at"] == null
+        ? undefined
+        : new Date(json["first_active_at"]),
     limit: json["limit"] == null ? undefined : json["limit"],
     recentDays: (json["recent_days"] as Array<any>).map(
       CompanyFeatureUsageHistoryRecentDayResponseDataFromJSON,
@@ -134,6 +144,10 @@ export function CompanyFeatureUsageHistoryResponseDataToJSONTyped(
     ),
     end_time: value["endTime"].toISOString(),
     feature_id: value["featureId"],
+    first_active_at:
+      value["firstActiveAt"] == null
+        ? undefined
+        : (value["firstActiveAt"] as any).toISOString(),
     limit: value["limit"],
     recent_days: (value["recentDays"] as Array<any>).map(
       CompanyFeatureUsageHistoryRecentDayResponseDataToJSON,
