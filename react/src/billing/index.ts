@@ -32,8 +32,10 @@ export {
   useCompany,
   useCreditBalances,
   useCreditLedger,
+  useCreditUsageHistory,
   useCreditUserUsage,
   useFeatureUsage,
+  useFeatureUsageHistory,
   useFeatureUserUsage,
   useInvalidateBillingData,
   useInvoices,
@@ -43,7 +45,6 @@ export {
   useUnsubscribe,
   useTaxIds,
   useUpcomingInvoice,
-  useUsageHistory,
   type CheckoutHandle,
   type CreditLedgerHandle,
   type InvoicesHandle,
@@ -56,6 +57,7 @@ export {
   type TaxIdsHandle,
   type UseCheckoutOptions,
   type UseOverageLimitOptions,
+  type UseUsageHistoryOptions,
 } from "./hooks";
 export { BillingProvider, type BillingProviderProps } from "./provider";
 // `Resource`, `KeyedResource`, `BillingStore` and `BillingDataContext` stay

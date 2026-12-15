@@ -18,9 +18,10 @@ import type {
   BillingResourceParams,
   BillingResources,
   CreditUserUsage,
+  CreditUsageHistory,
+  FeatureUsageHistory,
   FeatureUserUsage,
   ResourceState,
-  UsageHistory,
 } from "./contract";
 import type { Resource } from "./store";
 
@@ -192,9 +193,14 @@ export function BillingProvider({
         store.creditUserUsage.subscribe({ creditId }, listener),
       creditUserUsage: (creditId) =>
         handleOf(store.creditUserUsage.get({ creditId })),
-      subscribeUsageHistory: (params, listener) =>
-        store.usageHistory.subscribe(params, listener),
-      usageHistory: (params) => handleOf(store.usageHistory.get(params)),
+      subscribeCreditUsageHistory: (creditId, period, listener) =>
+        store.creditUsageHistory.subscribe({ creditId, period }, listener),
+      creditUsageHistory: (creditId, period) =>
+        handleOf(store.creditUsageHistory.get({ creditId, period })),
+      subscribeFeatureUsageHistory: (featureId, period, listener) =>
+        store.featureUsageHistory.subscribe({ featureId, period }, listener),
+      featureUsageHistory: (featureId, period) =>
+        handleOf(store.featureUsageHistory.get({ featureId, period })),
       loadMoreInvoices: (query) => store.loadMoreInvoices(query),
       loadMoreCreditLedger: (query) => store.loadMoreCreditLedger(query),
       invalidateAll: () => store.invalidateAll(),
@@ -270,7 +276,13 @@ function staticSource(data: BillingData): BillingDataSource {
     isPending: true,
     refetch: () => {},
   };
-  const pendingHistory: ResourceHandle<UsageHistory> = {
+  const pendingCreditHistory: ResourceHandle<CreditUsageHistory> = {
+    data: undefined,
+    error: undefined,
+    isPending: true,
+    refetch: () => {},
+  };
+  const pendingFeatureHistory: ResourceHandle<FeatureUsageHistory> = {
     data: undefined,
     error: undefined,
     isPending: true,
@@ -281,8 +293,10 @@ function staticSource(data: BillingData): BillingDataSource {
     featureUserUsage: () => pendingUserUsage,
     subscribeCreditUserUsage: () => () => {},
     creditUserUsage: () => pendingCreditUsage,
-    subscribeUsageHistory: () => () => {},
-    usageHistory: () => pendingHistory,
+    subscribeCreditUsageHistory: () => () => {},
+    creditUsageHistory: () => pendingCreditHistory,
+    subscribeFeatureUsageHistory: () => () => {},
+    featureUsageHistory: () => pendingFeatureHistory,
     subscribe: () => () => {},
     handle: (name) => {
       const cached = handles.get(name);

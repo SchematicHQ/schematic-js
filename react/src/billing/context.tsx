@@ -22,8 +22,6 @@ import type {
   ResourceState,
   SetupIntent,
   TaxIdInput,
-  UsageHistory,
-  UsageHistoryParams,
   UsageHistoryPeriod,
 } from "./contract";
 import type { SessionEvent } from "./client";
@@ -108,15 +106,26 @@ export interface BillingDataSource {
   /** One credit's consumption by user, keyed like `featureUserUsage`. */
   subscribeCreditUserUsage(creditId: string, listener: () => void): () => void;
   creditUserUsage(creditId: string): ResourceHandle<CreditUserUsage>;
-  /**
-   * One credit's or feature's history by day, keyed like `featureUserUsage`.
-   * `params` arrive normalized, with `period` set.
-   */
-  subscribeUsageHistory(
-    params: UsageHistoryParams,
+  /** One credit's history by day over `period`, keyed like `featureUserUsage`. */
+  subscribeCreditUsageHistory(
+    creditId: string,
+    period: UsageHistoryPeriod,
     listener: () => void,
   ): () => void;
-  usageHistory(params: UsageHistoryParams): ResourceHandle<UsageHistory>;
+  creditUsageHistory(
+    creditId: string,
+    period: UsageHistoryPeriod,
+  ): ResourceHandle<CreditUsageHistory>;
+  /** One feature's usage by day over `period`, keyed like `featureUserUsage`. */
+  subscribeFeatureUsageHistory(
+    featureId: string,
+    period: UsageHistoryPeriod,
+    listener: () => void,
+  ): () => void;
+  featureUsageHistory(
+    featureId: string,
+    period: UsageHistoryPeriod,
+  ): ResourceHandle<FeatureUsageHistory>;
   /** Never rejects: a failure lands on the resource's `error`. */
   loadMoreInvoices: (query: InvoiceQuery) => Promise<void>;
   /** Never rejects, as `loadMoreInvoices`. */
@@ -225,8 +234,10 @@ export const missingBillingSource: BillingDataSource = {
   featureUserUsage: () => missingHandle,
   subscribeCreditUserUsage: () => () => {},
   creditUserUsage: () => missingHandle,
-  subscribeUsageHistory: () => () => {},
-  usageHistory: () => missingHandle,
+  subscribeCreditUsageHistory: () => () => {},
+  creditUsageHistory: () => missingHandle,
+  subscribeFeatureUsageHistory: () => () => {},
+  featureUsageHistory: () => missingHandle,
   loadMoreInvoices: () => Promise.resolve(),
   loadMoreCreditLedger: () => Promise.resolve(),
   invalidateAll: () => {},
@@ -303,6 +314,27 @@ function forPeriod<T extends object>(
     : (fixture as Partial<Record<UsageHistoryPeriod, T>>)[period];
 }
 
+// One handle per key, so a hook reading the same fixture twice gets the same
+// object and useSyncExternalStore sees no change.
+function fixtureHandle<T>(
+  handles: Map<string, ResourceHandle<T>>,
+  key: string,
+  value: T | undefined,
+): ResourceHandle<T> {
+  const cached = handles.get(key);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const handle = {
+    data: value,
+    error: undefined,
+    isPending: value === undefined,
+    refetch: () => {},
+  };
+  handles.set(key, handle);
+  return handle;
+}
+
 export function BillingDataProvider({
   actions,
   children,
@@ -330,7 +362,14 @@ export function BillingDataProvider({
       string,
       ResourceHandle<CreditUserUsage>
     >();
-    const historyHandles = new Map<string, ResourceHandle<UsageHistory>>();
+    const creditHistoryHandles = new Map<
+      string,
+      ResourceHandle<CreditUsageHistory>
+    >();
+    const featureHistoryHandles = new Map<
+      string,
+      ResourceHandle<FeatureUsageHistory>
+    >();
     return {
       actions: rejectingActions(
         (name) => new Error(BILLING_ACTION_UNAVAILABLE_MESSAGE(name)),
@@ -388,28 +427,20 @@ export function BillingDataProvider({
         creditUsageHandles.set(creditId, handle);
         return handle;
       },
-      subscribeUsageHistory: () => () => {},
-      usageHistory: ({ credit, feature, period = "billing" }) => {
-        const key = `${credit !== undefined ? `credit:${credit}` : `feature:${feature}`}:${period}`;
-        const cached = historyHandles.get(key);
-        if (cached !== undefined) {
-          return cached;
-        }
-        const value = forPeriod<UsageHistory>(
-          credit !== undefined
-            ? creditUsageHistory?.[credit]
-            : featureUsageHistory?.[feature],
-          period,
-        );
-        const handle = {
-          data: value,
-          error: undefined,
-          isPending: value === undefined,
-          refetch: () => {},
-        };
-        historyHandles.set(key, handle);
-        return handle;
-      },
+      subscribeCreditUsageHistory: () => () => {},
+      creditUsageHistory: (creditId, period) =>
+        fixtureHandle(
+          creditHistoryHandles,
+          `${creditId}:${period}`,
+          forPeriod(creditUsageHistory?.[creditId], period),
+        ),
+      subscribeFeatureUsageHistory: () => () => {},
+      featureUsageHistory: (featureId, period) =>
+        fixtureHandle(
+          featureHistoryHandles,
+          `${featureId}:${period}`,
+          forPeriod(featureUsageHistory?.[featureId], period),
+        ),
       loadMoreInvoices: (query) => {
         onLoadMoreInvoices?.(query);
         return Promise.resolve();
