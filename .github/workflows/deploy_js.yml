@@ -5,6 +5,15 @@ on:
     tags:
       - "schematic-js@*"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Git tag to release (e.g. schematic-react@1.3.0)"
+        required: true
+        type: string
+    secrets:
+      SLACK_WEBHOOK:
+        required: true
 
 permissions: {}
 
@@ -20,7 +29,7 @@ jobs:
 
   deploy:
     name: Browser Deploy
-    if: ${{ !contains(github.ref_name, '-rc.') }}
+    if: ${{ !contains(inputs.tag || github.ref_name, '-rc.') }}
     runs-on: runs-on=${{ github.run_id }}/runner=4cpu-linux-x64/spot=false
     timeout-minutes: 15
     needs: [lint_test]
@@ -91,11 +100,11 @@ jobs:
       contents: read
     uses: ./.github/workflows/npm_publish.yml
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ inputs.tag || github.ref_name }}
 
   notify_slack:
     name: Notify Slack
-    if: ${{ !contains(github.ref_name, '-rc.') }}
+    if: ${{ !contains(inputs.tag || github.ref_name, '-rc.') }}
     runs-on: runs-on=${{ github.run_id }}/runner=1cpu-linux-arm64/spot=capacity-optimized
     timeout-minutes: 5
     needs: [deploy, publish]
