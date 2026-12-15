@@ -420,10 +420,7 @@ function CreditChart({
       const after = before + day.change;
       linePoints.push([i, before], [i, after]);
       steps.push({
-        label:
-          day.changeReason === undefined
-            ? day.changeText
-            : t(changeLabel(day.changeReason)),
+        label: day.changeText,
         step: day.change > 0 ? "up" : "down",
         x: i,
         y: yOf((before + after) / 2, scale),
