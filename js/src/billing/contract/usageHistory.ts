@@ -12,7 +12,6 @@ import type {
   CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
-  CompanyFeatureUsageHistoryRecentDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
 } from "../api/generated/models";
 
@@ -23,7 +22,6 @@ export type {
   CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
-  CompanyFeatureUsageHistoryRecentDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
 };
 export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
@@ -68,13 +66,8 @@ export type CreditUsageHistoryRecentDay =
  * `endTime` is when it resets and can be in the future. `periodToDate` is the
  * metric period's running total, which restarts when a period does; in the
  * current period it ends today on the usage counted toward the limit. `limit`
- * is absent when the company's allocation is unlimited. `recentDays` are the
- * last seven UTC days' usage through today whatever the window, and
- * `firstActiveAt` when the company first used the feature.
+ * is absent when the company's allocation is unlimited.
  */
 export type FeatureUsageHistory = CompanyFeatureUsageHistoryResponseData;
 
 export type FeatureUsageHistoryDay = CompanyFeatureUsageHistoryDayResponseData;
-
-export type FeatureUsageHistoryRecentDay =
-  CompanyFeatureUsageHistoryRecentDayResponseData;

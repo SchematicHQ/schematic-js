@@ -2093,9 +2093,7 @@ describe("usage history", () => {
       ],
       end_time: "2026-12-01T00:00:00Z",
       feature_id: "feat 1",
-      first_active_at: null,
       limit: null,
-      recent_days: [{ date: "2026-11-02T00:00:00Z", usage: 0 }],
       start_time: "2026-11-01T00:00:00Z",
     },
     params: {},
@@ -2160,14 +2158,10 @@ describe("usage history", () => {
       "https://api.schematichq.com/company/usage/feat%201/history?period=billing",
     );
     expect(history.limit).toBeUndefined();
-    expect(history.firstActiveAt).toBeUndefined();
     expect(history.endTime).toEqual(new Date("2026-12-01T00:00:00Z"));
     expect(history.days.map((day) => [day.usage, day.periodToDate])).toEqual([
       [5, 5],
       [0, 5],
-    ]);
-    expect(history.recentDays).toEqual([
-      { date: new Date("2026-11-02T00:00:00Z"), usage: 0 },
     ]);
   });
 

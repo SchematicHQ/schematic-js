@@ -77,7 +77,6 @@ export * from "./CompanyCreditUserUsageResponseData";
 export * from "./CompanyCreditUserUsageRowResponseData";
 export * from "./CompanyDiscountResponseData";
 export * from "./CompanyFeatureUsageHistoryDayResponseData";
-export * from "./CompanyFeatureUsageHistoryRecentDayResponseData";
 export * from "./CompanyFeatureUsageHistoryResponseData";
 export * from "./CompanyFeatureUsageListResponseData";
 export * from "./CompanyFeatureUsageResponseData";

@@ -20,13 +20,6 @@ import {
   CompanyFeatureUsageHistoryDayResponseDataToJSON,
   CompanyFeatureUsageHistoryDayResponseDataToJSONTyped,
 } from "./CompanyFeatureUsageHistoryDayResponseData";
-import type { CompanyFeatureUsageHistoryRecentDayResponseData } from "./CompanyFeatureUsageHistoryRecentDayResponseData";
-import {
-  CompanyFeatureUsageHistoryRecentDayResponseDataFromJSON,
-  CompanyFeatureUsageHistoryRecentDayResponseDataFromJSONTyped,
-  CompanyFeatureUsageHistoryRecentDayResponseDataToJSON,
-  CompanyFeatureUsageHistoryRecentDayResponseDataToJSONTyped,
-} from "./CompanyFeatureUsageHistoryRecentDayResponseData";
 
 /**
  *
@@ -53,23 +46,11 @@ export interface CompanyFeatureUsageHistoryResponseData {
    */
   featureId: string;
   /**
-   * When the company first used the feature; null when it never has.
-   * @type {Date}
-   * @memberof CompanyFeatureUsageHistoryResponseData
-   */
-  firstActiveAt?: Date | null;
-  /**
    * The company's allocation of the feature; null when it is unlimited.
    * @type {number}
    * @memberof CompanyFeatureUsageHistoryResponseData
    */
   limit?: number | null;
-  /**
-   * Usage on each of the last seven UTC days through today, oldest first, whatever the window, so a forecast reads a full week in a metric period's first days.
-   * @type {Array<CompanyFeatureUsageHistoryRecentDayResponseData>}
-   * @memberof CompanyFeatureUsageHistoryResponseData
-   */
-  recentDays: Array<CompanyFeatureUsageHistoryRecentDayResponseData>;
   /**
    *
    * @type {Date}
@@ -87,8 +68,6 @@ export function instanceOfCompanyFeatureUsageHistoryResponseData(
   if (!("days" in value) || value["days"] === undefined) return false;
   if (!("endTime" in value) || value["endTime"] === undefined) return false;
   if (!("featureId" in value) || value["featureId"] === undefined) return false;
-  if (!("recentDays" in value) || value["recentDays"] === undefined)
-    return false;
   if (!("startTime" in value) || value["startTime"] === undefined) return false;
   return true;
 }
@@ -112,14 +91,7 @@ export function CompanyFeatureUsageHistoryResponseDataFromJSONTyped(
     ),
     endTime: new Date(json["end_time"]),
     featureId: json["feature_id"],
-    firstActiveAt:
-      json["first_active_at"] == null
-        ? undefined
-        : new Date(json["first_active_at"]),
     limit: json["limit"] == null ? undefined : json["limit"],
-    recentDays: (json["recent_days"] as Array<any>).map(
-      CompanyFeatureUsageHistoryRecentDayResponseDataFromJSON,
-    ),
     startTime: new Date(json["start_time"]),
   };
 }
@@ -144,14 +116,7 @@ export function CompanyFeatureUsageHistoryResponseDataToJSONTyped(
     ),
     end_time: value["endTime"].toISOString(),
     feature_id: value["featureId"],
-    first_active_at:
-      value["firstActiveAt"] == null
-        ? undefined
-        : (value["firstActiveAt"] as any).toISOString(),
     limit: value["limit"],
-    recent_days: (value["recentDays"] as Array<any>).map(
-      CompanyFeatureUsageHistoryRecentDayResponseDataToJSON,
-    ),
     start_time: value["startTime"].toISOString(),
   };
 }

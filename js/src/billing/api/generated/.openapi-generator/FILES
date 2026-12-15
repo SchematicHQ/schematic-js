@@ -80,7 +80,6 @@ models/CompanyCreditUserUsageResponseData.ts
 models/CompanyCreditUserUsageRowResponseData.ts
 models/CompanyDiscountResponseData.ts
 models/CompanyFeatureUsageHistoryDayResponseData.ts
-models/CompanyFeatureUsageHistoryRecentDayResponseData.ts
 models/CompanyFeatureUsageHistoryResponseData.ts
 models/CompanyFeatureUsageListResponseData.ts
 models/CompanyFeatureUsageResponseData.ts
