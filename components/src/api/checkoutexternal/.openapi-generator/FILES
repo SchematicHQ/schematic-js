@@ -135,6 +135,9 @@ models/CompanyPlanDetailResponseData.ts
 models/CompanyPlanInvalidReason.ts
 models/CompanyPlanWithBillingSubView.ts
 models/CompanyResponseData.ts
+models/CompanySpendPolicyCreditResponseData.ts
+models/CompanySpendPolicyResponseData.ts
+models/CompanySpendPolicyUserResponseData.ts
 models/CompanySubscriptionResponseData.ts
 models/CompanyTaxIDView.ts
 models/CompanyUpcomingInvoiceResponseData.ts

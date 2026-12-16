@@ -13,6 +13,13 @@
  */
 
 import { mapValues } from "../runtime";
+import type { CompanySpendPolicyResponseData } from "./CompanySpendPolicyResponseData";
+import {
+  CompanySpendPolicyResponseDataFromJSON,
+  CompanySpendPolicyResponseDataFromJSONTyped,
+  CompanySpendPolicyResponseDataToJSON,
+  CompanySpendPolicyResponseDataToJSONTyped,
+} from "./CompanySpendPolicyResponseData";
 import type { ListCompanySpendPoliciesParams } from "./ListCompanySpendPoliciesParams";
 import {
   ListCompanySpendPoliciesParamsFromJSON,
@@ -20,13 +27,6 @@ import {
   ListCompanySpendPoliciesParamsToJSON,
   ListCompanySpendPoliciesParamsToJSONTyped,
 } from "./ListCompanySpendPoliciesParams";
-import type { CreditSpendPolicyResponseData } from "./CreditSpendPolicyResponseData";
-import {
-  CreditSpendPolicyResponseDataFromJSON,
-  CreditSpendPolicyResponseDataFromJSONTyped,
-  CreditSpendPolicyResponseDataToJSON,
-  CreditSpendPolicyResponseDataToJSONTyped,
-} from "./CreditSpendPolicyResponseData";
 
 /**
  *
@@ -36,10 +36,10 @@ import {
 export interface ListCompanySpendPoliciesResponse {
   /**
    *
-   * @type {Array<CreditSpendPolicyResponseData>}
+   * @type {Array<CompanySpendPolicyResponseData>}
    * @memberof ListCompanySpendPoliciesResponse
    */
-  data: Array<CreditSpendPolicyResponseData>;
+  data: Array<CompanySpendPolicyResponseData>;
   /**
    *
    * @type {ListCompanySpendPoliciesParams}
@@ -74,7 +74,7 @@ export function ListCompanySpendPoliciesResponseFromJSONTyped(
   }
   return {
     data: (json["data"] as Array<any>).map(
-      CreditSpendPolicyResponseDataFromJSON,
+      CompanySpendPolicyResponseDataFromJSON,
     ),
     params: ListCompanySpendPoliciesParamsFromJSON(json["params"]),
   };
@@ -96,7 +96,7 @@ export function ListCompanySpendPoliciesResponseToJSONTyped(
 
   return {
     data: (value["data"] as Array<any>).map(
-      CreditSpendPolicyResponseDataToJSON,
+      CompanySpendPolicyResponseDataToJSON,
     ),
     params: ListCompanySpendPoliciesParamsToJSON(value["params"]),
   };
