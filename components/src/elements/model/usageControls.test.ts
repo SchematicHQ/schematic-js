@@ -78,7 +78,27 @@ describe("deriveUsageControls", () => {
       locale: L,
     });
     expect(one.rows[0].unitName).toBe("AI credit");
-    expect(one.credit).toEqual({ id: "bcr_ai", name: "AI credits" });
+    expect(one.credit).toMatchObject({ id: "bcr_ai", name: "AI credits" });
+  });
+
+  test("keeps each credit's singular and plural for the dialog", () => {
+    const derived = deriveUsageControls(
+      [],
+      [
+        creditBalance({
+          creditId: "bcr_ai",
+          creditName: "AI credit",
+          creditPluralName: "AI credits",
+          creditSingularName: "AI credit",
+        }),
+      ],
+      { locale: L },
+    );
+    expect(derived.creditOptions[0].names).toEqual({
+      name: "AI credit",
+      pluralName: "AI credits",
+      singularName: "AI credit",
+    });
   });
 
   test("falls back to the balance's name when the policy carries none", () => {
@@ -119,7 +139,7 @@ describe("deriveUsageControls", () => {
     expect(derived.creditOptions.map((c) => c.id)).toEqual(["bcr_x"]);
   });
 
-  test("reads a company calendar-month cap apart from the plan period", () => {
+  test("reads a calendar-month cap apart from the plan period", () => {
     const rows = deriveUsageControls(
       [
         spendPolicy({ windowUnit: "month" }),
@@ -128,20 +148,17 @@ describe("deriveUsageControls", () => {
       [],
       { locale: L },
     ).rows;
-    expect(rows.map((r) => r.period)).toEqual([
-      "calendarMonth",
-      "billingPeriod",
-    ]);
+    expect(rows.map((r) => r.period)).toEqual(["month", "billingPeriod"]);
   });
 });
 
 describe("takenCaps", () => {
   const rows = view().rows;
 
-  test("a company plan-period cap takes Monthly", () => {
+  test("a company plan-period cap takes Billing period, not Monthly", () => {
     expect(takenCaps(rows, { creditId: "bcr_ai", userId: null })).toEqual({
       perUse: false,
-      periods: new Set(["month"]),
+      periods: new Set(["billingPeriod"]),
     });
   });
 
@@ -170,15 +187,14 @@ describe("takenCaps", () => {
 });
 
 describe("windowUnitFor", () => {
-  test("Monthly is the plan period for the company, the calendar for a user", () => {
-    expect(windowUnitFor("month", null)).toBe("billing_period");
-    expect(windowUnitFor("month", "user_ada")).toBe("month");
-    expect(windowUnitFor("week", null)).toBe("week");
+  test("Monthly is the calendar month; Billing period is the plan's", () => {
+    expect(windowUnitFor("month")).toBe("month");
+    expect(windowUnitFor("billingPeriod")).toBe("billing_period");
+    expect(windowUnitFor("week")).toBe("week");
   });
 });
 
 describe("nextReset", () => {
-  // A Friday afternoon, UTC.
   const now = new Date("2026-08-21T15:30:00.000Z");
 
   test.each([
@@ -186,25 +202,22 @@ describe("nextReset", () => {
     ["day", "2026-08-22T00:00:00.000Z"],
     ["week", "2026-08-24T00:00:00.000Z"],
   ] as const)("a new %s cap resets at the next UTC boundary", (period, at) => {
-    expect(nextReset(period, null, undefined, now).toISOString()).toBe(at);
+    expect(nextReset(period, undefined, now).toISOString()).toBe(at);
   });
 
-  test("a company Monthly cap resets with the plan period", () => {
+  test("a billing period cap resets with the plan period", () => {
     const acme = company();
-    expect(nextReset("month", null, acme, now)).toEqual(
+    expect(nextReset("billingPeriod", acme, now)).toEqual(
       acme.subscription?.periodEnd,
     );
   });
 
-  test("a user's, or one without a subscription, on the 1st", () => {
+  test("a Monthly cap, or a billing period one with no subscription, on the 1st", () => {
     const first = "2026-09-01T00:00:00.000Z";
-    expect(nextReset("month", "user_ada", company(), now).toISOString()).toBe(
-      first,
-    );
+    expect(nextReset("month", company(), now).toISOString()).toBe(first);
     expect(
       nextReset(
-        "month",
-        null,
+        "billingPeriod",
         company({ subscription: null }),
         now,
       ).toISOString(),

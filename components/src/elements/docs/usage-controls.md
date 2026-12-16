@@ -4,7 +4,7 @@ The limits on the company's credit spend: caps on the whole company and on singl
 
 ## Hooks and derivation
 
-`useCreditSpendPolicies({ credits? })` reads every spend policy that applies in the company (`GET /company/credits/spend-policies`) and returns `create`, `update` and `remove` beside the list. Each write reloads the list and every `useCreditUserUsage`, so a member's cap and their usage stay in step. One list backs every call, so `credits` filters without another request. The routes sit behind the `company-context-api` and `billing.credit-spend-policies` flags; with either off they answer 404.
+`useCreditSpendPolicies({ credits? })` reads every spend policy that applies in the company (`GET /company/credits/spend-policies`) and returns `create`, `update` and `remove` beside the list. Each write reloads the list. One list backs every call, so `credits` filters without another request. The routes sit behind the `company-context-api` and `billing.credit-spend-policies` flags; with either off they answer 404.
 
 ```tsx
 const { data, create, update, remove } = useCreditSpendPolicies({
@@ -51,7 +51,7 @@ A policy caps either a window (`windowAmount` per `windowUnit`: `hour`, `day`, `
 
 Each row names who the limit is for ("Everyone at Acme", or the member), its cap ("10,000 AI credits per billing period", "25 AI credits per use"), and when it resets, in the viewer's time. A window at 80% of its cap shows "Near limit · 44 of 50"; one used up shows "Limit reached · 50 of 50". Spend shows only inside those chips; rows under 80% show none. Limits in one credit name it once, beside the heading; limits across several name it on each row. With no limits the card says everyone shares the company balance.
 
-With `allowEdit`, "Add a policy" below the list and each row's Edit open a dialog with who the limit is for, the credit, per period or per use, the period and the amount, and a line previewing it ("Up to 500 AI credits a month, resets Dec 1"). Monthly is the plan period for the whole company and the calendar month for a member. Periods a scope already has are disabled. Edit shows who, which credit and the kind as fixed text; to change them, remove the limit and add another. Remove asks once before it goes.
+With `allowEdit`, "Add a policy" below the list and each row's Edit open a dialog with who the limit is for, the credit, per period or per use, the period and the amount, and a line previewing it ("Up to 500 AI credits a month, resets Dec 1"). The periods are Hourly, Daily, Weekly, Monthly (the calendar month) and, for the whole company only, Billing period, which follows the plan period. Periods and per-use caps a scope already has are disabled, and the dialog says so when one is picked. Edit shows who, which credit and the kind as fixed text; to change them, remove the limit and add another. Remove asks once before it goes.
 
 The member picker lists the people who have spent the credit, so someone who has not used it yet cannot be capped from here.
 

@@ -283,7 +283,6 @@ export type ElementStrings = {
   usageControlsPerDay: string;
   usageControlsPerWeek: string;
   usageControlsPerMonth: string;
-  usageControlsPerCalendarMonth: string;
   usageControlsPerBillingPeriod: string;
   usageControlsPerUse: string;
   usageControlsResets: string;
@@ -306,6 +305,7 @@ export type ElementStrings = {
   usageControlsDaily: string;
   usageControlsWeekly: string;
   usageControlsMonthly: string;
+  usageControlsBillingPeriod: string;
   usageControlsAmount: string;
   usageControlsPreviewWindow: string;
   usageControlsPreviewPerUse: string;
@@ -313,6 +313,7 @@ export type ElementStrings = {
   usageControlsPreviewDay: string;
   usageControlsPreviewWeek: string;
   usageControlsPreviewMonth: string;
+  usageControlsPreviewBillingPeriod: string;
   usageControlsTaken: string;
   usageControlsSave: string;
   usageControlsCancel: string;
@@ -916,7 +917,6 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsPerDay: "{{amount}} {{credits}} per day",
   usageControlsPerWeek: "{{amount}} {{credits}} per week",
   usageControlsPerMonth: "{{amount}} {{credits}} per month",
-  usageControlsPerCalendarMonth: "{{amount}} {{credits}} per calendar month",
   usageControlsPerBillingPeriod: "{{amount}} {{credits}} per billing period",
   usageControlsPerUse: "{{amount}} {{credits}} per use",
   usageControlsResets: "Resets {{when}}",
@@ -939,6 +939,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsDaily: "Daily",
   usageControlsWeekly: "Weekly",
   usageControlsMonthly: "Monthly",
+  usageControlsBillingPeriod: "Billing period",
   usageControlsAmount: "Credits",
   usageControlsPreviewWindow:
     "Up to {{amount}} {{credits}} {{period}}, resets {{when}}",
@@ -947,6 +948,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsPreviewDay: "a day",
   usageControlsPreviewWeek: "a week",
   usageControlsPreviewMonth: "a month",
+  usageControlsPreviewBillingPeriod: "a billing period",
   usageControlsTaken: "Already has a limit",
   usageControlsSave: "Save",
   usageControlsCancel: "Cancel",

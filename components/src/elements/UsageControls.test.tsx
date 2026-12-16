@@ -4,7 +4,7 @@ import {
   type BillingActions,
   type BillingData,
 } from "@schematichq/schematic-react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { UsageControls, type UsageControlsProps } from "./UsageControls";
@@ -79,7 +79,6 @@ describe("UsageControls", () => {
     renderControls();
     expect(row("Ada")).toHaveTextContent("Near limit · 42 of 50");
     expect(row("Bo")).toHaveTextContent("Limit reached · 200 of 200");
-    // Beside the name, not with the row's actions.
     expect(
       row("Ada").querySelector(
         ".schematic-usage-controls__what .schematic-usage-controls__status",
@@ -175,6 +174,39 @@ describe("UsageControls", () => {
     ).toBeInTheDocument();
   });
 
+  test("shows the error when failed balances leave nothing to show", () => {
+    const onRefetch = vi.fn();
+    const { creditBalances: _, ...rest } = SCENARIOS.usageControls();
+    render(
+      <BillingDataProvider
+        data={{ ...rest, spendPolicies: [] }}
+        status={{ creditBalances: { error: new Error("boom") } }}
+        onRefetch={onRefetch}
+      >
+        <UsageControls allowEdit locale={L} />
+      </BillingDataProvider>,
+    );
+    expect(
+      screen.getByText("There was a problem retrieving usage controls."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRefetch).toHaveBeenCalledWith("creditBalances");
+  });
+
+  test("keeps the limits but drops Add when balances fail", () => {
+    const { creditBalances: _, ...rest } = SCENARIOS.usageControls();
+    renderControls(
+      { allowEdit: true },
+      {
+        data: rest,
+        status: { creditBalances: { error: new Error("boom") } },
+      },
+    );
+    expect(rows()).toHaveLength(4);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a policy" })).toBeNull();
+  });
+
   test("shows skeleton rows while loading", () => {
     renderControls(
       {},
@@ -214,29 +246,28 @@ describe("UsageControls", () => {
       vi.useRealTimers();
     });
 
-    test("a company cap, with Monthly as the plan period", async () => {
+    test("a company cap on the calendar month, beside its billing period cap", async () => {
       const createSpendPolicy = vi.fn(async () => {});
       renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
       expect(dialog()).toHaveTextContent("Add a policy");
 
-      // The company already has a plan-period cap, so Monthly is taken.
       expect(
-        within(dialog()).getByRole("button", { name: "Monthly" }),
+        within(dialog()).getByRole("button", { name: "Billing period" }),
       ).toBeDisabled();
-      pick("Weekly");
+      pick("Monthly");
       fireEvent.change(within(dialog()).getByLabelText("Credits"), {
         target: { value: "1500" },
       });
       expect(dialog()).toHaveTextContent(
-        /Up to 1,500 AI credits a week, resets /,
+        `Up to 1,500 AI credits a month, resets ${day("2026-09-01T00:00:00Z")}`,
       );
       fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
       await vi.waitFor(() =>
         expect(createSpendPolicy).toHaveBeenCalledWith({
           creditId: "bcr_ai",
           windowAmount: 1500,
-          windowUnit: "week",
+          windowUnit: "month",
         }),
       );
       await vi.waitFor(() =>
@@ -276,6 +307,51 @@ describe("UsageControls", () => {
       );
     });
 
+    test("a billing period cap is the company's alone", async () => {
+      const createSpendPolicy = vi.fn(async () => {});
+      const data = SCENARIOS.usageControls();
+      const periodEnd = data.company?.subscription?.periodEnd as Date;
+      renderControls(
+        { allowEdit: true },
+        {
+          actions: { createSpendPolicy },
+          data: {
+            ...data,
+            spendPolicies: data.spendPolicies?.filter(
+              (p) => p.id !== "csp_company",
+            ),
+          },
+        },
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      pick("Billing period");
+      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+        target: { value: "900" },
+      });
+      expect(dialog()).toHaveTextContent(
+        `Up to 900 AI credits a billing period, resets ${day(periodEnd.toISOString())}`,
+      );
+
+      pick("One person");
+      expect(
+        within(dialog()).queryByRole("button", { name: "Billing period" }),
+      ).toBeNull();
+      expect(
+        within(dialog()).getByRole("button", { name: "Monthly" }),
+      ).toHaveAttribute("aria-pressed", "true");
+
+      pick("Everyone");
+      pick("Billing period");
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+      await vi.waitFor(() =>
+        expect(createSpendPolicy).toHaveBeenCalledWith({
+          creditId: "bcr_ai",
+          windowAmount: 900,
+          windowUnit: "billing_period",
+        }),
+      );
+    });
+
     test("a per-use cap", async () => {
       const createSpendPolicy = vi.fn(async () => {});
       renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
@@ -293,6 +369,66 @@ describe("UsageControls", () => {
           maxPerDraw: 10,
         }),
       );
+    });
+
+    test("names one credit in the singular in the preview", () => {
+      renderControls({ allowEdit: true });
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      pick("Per use");
+      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+        target: { value: "1" },
+      });
+      expect(dialog()).toHaveTextContent("Up to 1 AI credit on any one use");
+    });
+
+    test("says why Save is off when the person already has the cap", () => {
+      renderControls({ allowEdit: true });
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+        target: { value: "5" },
+      });
+      pick("Daily");
+      expect(within(dialog()).queryByText("Already has a limit")).toBeNull();
+      pick("One person");
+      fireEvent.change(within(dialog()).getByLabelText("Person"), {
+        target: { value: "user_ada" },
+      });
+      const save = within(dialog()).getByRole("button", { name: "Save" });
+      expect(save).toBeDisabled();
+      expect(within(dialog()).getByText("Already has a limit")).toBeVisible();
+
+      pick("Everyone");
+      pick("Per use");
+      pick("One person");
+      fireEvent.change(within(dialog()).getByLabelText("Person"), {
+        target: { value: "user_cy" },
+      });
+      expect(save).toBeDisabled();
+      expect(within(dialog()).getByText("Already has a limit")).toBeVisible();
+      expect(
+        within(dialog()).getByRole("button", { name: "Per use" }),
+      ).toHaveAttribute("title", "Already has a limit");
+    });
+
+    test("holds Cancel while a save is in flight", async () => {
+      let finish!: () => void;
+      const createSpendPolicy = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+        target: { value: "5" },
+      });
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+      await vi.waitFor(() => expect(createSpendPolicy).toHaveBeenCalled());
+      expect(
+        within(dialog()).getByRole("button", { name: "Cancel" }),
+      ).toBeDisabled();
+      await act(async () => finish());
     });
 
     test("waits for an amount and a person before saving", () => {
@@ -382,7 +518,6 @@ describe("UsageControls", () => {
       expect(
         within(dialog()).queryByRole("button", { name: "Save" }),
       ).toBeNull();
-      // The pair takes Cancel and Save's place: Keep, then Remove last.
       const end = dialog().querySelector(
         ".schematic-usage-controls__actions-end",
       ) as HTMLElement;

@@ -23,6 +23,7 @@ import {
   formatDate,
   httpStatus,
   nextReset,
+  rowCreditOption,
   takenCaps,
   windowUnitFor,
   type UsageControlRow,
@@ -46,13 +47,20 @@ export interface UsageControlsProps extends ElementProps {
   headingLevel?: HeadingLevel;
 }
 
-const PERIODS: readonly UsagePeriod[] = ["hour", "day", "week", "month"];
+const PERIODS: readonly UsagePeriod[] = [
+  "hour",
+  "day",
+  "week",
+  "month",
+  "billingPeriod",
+];
 
 const PERIOD_LABEL: Record<UsagePeriod, StringKey> = {
   hour: "usageControlsHourly",
   day: "usageControlsDaily",
   week: "usageControlsWeekly",
   month: "usageControlsMonthly",
+  billingPeriod: "usageControlsBillingPeriod",
 };
 
 const PREVIEW_PERIOD: Record<UsagePeriod, StringKey> = {
@@ -60,6 +68,7 @@ const PREVIEW_PERIOD: Record<UsagePeriod, StringKey> = {
   day: "usageControlsPreviewDay",
   week: "usageControlsPreviewWeek",
   month: "usageControlsPreviewMonth",
+  billingPeriod: "usageControlsPreviewBillingPeriod",
 };
 
 const CAP_TEXT: Record<
@@ -70,7 +79,6 @@ const CAP_TEXT: Record<
   day: "usageControlsPerDay",
   week: "usageControlsPerWeek",
   month: "usageControlsPerMonth",
-  calendarMonth: "usageControlsPerCalendarMonth",
   billingPeriod: "usageControlsPerBillingPeriod",
   perUse: "usageControlsPerUse",
 };
@@ -120,6 +128,15 @@ export function UsageControls({
     [balances.data, balancesSettled, credits, locale, policies.data],
   );
 
+  const balancesFailed =
+    balances.data === undefined && balances.error !== undefined;
+  // Without balances there are no credits to offer, so an empty card would
+  // hide the failure.
+  const balancesBlank =
+    balancesFailed && view !== undefined && view.rows.length === 0;
+  const frameError =
+    policies.error ?? (balancesBlank ? balances.error : undefined);
+
   const status = httpStatus(policies.error);
   const signedOut =
     policies.data === undefined &&
@@ -130,7 +147,8 @@ export function UsageControls({
     (policies.data === undefined && (status === 403 || status === 404)) ||
     (view !== undefined &&
       view.rows.length === 0 &&
-      view.creditOptions.length === 0)
+      view.creditOptions.length === 0 &&
+      !balancesFailed)
   ) {
     return null;
   }
@@ -148,14 +166,16 @@ export function UsageControls({
   return (
     <StatusFrame
       className={cx("schematic-card", "schematic-usage-controls", className)}
-      error={policies.error}
+      error={frameError}
       errorMessage={
-        policies.error === undefined ? undefined : t("usageControlsError")
+        frameError === undefined ? undefined : t("usageControlsError")
       }
-      hasData={view !== undefined}
+      hasData={view !== undefined && !balancesBlank}
       isPending={view === undefined}
       loadingLabel={t("usageControlsLoading")}
-      onRetry={policies.refetch}
+      onRetry={
+        policies.error === undefined ? balances.refetch : policies.refetch
+      }
       retryText={t("retry")}
       skeleton={<UsageControlsSkeleton showHeader={showHeader} />}
     >
@@ -346,7 +366,7 @@ function LimitDialog({
   const [kind, setKind] = useState<UsageControlRow["kind"]>(
     row?.kind ?? "window",
   );
-  const initialPeriod = row === undefined ? undefined : dialogPeriodOf(row);
+  const initialPeriod = row?.period ?? undefined;
   // No person picked yet blocks nothing: the company's caps are not theirs.
   const taken =
     person && userId === null
@@ -375,10 +395,11 @@ function LimitDialog({
   const validAmount =
     amount.trim() !== "" && Number.isFinite(value) && value > 0;
   const scopeUserId = person ? userId : null;
-  // The row's own period stays open on edit even where a sibling now holds
-  // its dialog slot: a company calendar-month cap reads as Monthly.
-  const isTaken = (p: UsagePeriod) =>
-    p !== initialPeriod && taken.periods.has(p);
+  const isTaken = (p: UsagePeriod) => taken.periods.has(p);
+  // The API keeps billing-period caps to the company.
+  const periods = person
+    ? PERIODS.filter((p) => p !== "billingPeriod")
+    : PERIODS;
   const periodTaken = kind === "window" && isTaken(period);
   const kindTaken = kind === "perUse" && taken.perUse;
   const canSave =
@@ -391,11 +412,9 @@ function LimitDialog({
 
   const creditOption: UsageCreditOption | undefined =
     view.creditOptions.find((c) => c.id === creditId) ??
-    (row === undefined
-      ? undefined
-      : { id: row.creditId, name: row.creditName });
+    (row === undefined ? undefined : rowCreditOption(row));
   const unit = (n: number) =>
-    featureName({ name: creditOption?.name ?? "" }, n, locale);
+    featureName(creditOption?.names ?? { name: "" }, n, locale);
 
   const preview = !validAmount
     ? undefined
@@ -409,7 +428,7 @@ function LimitDialog({
           credits: unit(value),
           period: t(PREVIEW_PERIOD[period]),
           when: resetText(
-            nextReset(period, scopeUserId, company, new Date()),
+            nextReset(period, company, new Date()),
             period,
             locale,
           ),
@@ -446,15 +465,13 @@ function LimitDialog({
               ? { maxPerDraw: value }
               : {
                   windowAmount: value,
-                  windowUnit: windowUnitFor(period, scopeUserId),
+                  windowUnit: windowUnitFor(period),
                 }),
           }),
         "usageControlsSaveError",
       );
       return;
     }
-    // An unchanged period is left off, so a company cap on the calendar
-    // month keeps its window rather than moving to the plan period.
     void run(
       () =>
         update(
@@ -466,7 +483,7 @@ function LimitDialog({
                 ...(period === initialPeriod
                   ? {}
                   : {
-                      windowUnit: windowUnitFor(period, row.userId),
+                      windowUnit: windowUnitFor(period),
                     }),
               },
         ),
@@ -529,7 +546,12 @@ function LimitDialog({
                   { value: true, label: t("usageControlsOnePerson") },
                 ]}
                 value={person}
-                onChange={setPerson}
+                onChange={(next) => {
+                  setPerson(next);
+                  if (next && period === "billingPeriod") {
+                    setPeriod("month");
+                  }
+                }}
               />
             </Field>
             {person && (
@@ -576,11 +598,13 @@ function LimitDialog({
                     value: "perUse",
                     label: t("usageControlsKindPerUse"),
                     disabled: taken.perUse,
+                    title: taken.perUse ? t("usageControlsTaken") : undefined,
                   },
                 ]}
                 value={kind}
                 onChange={setKind}
               />
+              {kindTaken && <TakenNote t={t} />}
             </Field>
           </>
         ) : (
@@ -600,7 +624,7 @@ function LimitDialog({
         {kind === "window" && (
           <Field label={t("usageControlsPeriod")}>
             <Toggle
-              options={PERIODS.map((p) => ({
+              options={periods.map((p) => ({
                 value: p,
                 label: t(PERIOD_LABEL[p]),
                 disabled: isTaken(p),
@@ -609,6 +633,7 @@ function LimitDialog({
               value={period}
               onChange={setPeriod}
             />
+            {periodTaken && <TakenNote t={t} />}
           </Field>
         )}
         <Field htmlFor={`${fieldId}-amount`} label={t("usageControlsAmount")}>
@@ -683,6 +708,7 @@ function LimitDialog({
               <>
                 <button
                   className="schematic-cta schematic-cta--small schematic-cta--ghost"
+                  disabled={busy}
                   type="button"
                   onClick={onClose}
                 >
@@ -768,6 +794,14 @@ function Toggle<V extends string | boolean>({
   );
 }
 
+function TakenNote({ t }: { t: Translator }) {
+  return (
+    <p className="schematic-muted schematic-small schematic-usage-controls__note">
+      {t("usageControlsTaken")}
+    </p>
+  );
+}
+
 function capText(row: UsageControlRow, t: Translator): string {
   return t(CAP_TEXT[row.kind === "perUse" ? "perUse" : (row.period ?? "day")], {
     amount: row.limitText,
@@ -791,19 +825,6 @@ function resetText(
     });
   }
   return formatDate(date, locale, { month: "short", year: undefined });
-}
-
-/** The dialog period a row's window shows as; a company calendar month reads as Monthly. */
-function dialogPeriodOf(row: UsageControlRow): UsagePeriod | undefined {
-  switch (row.period) {
-    case null:
-      return undefined;
-    case "billingPeriod":
-    case "calendarMonth":
-      return "month";
-    default:
-      return row.period;
-  }
 }
 
 function UsageControlsSkeleton({ showHeader }: { showHeader: boolean }) {

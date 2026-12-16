@@ -285,7 +285,6 @@ export {
   type UsageCreditOption,
   type UsageLimitOptions,
   type UsagePeriod,
-  type UsageRowPeriod,
   type UsageScope,
   type UsageSegment,
   type UsageSummary,

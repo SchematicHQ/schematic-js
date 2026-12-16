@@ -13,11 +13,8 @@ import { featureName, formatCredits, usableDate } from "./format";
  * will accept. Period and status wording is the element's, keyed here.
  */
 
-/** A window as the dialog offers it. Monthly is the plan period for the company, the calendar month for a user. */
-export type UsagePeriod = "hour" | "day" | "week" | "month";
-
-/** How the row names its window. `calendarMonth` is a company cap on `month`, which the dialog no longer writes. */
-export type UsageRowPeriod = UsagePeriod | "billingPeriod" | "calendarMonth";
+/** A cap's window. `month` is the calendar month; `billingPeriod` is the plan period, company caps only. */
+export type UsagePeriod = "hour" | "day" | "week" | "month" | "billingPeriod";
 
 export type UsageControlStatus = "ok" | "near" | "reached";
 
@@ -32,6 +29,7 @@ export interface UsageControlRow {
   creditId: string;
   /** The credit's plural name, for "500 AI credits"; inflected per amount by `unitName`. */
   creditName: string;
+  creditNames: UsageCreditNames;
   /** The credit's name inflected for `limit`. */
   unitName: string;
   userId: string | null;
@@ -39,7 +37,7 @@ export interface UsageControlRow {
   userName: string | null;
   kind: "window" | "perUse";
   /** Set on window rows only. */
-  period: UsageRowPeriod | null;
+  period: UsagePeriod | null;
   limit: number;
   limitText: string;
   /** Window rows only; `null` before the server has counted. */
@@ -52,9 +50,18 @@ export interface UsageControlRow {
   policy: SpendPolicy;
 }
 
+export interface UsageCreditNames {
+  name: string;
+  pluralName?: string | null;
+  singularName?: string | null;
+}
+
 export interface UsageCreditOption {
   id: string;
+  /** Plural, for the credit picker and the heading. */
   name: string;
+  /** For `featureName`, to inflect the credit per amount. */
+  names: UsageCreditNames;
 }
 
 export interface UsageControlsView {
@@ -74,12 +81,11 @@ export interface DeriveUsageControlsOptions {
 /** The API's alert threshold for credit usage, as a fraction. */
 export const NEAR_LIMIT = 0.8;
 
-const PERIOD_ORDER: Record<UsageRowPeriod, number> = {
+const PERIOD_ORDER: Record<UsagePeriod, number> = {
   hour: 0,
   day: 1,
   week: 2,
   month: 3,
-  calendarMonth: 3,
   billingPeriod: 4,
 };
 
@@ -103,31 +109,28 @@ export function deriveUsageControls(
 
   const creditOptions = (balances ?? [])
     .filter((balance) => keep(balance.creditId))
-    .map((balance) => ({
-      id: balance.creditId,
-      name: featureName(
-        {
-          name: balance.creditName,
-          pluralName: balance.creditPluralName,
-          singularName: balance.creditSingularName,
-        },
-        2,
-        locale,
-      ),
-    }));
+    .map((balance) => {
+      const names = balanceNames(balance);
+      return {
+        id: balance.creditId,
+        name: featureName(names, 2, locale),
+        names,
+      };
+    });
 
-  const named = new Map<string, string>();
-  for (const option of creditOptions) named.set(option.id, option.name);
-  for (const row of rows) named.set(row.creditId, row.creditName);
-  const [only] = named;
+  const named = new Map<string, UsageCreditOption>();
+  for (const option of creditOptions) named.set(option.id, option);
+  for (const row of rows) named.set(row.creditId, rowCreditOption(row));
+  const [only] = named.values();
   return {
     rows,
-    credit:
-      named.size === 1 && only !== undefined
-        ? { id: only[0], name: only[1] }
-        : null,
+    credit: named.size === 1 && only !== undefined ? only : null,
     creditOptions,
   };
+}
+
+export function rowCreditOption(row: UsageControlRow): UsageCreditOption {
+  return { id: row.creditId, name: row.creditName, names: row.creditNames };
 }
 
 /**
@@ -154,37 +157,25 @@ export function takenCaps(
       perUse = true;
       continue;
     }
-    const period = dialogPeriod(row.period);
-    if (period !== null) {
-      periods.add(period);
+    if (row.period !== null) {
+      periods.add(row.period);
     }
   }
   return { periods, perUse };
 }
 
-/**
- * The API's window for a dialog period. `billing_period` is company-only, so
- * a user's Monthly is the calendar month.
- */
-export function windowUnitFor(
-  period: UsagePeriod,
-  userId: string | null,
-): SpendWindowUnit {
-  if (period !== "month") {
-    return period;
-  }
-  return userId === null ? "billing_period" : "month";
+export function windowUnitFor(period: UsagePeriod): SpendWindowUnit {
+  return period === "billingPeriod" ? "billing_period" : period;
 }
 
 /**
  * When a cap created now would first reset. Windows run on UTC: an hour or
- * day from its start, a week from Monday, a month from the 1st. A company
- * Monthly cap follows the plan period, falling back to the calendar month
+ * day from its start, a week from Monday, a month from the 1st. A billing
+ * period cap follows the plan period, falling back to the calendar month
  * without a subscription, as the API does.
  */
 export function nextReset(
   period: UsagePeriod,
-  userId: string | null,
   company: Company | undefined,
   now: Date,
 ): Date {
@@ -200,9 +191,11 @@ export function nextReset(
       const sinceMonday = (now.getUTCDay() + 6) % 7;
       return new Date(Date.UTC(y, m, d - sinceMonday + 7));
     }
-    case "month": {
+    case "month":
+      return new Date(Date.UTC(y, m + 1, 1));
+    case "billingPeriod": {
       const periodEnd = usableDate(company?.subscription?.periodEnd);
-      if (userId === null && periodEnd !== undefined && periodEnd > now) {
+      if (periodEnd !== undefined && periodEnd > now) {
         return periodEnd;
       }
       return new Date(Date.UTC(y, m + 1, 1));
@@ -227,6 +220,7 @@ function policyRow(
     id: policy.id,
     creditId: policy.billingCreditId,
     creditName: featureName(named, 2, locale),
+    creditNames: named,
     unitName: featureName(named, limit, locale),
     userId: policy.scopeType === "user" ? (policy.userId ?? null) : null,
     userName: policy.user?.name ?? null,
@@ -254,45 +248,39 @@ function policyRow(
 function creditNames(
   policy: SpendPolicy,
   balances: readonly CreditBalanceEntry[] | undefined,
-): { name: string; pluralName?: string | null; singularName?: string | null } {
+): UsageCreditNames {
   if (policy.credit != null) {
-    return policy.credit;
+    return {
+      name: policy.credit.name,
+      pluralName: policy.credit.pluralName,
+      singularName: policy.credit.singularName,
+    };
   }
   const balance = balances?.find((b) => b.creditId === policy.billingCreditId);
   return balance === undefined
     ? { name: policy.billingCreditId }
-    : {
-        name: balance.creditName,
-        pluralName: balance.creditPluralName,
-        singularName: balance.creditSingularName,
-      };
+    : balanceNames(balance);
 }
 
-function rowPeriod(policy: SpendPolicy): UsageRowPeriod | null {
+function balanceNames(balance: CreditBalanceEntry): UsageCreditNames {
+  return {
+    name: balance.creditName,
+    pluralName: balance.creditPluralName,
+    singularName: balance.creditSingularName,
+  };
+}
+
+function rowPeriod(policy: SpendPolicy): UsagePeriod | null {
   switch (policy.windowUnit) {
     case "hour":
     case "day":
     case "week":
-      return policy.windowUnit;
     case "month":
-      return policy.scopeType === "user" ? "month" : "calendarMonth";
+      return policy.windowUnit;
     case "billing_period":
       return "billingPeriod";
     default:
       return null;
-  }
-}
-
-/** The dialog period a row occupies; a company `month` row occupies none it offers. */
-function dialogPeriod(period: UsageRowPeriod | null): UsagePeriod | null {
-  switch (period) {
-    case "billingPeriod":
-      return "month";
-    case "calendarMonth":
-    case null:
-      return null;
-    default:
-      return period;
   }
 }
 
