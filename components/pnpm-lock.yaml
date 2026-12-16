@@ -65,8 +65,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0
       '@schematichq/schematic-react':
-        specifier: ^1.25.0
-        version: 1.25.0(react@19.3.1)
+        specifier: ^1.26.0
+        version: 1.26.0(react@19.3.1)
       '@stripe/react-stripe-js':
         specifier: ^6.12.0
         version: 6.12.0(@stripe/stripe-js@9.17.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -797,8 +797,8 @@ packages:
   '@schematichq/schematic-js@1.25.0':
     resolution: {integrity: sha512-mrSQq52I6C7cARts10jJFCgm5Hm009hxBS53p6TLaLJvZ1XgwexQD5a1lRlLEDAD1yR80p3nE9yOhw3mOThhyA==}
 
-  '@schematichq/schematic-react@1.25.0':
-    resolution: {integrity: sha512-JNSygabG/FJ3tguZA4fN1vy1+kDtNKmQkmKzQ8IK/9jHZnV7MZODeTTeXqIe+zRbMbCKSTpScCq6QDMbchOsVg==}
+  '@schematichq/schematic-react@1.26.0':
+    resolution: {integrity: sha512-N5rsHVFR9R/rM0G3BO9Kpt/ZerOGDpjVoM0BvTYh08mJTCVrc2jxIgTQWL/lh/MlVPs2rgPg6tPDLLLAALbJ2A==}
     peerDependencies:
       react: '>=18'
 
@@ -2531,8 +2531,8 @@ packages:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
-  minimatch@11.0.11:
-    resolution: {integrity: sha512-GGZfWn3zoRfFgA8C/jQuw2NYC9NRF8T9NpQARab2t1QDZg5zTnfOMtq/1RzIVv0/L5AAdtEZOguGVfQYCws6bQ==}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minipass@7.1.3:
@@ -4031,7 +4031,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@schematichq/schematic-react@1.25.0(react@19.3.1)':
+  '@schematichq/schematic-react@1.26.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
@@ -4298,7 +4298,7 @@ snapshots:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3
-      minimatch: 11.0.11
+      minimatch: 11.0.13
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -6078,7 +6078,7 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.0
 
-  minimatch@11.0.11:
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.1.4
