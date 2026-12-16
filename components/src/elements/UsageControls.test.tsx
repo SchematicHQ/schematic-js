@@ -256,7 +256,7 @@ describe("UsageControls", () => {
         within(dialog()).getByRole("button", { name: "Billing period" }),
       ).toBeDisabled();
       pick("Monthly");
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "1500" },
       });
       expect(dialog()).toHaveTextContent(
@@ -290,7 +290,7 @@ describe("UsageControls", () => {
         within(dialog()).getByRole("button", { name: "Daily" }),
       ).toBeDisabled();
       pick("Monthly");
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "300" },
       });
       expect(dialog()).toHaveTextContent(
@@ -325,7 +325,7 @@ describe("UsageControls", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
       pick("Billing period");
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "900" },
       });
       expect(dialog()).toHaveTextContent(
@@ -358,7 +358,7 @@ describe("UsageControls", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
       pick("Per use");
       expect(within(dialog()).queryByText("Period")).toBeNull();
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "10" },
       });
       expect(dialog()).toHaveTextContent("Up to 10 AI credits on any one use");
@@ -375,7 +375,7 @@ describe("UsageControls", () => {
       renderControls({ allowEdit: true });
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
       pick("Per use");
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "1" },
       });
       expect(dialog()).toHaveTextContent("Up to 1 AI credit on any one use");
@@ -384,7 +384,7 @@ describe("UsageControls", () => {
     test("says why Save is off when the person already has the cap", () => {
       renderControls({ allowEdit: true });
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "5" },
       });
       pick("Daily");
@@ -420,7 +420,7 @@ describe("UsageControls", () => {
       );
       renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "5" },
       });
       fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
@@ -436,7 +436,7 @@ describe("UsageControls", () => {
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
       const save = within(dialog()).getByRole("button", { name: "Save" });
       expect(save).toBeDisabled();
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "5" },
       });
       expect(save).toBeEnabled();
@@ -454,7 +454,7 @@ describe("UsageControls", () => {
       });
       renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
       fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "5" },
       });
       fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
@@ -476,7 +476,7 @@ describe("UsageControls", () => {
       expect(dialog()).toHaveTextContent("Edit policy");
       expect(within(dialog()).queryByText("Applies to")).toBeNull();
       expect(dialog()).toHaveTextContent("AI credits · Per period");
-      fireEvent.change(within(dialog()).getByLabelText("Credits"), {
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "60" },
       });
       fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));

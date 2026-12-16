@@ -940,7 +940,7 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsWeekly: "Weekly",
   usageControlsMonthly: "Monthly",
   usageControlsBillingPeriod: "Billing period",
-  usageControlsAmount: "Credits",
+  usageControlsAmount: "Amount ({{credits}})",
   usageControlsPreviewWindow:
     "Up to {{amount}} {{credits}} {{period}}, resets {{when}}",
   usageControlsPreviewPerUse: "Up to {{amount}} {{credits}} on any one use",

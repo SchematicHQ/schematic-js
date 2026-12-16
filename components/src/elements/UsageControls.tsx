@@ -624,6 +624,7 @@ function LimitDialog({
         {kind === "window" && (
           <Field label={t("usageControlsPeriod")}>
             <Toggle
+              chips
               options={periods.map((p) => ({
                 value: p,
                 label: t(PERIOD_LABEL[p]),
@@ -636,7 +637,10 @@ function LimitDialog({
             {periodTaken && <TakenNote t={t} />}
           </Field>
         )}
-        <Field htmlFor={`${fieldId}-amount`} label={t("usageControlsAmount")}>
+        <Field
+          htmlFor={`${fieldId}-amount`}
+          label={t("usageControlsAmount", { credits: unit(2) })}
+        >
           <input
             className="schematic-usage-controls__input"
             id={`${fieldId}-amount`}
@@ -767,16 +771,24 @@ function Field({
 }
 
 function Toggle<V extends string | boolean>({
+  chips = false,
   onChange,
   options,
   value,
 }: {
+  chips?: boolean;
   onChange: (value: V) => void;
   options: { value: V; label: string; disabled?: boolean; title?: string }[];
   value: V;
 }) {
   return (
-    <div className="schematic-toggle schematic-usage-controls__toggle">
+    <div
+      className={cx(
+        "schematic-toggle",
+        "schematic-usage-controls__toggle",
+        chips && "schematic-usage-controls__toggle--chips",
+      )}
+    >
       {options.map((option) => (
         <button
           aria-pressed={option.value === value}

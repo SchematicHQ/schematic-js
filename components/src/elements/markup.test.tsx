@@ -768,7 +768,7 @@ describe("every node carries a schematic class", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
     const dialog = document.querySelector("dialog") as HTMLDialogElement;
-    fireEvent.change(within(dialog).getByLabelText("Credits"), {
+    fireEvent.change(within(dialog).getByLabelText("Amount (AI credits)"), {
       target: { value: "5" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

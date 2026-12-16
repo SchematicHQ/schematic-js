@@ -351,7 +351,7 @@ describe("end to end", () => {
     );
     const dialog = document.querySelector("dialog") as HTMLDialogElement;
     fireEvent.click(within(dialog).getByRole("button", { name: "Weekly" }));
-    fireEvent.change(within(dialog).getByLabelText("Credits"), {
+    fireEvent.change(within(dialog).getByLabelText("Amount (AI credits)"), {
       target: { value: "1500" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

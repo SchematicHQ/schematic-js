@@ -115,6 +115,17 @@ export const usageControlsCss = `
   flex-wrap: wrap;
 }
 
+.schematic-usage-controls__toggle--chips {
+  border: none;
+  gap: 0.375rem;
+}
+
+.schematic-usage-controls__toggle--chips .schematic-toggle__option {
+  border: 1px solid var(--schematic-border);
+  margin: 0;
+  padding: 0.3125rem 0.875rem;
+}
+
 .schematic-usage-controls__toggle .schematic-toggle__option:disabled {
   color: var(--schematic-muted);
   cursor: not-allowed;
