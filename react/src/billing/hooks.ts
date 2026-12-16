@@ -323,6 +323,8 @@ export interface CreditSpendPoliciesHandle extends ResourceHandle<
  * members' — with the writes on them. Window caps carry `consumed`,
  * `headroom` and `resetsAt`. One list backs every call, so filtering by
  * `credits` costs no request. Writes behave as `usePaymentMethods`'s do.
+ * For the caps on the current user alone, live over DataStream, use
+ * `useSchematicCreditSpendPolicies`.
  */
 export function useCreditSpendPolicies(
   options: CreditSpendPoliciesOptions = {},
