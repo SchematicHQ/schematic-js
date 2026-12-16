@@ -222,8 +222,12 @@ export interface BillingClient {
    * members' — across all credits. Window caps carry their current usage.
    */
   fetchSpendPolicies(): Promise<SpendPolicy[]>;
-  /** A 409 when the scope already has a cap of that kind and window. */
+  /**
+   * A 409 when the scope already has a per-use cap on the credit, or a cap
+   * over that window.
+   */
   createSpendPolicy(input: SpendPolicyInput): Promise<void>;
+  /** A 409 when the new window is one the scope already caps. */
   updateSpendPolicy(id: string, changes: SpendPolicyChanges): Promise<void>;
   deleteSpendPolicy(id: string): Promise<void>;
   /** One credit's consumption by user over the span of its live grants. */

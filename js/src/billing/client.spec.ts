@@ -2283,6 +2283,19 @@ describe("spend policies", () => {
     await expect(client.fetchSpendPolicies()).resolves.toEqual([]);
   });
 
+  it("rejects a body without a list", async () => {
+    for (const body of [null, { nope: 1 }]) {
+      const { fetchImpl } = fakeFetch(() => ({ body }));
+      const client = new SchematicBillingClient({
+        session: { company: "comp_a", token: "t" },
+        fetch: fetchImpl,
+      });
+      await expect(client.fetchSpendPolicies()).rejects.toThrow(
+        /Malformed response/,
+      );
+    }
+  });
+
   it("writes only the fields it is given", async () => {
     const { calls, fetchImpl } = fakeFetch(() => ({ body: { data: {} } }));
     const client = new SchematicBillingClient({
@@ -2347,11 +2360,14 @@ describe("spend policies", () => {
       session: { company: "comp_a", token: "t" },
       fetch: fetchImpl,
     });
-    const error = await client
-      .createSpendPolicy({ creditId: "bcr_ai", maxPerDraw: 5 })
-      .catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(SchematicApiError);
-    expect(error).toMatchObject({ status: 409 });
+    for (const write of [
+      () => client.createSpendPolicy({ creditId: "bcr_ai", maxPerDraw: 5 }),
+      () => client.updateSpendPolicy("csp_1", { windowUnit: "day" }),
+    ]) {
+      const error = await write().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SchematicApiError);
+      expect(error).toMatchObject({ status: 409 });
+    }
   });
 
   it("prefetches the list", async () => {

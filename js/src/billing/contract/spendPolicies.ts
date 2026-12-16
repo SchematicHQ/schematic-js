@@ -29,6 +29,7 @@ export { CreditSpendWindowUnit as SpendWindowUnit } from "../api/generated/model
  *   single draw (`maxPerDraw`), never both.
  * * `consumed`, `headroom` and `resetsAt` are set on window caps only.
  * * `billing_period` windows are company-only.
+ * * `credit` is null if the credit is gone, and `user` if the member is.
  */
 export type SpendPolicy = CompanySpendPolicyResponseData;
 
