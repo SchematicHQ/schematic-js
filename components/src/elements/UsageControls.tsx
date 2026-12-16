@@ -511,7 +511,11 @@ function LimitDialog({
                   }}
                 >
                   {view.creditOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
+                    <option
+                      className="schematic-select__option"
+                      key={option.id}
+                      value={option.id}
+                    >
                       {option.name}
                     </option>
                   ))}
@@ -548,9 +552,15 @@ function LimitDialog({
                       )
                     }
                   >
-                    <option value="">{t("usageControlsChoosePerson")}</option>
+                    <option className="schematic-select__option" value="">
+                      {t("usageControlsChoosePerson")}
+                    </option>
                     {people.map((u) => (
-                      <option key={u.userId} value={u.userId}>
+                      <option
+                        className="schematic-select__option"
+                        key={u.userId}
+                        value={u.userId}
+                      >
                         {u.name}
                       </option>
                     ))}
@@ -716,7 +726,11 @@ function Field({
         </label>
       )}
       {htmlFor === undefined ? (
-        <div aria-labelledby={labelId} role="group">
+        <div
+          aria-labelledby={labelId}
+          className="schematic-usage-controls__group"
+          role="group"
+        >
           {children}
         </div>
       ) : (

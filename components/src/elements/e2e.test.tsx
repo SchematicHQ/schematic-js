@@ -4,7 +4,13 @@ import {
   fetchBillingData,
 } from "@schematichq/schematic-js";
 import { SchematicProvider } from "@schematichq/schematic-react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
 import { CreditBurndown } from "./CreditBurndown";
@@ -18,11 +24,13 @@ import { PaymentMethods } from "./PaymentMethods";
 import { PlanManager } from "./PlanManager";
 import { UnsubscribeButton } from "./UnsubscribeButton";
 import { UpcomingBill } from "./UpcomingBill";
+import { UsageControls } from "./UsageControls";
 import { billingResources } from "./common";
 import {
   creditUsageHistory,
   featureUserUsage,
   invoice,
+  spendPolicy,
 } from "./fixtures/builders";
 import { SCENARIOS } from "./fixtures/scenarios";
 
@@ -51,6 +59,7 @@ function serve(
   const ledger = scenario.creditLedger?.entries ?? [];
   let held = scenario.company;
   let balancesHeld = balances;
+  let policiesHeld = scenario.spendPolicies ?? [];
   const fetchImpl = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
@@ -152,6 +161,37 @@ function serve(
         return new Response(JSON.stringify({ data: {}, params: {} }), {
           status: 200,
         });
+      }
+      if (flagged && url.pathname === "/company/credits/spend-policies") {
+        if (init?.method === "POST") {
+          const body = JSON.parse(String(init.body)) as {
+            billing_credit_id: string;
+            window_amount: number;
+            window_unit: "week";
+          };
+          policiesHeld = [
+            ...policiesHeld,
+            spendPolicy({
+              billingCreditId: body.billing_credit_id,
+              consumed: 0,
+              headroom: body.window_amount,
+              windowAmount: body.window_amount,
+              windowUnit: body.window_unit,
+            }),
+          ];
+          return new Response(JSON.stringify({ data: {}, params: {} }), {
+            status: 200,
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            data: policiesHeld.map((row) =>
+              billingApi.CompanySpendPolicyResponseDataToJSON(row),
+            ),
+            params: {},
+          }),
+          { status: 200 },
+        );
       }
       if (flagged && url.pathname === "/company/credits") {
         return new Response(
@@ -298,6 +338,38 @@ describe("end to end", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("3,000 AI credits")).toBeInTheDocument();
     expect(screen.getByText("1,760 left")).toBeInTheDocument();
+  });
+
+  test("UsageControls adds a cap and lists it once the policies reload", async () => {
+    renderStack(
+      <UsageControls allowEdit locale="en-US" />,
+      "tok",
+      SCENARIOS.usageControls(),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a policy" }),
+    );
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Weekly" }));
+    fireEvent.change(within(dialog).getByLabelText("Credits"), {
+      target: { value: "1500" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/1,500 AI credits per week/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId("schematic-usage-control")).toHaveLength(5);
+  });
+
+  test("UsageControls, an account off the flag", async () => {
+    const { container } = renderStack(
+      <UsageControls allowEdit locale="en-US" />,
+      "tok",
+      SCENARIOS.usageControls(),
+      false,
+    );
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    expect(screen.queryByText("Usage controls")).toBeNull();
   });
 
   test("CreditBurndown", async () => {
