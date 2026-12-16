@@ -139,6 +139,29 @@ describe("deriveUsageControls", () => {
     expect(derived.creditOptions.map((c) => c.id)).toEqual(["bcr_x"]);
   });
 
+  test("keeps two members of the same name apart", () => {
+    const sam = (id: string, userId: string, creditId: string) =>
+      spendPolicy({
+        billingCreditId: creditId,
+        credit: { id: creditId, name: creditId },
+        id,
+        scopeType: "user",
+        user: { id: userId, name: "Sam" },
+        userId,
+      });
+    const rows = deriveUsageControls(
+      [
+        sam("a1", "user_a", "bcr_1"),
+        sam("b1", "user_b", "bcr_1"),
+        sam("a2", "user_a", "bcr_2"),
+        sam("b2", "user_b", "bcr_2"),
+      ],
+      [],
+      { locale: L },
+    ).rows;
+    expect(rows.map((r) => r.id)).toEqual(["a1", "a2", "b1", "b2"]);
+  });
+
   test("reads a calendar-month cap apart from the plan period", () => {
     const rows = deriveUsageControls(
       [
@@ -203,6 +226,41 @@ describe("nextReset", () => {
     ["week", "2026-08-24T00:00:00.000Z"],
   ] as const)("a new %s cap resets at the next UTC boundary", (period, at) => {
     expect(nextReset(period, undefined, now).toISOString()).toBe(at);
+  });
+
+  test.each([
+    [
+      "a Sunday's week",
+      "week",
+      "2026-08-23T12:00:00.000Z",
+      "2026-08-24T00:00:00.000Z",
+    ],
+    [
+      "a Monday midnight's week",
+      "week",
+      "2026-08-24T00:00:00.000Z",
+      "2026-08-31T00:00:00.000Z",
+    ],
+    [
+      "New Year's Eve's hour",
+      "hour",
+      "2026-12-31T23:30:00.000Z",
+      "2027-01-01T00:00:00.000Z",
+    ],
+    [
+      "New Year's Eve's day",
+      "day",
+      "2026-12-31T23:30:00.000Z",
+      "2027-01-01T00:00:00.000Z",
+    ],
+    [
+      "December's month",
+      "month",
+      "2026-12-15T08:00:00.000Z",
+      "2027-01-01T00:00:00.000Z",
+    ],
+  ] as const)("%s resets at the next UTC boundary", (_, period, at, next) => {
+    expect(nextReset(period, undefined, new Date(at)).toISOString()).toBe(next);
   });
 
   test("a billing period cap resets with the plan period", () => {

@@ -5,7 +5,7 @@ import {
   useCreditUserUsage,
   type Company,
 } from "@schematichq/schematic-react";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
   featureName,
   formatCredits,
   formatDate,
+  formatNumber,
   httpStatus,
   nextReset,
   rowCreditOption,
@@ -389,7 +390,31 @@ function LimitDialog({
   const fieldId = useId();
 
   const users = useCreditUserUsage(creditId);
-  const people = (users.data?.users ?? []).filter((u) => u.name != null);
+  const people = useMemo(
+    () =>
+      (users.data?.users ?? [])
+        .map((u) => ({ id: u.userId, label: u.name ?? u.userId }))
+        .sort((a, b) => a.label.localeCompare(b.label, locale)),
+    [locale, users.data],
+  );
+  const peopleNote =
+    users.data !== undefined && users.data.count > users.data.users.length
+      ? t("usageControlsPeopleShown", {
+          shown: formatNumber(users.data.users.length, locale),
+          total: formatNumber(users.data.count, locale),
+        })
+      : undefined;
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+  useEffect(() => {
+    if (confirmingRemove) {
+      keepRef.current?.focus();
+    } else if (wasConfirming.current) {
+      removeRef.current?.focus();
+    }
+    wasConfirming.current = confirmingRemove;
+  }, [confirmingRemove]);
 
   const value = Number(amount);
   const validAmount =
@@ -501,6 +526,7 @@ function LimitDialog({
           ? t("usageControlsAddTitle")
           : t("usageControlsEditTitle")
       }
+      dismissible={!busy}
       titleId={titleId}
       onClose={onClose}
     >
@@ -556,37 +582,59 @@ function LimitDialog({
             </Field>
             {person && (
               <Field
-                htmlFor={`${fieldId}-person`}
+                htmlFor={people.length > 0 ? `${fieldId}-person` : undefined}
                 label={t("usageControlsPerson")}
               >
-                {people.length === 0 && users.data !== undefined ? (
+                {users.data === undefined && users.error !== undefined ? (
+                  <p className="schematic-error schematic-small schematic-usage-controls__note">
+                    {t("usageControlsPeopleError")}{" "}
+                    <button
+                      className="schematic-link-button"
+                      type="button"
+                      onClick={users.refetch}
+                    >
+                      {t("retry")}
+                    </button>
+                  </p>
+                ) : users.data === undefined ? (
+                  <p className="schematic-muted schematic-small schematic-usage-controls__note">
+                    {t("usageControlsPeopleLoading")}
+                  </p>
+                ) : people.length === 0 ? (
                   <p className="schematic-muted schematic-small schematic-usage-controls__note">
                     {t("usageControlsNoPeople")}
                   </p>
                 ) : (
-                  <select
-                    className="schematic-select schematic-usage-controls__input"
-                    id={`${fieldId}-person`}
-                    value={userId ?? ""}
-                    onChange={(event) =>
-                      setUserId(
-                        event.target.value === "" ? null : event.target.value,
-                      )
-                    }
-                  >
-                    <option className="schematic-select__option" value="">
-                      {t("usageControlsChoosePerson")}
-                    </option>
-                    {people.map((u) => (
-                      <option
-                        className="schematic-select__option"
-                        key={u.userId}
-                        value={u.userId}
-                      >
-                        {u.name}
+                  <>
+                    <select
+                      className="schematic-select schematic-usage-controls__input"
+                      id={`${fieldId}-person`}
+                      value={userId ?? ""}
+                      onChange={(event) =>
+                        setUserId(
+                          event.target.value === "" ? null : event.target.value,
+                        )
+                      }
+                    >
+                      <option className="schematic-select__option" value="">
+                        {t("usageControlsChoosePerson")}
                       </option>
-                    ))}
-                  </select>
+                      {people.map((p) => (
+                        <option
+                          className="schematic-select__option"
+                          key={p.id}
+                          value={p.id}
+                        >
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                    {peopleNote !== undefined && (
+                      <p className="schematic-muted schematic-small schematic-usage-controls__note">
+                        {peopleNote}
+                      </p>
+                    )}
+                  </>
                 )}
               </Field>
             )}
@@ -604,7 +652,7 @@ function LimitDialog({
                 value={kind}
                 onChange={setKind}
               />
-              {kindTaken && <TakenNote t={t} />}
+              {taken.perUse && <Note text={t("usageControlsTakenPerUse")} />}
             </Field>
           </>
         ) : (
@@ -634,7 +682,9 @@ function LimitDialog({
               value={period}
               onChange={setPeriod}
             />
-            {periodTaken && <TakenNote t={t} />}
+            {periods.some(isTaken) && (
+              <Note text={t("usageControlsTakenPeriods")} />
+            )}
           </Field>
         )}
         <Field
@@ -642,6 +692,9 @@ function LimitDialog({
           label={t("usageControlsAmount", { credits: unit(2) })}
         >
           <input
+            aria-describedby={
+              preview === undefined ? undefined : `${fieldId}-preview`
+            }
             className="schematic-usage-controls__input"
             id={`${fieldId}-amount`}
             inputMode="decimal"
@@ -654,8 +707,8 @@ function LimitDialog({
         </Field>
         {preview !== undefined && (
           <p
-            aria-live="polite"
             className="schematic-muted schematic-small schematic-usage-controls__preview"
+            id={`${fieldId}-preview`}
           >
             {preview}
           </p>
@@ -671,13 +724,17 @@ function LimitDialog({
         <div className="schematic-usage-controls__actions">
           {row !== undefined &&
             (confirmingRemove ? (
-              <span className="schematic-usage-controls__confirm">
+              <span
+                className="schematic-usage-controls__confirm"
+                id={`${fieldId}-confirm`}
+              >
                 {t("usageControlsRemoveConfirm")}
               </span>
             ) : (
               <button
                 className="schematic-link-button schematic-usage-controls__remove"
                 disabled={busy}
+                ref={removeRef}
                 type="button"
                 onClick={() => setConfirmingRemove(true)}
               >
@@ -686,12 +743,19 @@ function LimitDialog({
             ))}
           {/* The confirm swaps the pair in place: the dismissal first, the
               action last, where Save sat. */}
-          <span className="schematic-usage-controls__actions-end">
+          <span
+            aria-labelledby={
+              confirmingRemove ? `${fieldId}-confirm` : undefined
+            }
+            className="schematic-usage-controls__actions-end"
+            role={confirmingRemove ? "group" : undefined}
+          >
             {confirmingRemove && row !== undefined ? (
               <>
                 <button
                   className="schematic-cta schematic-cta--small schematic-cta--ghost"
                   disabled={busy}
+                  ref={keepRef}
                   type="button"
                   onClick={() => setConfirmingRemove(false)}
                 >
@@ -806,10 +870,10 @@ function Toggle<V extends string | boolean>({
   );
 }
 
-function TakenNote({ t }: { t: Translator }) {
+function Note({ text }: { text: string }) {
   return (
     <p className="schematic-muted schematic-small schematic-usage-controls__note">
-      {t("usageControlsTaken")}
+      {text}
     </p>
   );
 }

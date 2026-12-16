@@ -51,9 +51,9 @@ A policy caps either a window (`windowAmount` per `windowUnit`: `hour`, `day`, `
 
 Each row names who the limit is for ("Everyone at Acme", or the member), its cap ("10,000 AI credits per billing period", "25 AI credits per use"), and when it resets, in the viewer's time. A window at 80% of its cap shows "Near limit · 44 of 50"; one used up shows "Limit reached · 50 of 50". Spend shows only inside those chips; rows under 80% show none. Limits in one credit name it once, beside the heading; limits across several name it on each row. With no limits the card says everyone shares the company balance.
 
-With `allowEdit`, "Add a policy" below the list and each row's Edit open a dialog with who the limit is for, the credit, per period or per use, the period and the amount, and a line previewing it ("Up to 500 AI credits a month, resets Dec 1"). The periods are Hourly, Daily, Weekly, Monthly (the calendar month) and, for the whole company only, Billing period, which follows the plan period. Periods and per-use caps a scope already has are disabled, and the dialog says so when one is picked. Edit shows who, which credit and the kind as fixed text; to change them, remove the limit and add another. Remove asks once before it goes.
+With `allowEdit`, "Add a policy" below the list and each row's Edit open a dialog with the credit, who the limit is for, per period or per use, the period and the amount, and a line previewing it ("Up to 500 AI credits a month, resets Dec 1"). The periods are Hourly, Daily, Weekly, Monthly (the calendar month) and, for the whole company only, Billing period, which follows the plan period. Periods and per-use caps a scope already has are disabled, with a note saying why. The dialog stays open until a save finishes. Edit shows who, which credit and the kind as fixed text; to change them, remove the limit and add another. Remove asks once before it goes.
 
-The member picker lists the people who have spent the credit, so someone who has not used it yet cannot be capped from here.
+The person picker lists, by name, the 20 people who use the credit most, including people who have not used it yet when the company has fewer. In a larger company it says how many it shows, and the rest cannot be capped from here yet.
 
 `allowEdit` only hides the controls: any session can call the write routes, so turn it on for the people your product lets manage limits. Changes made here are not yet attributed to a person in the audit log (SCH-8026).
 
@@ -61,4 +61,4 @@ The element renders nothing without a session, on a 403 or 404 (spend policies o
 
 ## Localizing it
 
-The card's copy is under `usageControls*`: `usageControlsPer*` for caps, `usageControlsNearLimit` and `usageControlsLimitReached` for the chips (they take `used` and `limit`), `usageControlsPreview*` for the dialog's preview line, and `usageControlsDuplicateError` for a period the scope already has.
+The card's copy is under `usageControls*`: `usageControlsPer*` for caps, `usageControlsNearLimit` and `usageControlsLimitReached` for the chips (they take `used` and `limit`), `usageControlsPreview*` for the dialog's preview line, `usageControlsAmount` for the amount label (it takes `credits`), `usageControlsPeopleShown` for the picker's note (it takes `shown` and `total`), and `usageControlsDuplicateError` for a period the scope already has.

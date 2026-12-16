@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
 import { UsageControls, type UsageControlsProps } from "./UsageControls";
-import { NOW, creditBalance } from "./fixtures/builders";
+import { NOW, creditBalance, creditUserUsage } from "./fixtures/builders";
 import { SCENARIOS, usageControlsUsers } from "./fixtures/scenarios";
 
 const L = "en-US";
@@ -387,15 +387,21 @@ describe("UsageControls", () => {
       fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
         target: { value: "5" },
       });
+      const periodsNote = "Periods that already have a limit are turned off.";
+      const perUseNote = "This already has a per-use limit.";
       pick("Daily");
-      expect(within(dialog()).queryByText("Already has a limit")).toBeNull();
+      expect(within(dialog()).getByText(periodsNote)).toBeVisible();
+      expect(within(dialog()).queryByText(perUseNote)).toBeNull();
       pick("One person");
       fireEvent.change(within(dialog()).getByLabelText("Person"), {
         target: { value: "user_ada" },
       });
       const save = within(dialog()).getByRole("button", { name: "Save" });
       expect(save).toBeDisabled();
-      expect(within(dialog()).getByText("Already has a limit")).toBeVisible();
+      expect(
+        within(dialog()).getByRole("button", { name: "Daily" }),
+      ).toBeDisabled();
+      expect(within(dialog()).getByText(periodsNote)).toBeVisible();
 
       pick("Everyone");
       pick("Per use");
@@ -404,7 +410,7 @@ describe("UsageControls", () => {
         target: { value: "user_cy" },
       });
       expect(save).toBeDisabled();
-      expect(within(dialog()).getByText("Already has a limit")).toBeVisible();
+      expect(within(dialog()).getByText(perUseNote)).toBeVisible();
       expect(
         within(dialog()).getByRole("button", { name: "Per use" }),
       ).toHaveAttribute("title", "Already has a limit");
@@ -427,6 +433,74 @@ describe("UsageControls", () => {
       await vi.waitFor(() => expect(createSpendPolicy).toHaveBeenCalled());
       expect(
         within(dialog()).getByRole("button", { name: "Cancel" }),
+      ).toBeDisabled();
+      await act(async () => finish());
+    });
+
+    test("lists people by name and says when it shows only the top spenders", () => {
+      render(
+        <BillingDataProvider
+          actions={{}}
+          creditUserUsage={{
+            bcr_ai: creditUserUsage({
+              count: 25,
+              users: [
+                { name: "Zed", share: 0.5, used: 50, userId: "user_zed" },
+                { name: null, share: 0.3, used: 30, userId: "user_x" },
+                { name: "Ada", share: 0.2, used: 20, userId: "user_ada" },
+              ],
+            }),
+          }}
+          data={SCENARIOS.usageControls()}
+        >
+          <UsageControls allowEdit locale={L} />
+        </BillingDataProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      pick("One person");
+      const options = within(dialog())
+        .getAllByRole("option")
+        .map((option) => option.textContent);
+      expect(options).toEqual(["Choose a person", "Ada", "user_x", "Zed"]);
+      expect(dialog()).toHaveTextContent(
+        "Showing 3 of 25 people: those who use these credits most.",
+      );
+    });
+
+    test("says it is loading people rather than offering an empty picker", () => {
+      render(
+        <BillingDataProvider actions={{}} data={SCENARIOS.usageControls()}>
+          <UsageControls allowEdit locale={L} />
+        </BillingDataProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      pick("One person");
+      expect(dialog()).toHaveTextContent("Loading people…");
+      expect(within(dialog()).queryByRole("combobox")).toBeNull();
+    });
+
+    test("stays open while a save is in flight", async () => {
+      let finish!: () => void;
+      const createSpendPolicy = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      );
+      renderControls({ allowEdit: true }, { actions: { createSpendPolicy } });
+      fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+      fireEvent.change(within(dialog()).getByLabelText("Amount (AI credits)"), {
+        target: { value: "5" },
+      });
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Save" }));
+      await vi.waitFor(() => expect(createSpendPolicy).toHaveBeenCalled());
+      const cancel = new Event("cancel", { cancelable: true });
+      dialog().dispatchEvent(cancel);
+      expect(cancel.defaultPrevented).toBe(true);
+      fireEvent.click(dialog());
+      expect(document.querySelector("dialog")).not.toBeNull();
+      expect(
+        within(dialog()).getByRole("button", { name: "Close" }),
       ).toBeDisabled();
       await act(async () => finish());
     });
@@ -516,6 +590,12 @@ describe("UsageControls", () => {
       fireEvent.click(within(dialog()).getByRole("button", { name: "Remove" }));
       expect(dialog()).toHaveTextContent("Remove this limit?");
       expect(
+        within(dialog()).getByRole("group", { name: "Remove this limit?" }),
+      ).toBeInTheDocument();
+      expect(
+        within(dialog()).getByRole("button", { name: "Keep" }),
+      ).toHaveFocus();
+      expect(
         within(dialog()).queryByRole("button", { name: "Save" }),
       ).toBeNull();
       const end = dialog().querySelector(
@@ -528,6 +608,9 @@ describe("UsageControls", () => {
       ).toEqual(["Keep", "Remove"]);
       pick("Keep");
       expect(removeSpendPolicy).not.toHaveBeenCalled();
+      expect(
+        within(dialog()).getByRole("button", { name: "Remove" }),
+      ).toHaveFocus();
       fireEvent.click(within(dialog()).getByRole("button", { name: "Remove" }));
       pick("Remove");
       await vi.waitFor(() =>

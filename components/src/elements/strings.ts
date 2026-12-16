@@ -296,6 +296,9 @@ export type ElementStrings = {
   usageControlsPerson: string;
   usageControlsChoosePerson: string;
   usageControlsNoPeople: string;
+  usageControlsPeopleShown: string;
+  usageControlsPeopleLoading: string;
+  usageControlsPeopleError: string;
   usageControlsCredit: string;
   usageControlsKind: string;
   usageControlsKindWindow: string;
@@ -315,6 +318,8 @@ export type ElementStrings = {
   usageControlsPreviewMonth: string;
   usageControlsPreviewBillingPeriod: string;
   usageControlsTaken: string;
+  usageControlsTakenPeriods: string;
+  usageControlsTakenPerUse: string;
   usageControlsSave: string;
   usageControlsCancel: string;
   usageControlsRemove: string;
@@ -929,7 +934,11 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsOnePerson: "One person",
   usageControlsPerson: "Person",
   usageControlsChoosePerson: "Choose a person",
-  usageControlsNoPeople: "No one has used these credits yet.",
+  usageControlsNoPeople: "This company has no people yet.",
+  usageControlsPeopleShown:
+    "Showing {{shown}} of {{total}} people: those who use these credits most.",
+  usageControlsPeopleLoading: "Loading people…",
+  usageControlsPeopleError: "There was a problem loading people.",
   usageControlsCredit: "Credit",
   usageControlsKind: "Limit",
   usageControlsKindWindow: "Per period",
@@ -950,6 +959,9 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsPreviewMonth: "a month",
   usageControlsPreviewBillingPeriod: "a billing period",
   usageControlsTaken: "Already has a limit",
+  usageControlsTakenPeriods:
+    "Periods that already have a limit are turned off.",
+  usageControlsTakenPerUse: "This already has a per-use limit.",
   usageControlsSave: "Save",
   usageControlsCancel: "Cancel",
   usageControlsRemove: "Remove",

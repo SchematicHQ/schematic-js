@@ -295,6 +295,10 @@ function compareRows(a: UsageControlRow, b: UsageControlRow): number {
   if (byUser !== 0) {
     return byUser;
   }
+  const byId = (a.userId ?? "").localeCompare(b.userId ?? "");
+  if (byId !== 0) {
+    return byId;
+  }
   const byCredit = a.creditName.localeCompare(b.creditName);
   if (byCredit !== 0) {
     return byCredit;
