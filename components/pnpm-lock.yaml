@@ -65,8 +65,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0
       '@schematichq/schematic-react':
-        specifier: ^1.25.0
-        version: 1.25.0(react@19.3.1)
+        specifier: ^1.26.0
+        version: 1.26.0(react@19.3.1)
       '@stripe/react-stripe-js':
         specifier: ^6.12.0
         version: 6.12.0(@stripe/stripe-js@9.17.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -797,8 +797,8 @@ packages:
   '@schematichq/schematic-js@1.25.0':
     resolution: {integrity: sha512-mrSQq52I6C7cARts10jJFCgm5Hm009hxBS53p6TLaLJvZ1XgwexQD5a1lRlLEDAD1yR80p3nE9yOhw3mOThhyA==}
 
-  '@schematichq/schematic-react@1.25.0':
-    resolution: {integrity: sha512-JNSygabG/FJ3tguZA4fN1vy1+kDtNKmQkmKzQ8IK/9jHZnV7MZODeTTeXqIe+zRbMbCKSTpScCq6QDMbchOsVg==}
+  '@schematichq/schematic-react@1.26.0':
+    resolution: {integrity: sha512-N5rsHVFR9R/rM0G3BO9Kpt/ZerOGDpjVoM0BvTYh08mJTCVrc2jxIgTQWL/lh/MlVPs2rgPg6tPDLLLAALbJ2A==}
     peerDependencies:
       react: '>=18'
 
@@ -4031,7 +4031,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  '@schematichq/schematic-react@1.25.0(react@19.3.1)':
+  '@schematichq/schematic-react@1.26.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 

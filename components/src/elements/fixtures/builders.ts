@@ -14,6 +14,7 @@ import type {
   CreditGrant,
   CreditLedgerEntry,
   CreditOverdraft,
+  CreditUsageHistory,
   CreditUserUsage,
   Discount,
   FeatureUsage,
@@ -300,6 +301,36 @@ export function creditBalance(
   };
 }
 
+/**
+ * AI credits billed in arrears, `debt` past zero on the overdraft grant, with
+ * a plan default overage limit of 5,000 at 2¢ a credit.
+ */
+export function arrearsCreditBalance({
+  debt,
+  overdraft = {},
+}: {
+  debt: number;
+  overdraft?: Partial<CreditOverdraft>;
+}): CreditBalanceEntry {
+  return creditBalance({
+    creditId: "bcr_ai",
+    grants: [
+      creditGrant({
+        grantReason: "postpaid_overdraft",
+        planId: undefined,
+        planName: undefined,
+        quantity: 0,
+        quantityRemaining: -debt,
+        quantityUsed: debt,
+        renewalPeriod: undefined,
+        resetsAt: undefined,
+      }),
+    ],
+    overdraft: creditOverdraft({ debt, ...overdraft }),
+    remaining: -debt,
+  });
+}
+
 /** A plan default of 5,000 credits at 2¢ each, with up to 20,000 allowed. */
 export function creditOverdraft(
   overrides: Partial<CreditOverdraft> = {},
@@ -556,4 +587,61 @@ export function companyCatalog(overrides: Partial<Catalog> = {}): Catalog {
     preventSelfServiceDowngrade: false,
     ...overrides,
   };
+}
+
+/** UTC midnight `days` from `NOW`'s UTC day. */
+export const utcDayFromNow = (days: number): Date =>
+  new Date(
+    Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate() + days),
+  );
+
+const BURN_FEATURES = [
+  { featureId: "feat_video", featureName: "Video generation", share: 0.6 },
+  { featureId: "feat_chat", featureName: "Chat", share: 0.3 },
+  { featureId: "feat_search", featureName: "Search", share: 0.1 },
+];
+
+/**
+ * AI credits over a billing period that began 14 days ago with a 1,000
+ * credit plan grant and resets in 10: `burn` credits a day, split across
+ * three features. At the default 30 the balance outlasts the reset.
+ */
+export function creditUsageHistory({
+  burn = 30,
+  ...overrides
+}: Partial<CreditUsageHistory> & { burn?: number } = {}): CreditUsageHistory {
+  const opening = 1000;
+  let balance = opening;
+  const days = Array.from({ length: 15 }, (_, i) => {
+    const consumed = i === 14 ? burn / 2 : burn;
+    balance -= consumed;
+    return {
+      balance,
+      byFeature: BURN_FEATURES.map(({ share, ...feature }) => ({
+        ...feature,
+        amount: consumed * share,
+      })),
+      consumed,
+      date: utcDayFromNow(i - 14),
+    };
+  });
+  const history: CreditUsageHistory = {
+    creditId: "bcr_ai",
+    days,
+    endTime: NOW,
+    events: [
+      {
+        amount: opening,
+        eventAt: utcDayFromNow(-14),
+        grantReason: "plan",
+        kind: "grant",
+      },
+    ],
+    external: false,
+    openingBalance: 0,
+    resetsAt: utcDayFromNow(10),
+    startTime: utcDayFromNow(-14),
+    ...overrides,
+  };
+  return history;
 }
