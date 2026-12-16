@@ -172,7 +172,8 @@ export type BillingProviderClient = Pick<
   // satisfies this; without them, a reader with no session gets nothing.
   // `fetchInvoiceLink` likewise: without it, an invoice opens at the URL
   // it was listed with. Without the overdraft writes, the overage limit
-  // reads but cannot be changed.
+  // reads but cannot be changed. Without the spend-policy methods, the
+  // list reports an error and each write rejects.
   Partial<
     Pick<
       ContractClient,

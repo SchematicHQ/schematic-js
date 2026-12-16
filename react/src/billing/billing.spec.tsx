@@ -3786,6 +3786,27 @@ describe("useCreditSpendPolicies", () => {
       consumed: 40,
     }) as unknown as SpendPolicy;
 
+  it_(
+    "keeps the filtered list across renders with a new filter array",
+    async () => {
+      const client = fakeClient({
+        fetchSpendPolicies: vi.fn(async () => [
+          policy("csp_1", "bcr_ai"),
+          policy("csp_2", "bcr_export"),
+        ]),
+      });
+      const { result, rerender } = renderHook(
+        () => useCreditSpendPolicies({ credits: ["bcr_export", "bcr_ai"] }),
+        { wrapper: wrap(client) },
+      );
+      await flush();
+      const first = result.current.data;
+      expect(first).toHaveLength(2);
+      rerender();
+      expect(result.current.data).toBe(first);
+    },
+  );
+
   it_("filters the one list by credit without another request", async () => {
     const client = fakeClient({
       fetchSpendPolicies: vi.fn(async () => [
@@ -3820,7 +3841,11 @@ describe("useCreditSpendPolicies", () => {
         createSpendPolicy: vi.fn(async () => {
           rows = [...rows, policy("csp_2", "bcr_ai")];
         }),
-        updateSpendPolicy: vi.fn(async () => {}),
+        updateSpendPolicy: vi.fn(async () => {
+          rows = rows.map((p) =>
+            p.id === "csp_2" ? ({ ...p, maxPerDraw: 8 } as SpendPolicy) : p,
+          );
+        }),
         deleteSpendPolicy: vi.fn(async (id: string) => {
           rows = rows.filter((p) => p.id !== id);
         }),
@@ -3848,6 +3873,9 @@ describe("useCreditSpendPolicies", () => {
       expect(client.updateSpendPolicy).toHaveBeenCalledWith("csp_2", {
         maxPerDraw: 8,
       });
+      expect(
+        result.current.policies.data?.find((p) => p.id === "csp_2")?.maxPerDraw,
+      ).toBe(8);
 
       await act(() => result.current.policies.remove("csp_1"));
       expect(client.deleteSpendPolicy).toHaveBeenCalledWith("csp_1");
