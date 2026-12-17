@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@microsoft/api-extractor": "^7.60.2",
+    "@microsoft/api-extractor": "^7.61.0",
     "@openapitools/openapi-generator-cli": "^2.44.1",
     "@types/node": "^26.6.11",
     "@vitest/browser": "^5.1.2",
@@ -49,7 +49,7 @@
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
-    "js-yaml": "^5.5.1",
+    "js-yaml": "^5.6.0",
     "jsdom": "^31.0.1",
     "mock-socket": "^9.3.1",
     "prettier": "^3.10.2",
