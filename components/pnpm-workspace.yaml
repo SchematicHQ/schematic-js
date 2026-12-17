@@ -30,7 +30,7 @@ overrides:
   # get-uri only calls access/lastMod/list/downloadTo/close, unchanged in 6.x;
   # 6.0.0's one break is refusing separate transfer hosts by default.
   basic-ftp: ^6.2.4
-  vite: ^8.2.4
+  vite: ^8.2.6
 
 allowBuilds:
   "@openapitools/openapi-generator-cli": true
