@@ -95,6 +95,7 @@ models/EventBodyIdentify.ts
 models/EventBodyIdentifyCompany.ts
 models/EventBodyInference.ts
 models/EventBodyTrack.ts
+models/EventBodyTrackCost.ts
 models/EventSummaryResponseData.ts
 models/EventType.ts
 models/FeatureEntitlement.ts

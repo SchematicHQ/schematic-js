@@ -13,6 +13,14 @@
  */
 
 import { mapValues } from "../runtime";
+import type { EventBodyTrackCost } from "./EventBodyTrackCost";
+import {
+  EventBodyTrackCostFromJSON,
+  EventBodyTrackCostFromJSONTyped,
+  EventBodyTrackCostToJSON,
+  EventBodyTrackCostToJSONTyped,
+} from "./EventBodyTrackCost";
+
 /**
  *
  * @export
@@ -25,6 +33,12 @@ export interface EventBodyTrack {
    * @memberof EventBodyTrack
    */
   company?: { [key: string]: string };
+  /**
+   *
+   * @type {EventBodyTrackCost}
+   * @memberof EventBodyTrack
+   */
+  cost?: EventBodyTrackCost;
   /**
    * The name of the type of track event
    * @type {string}
@@ -86,6 +100,10 @@ export function EventBodyTrackFromJSONTyped(
   }
   return {
     company: json["company"] == null ? undefined : json["company"],
+    cost:
+      json["cost"] == null
+        ? undefined
+        : EventBodyTrackCostFromJSON(json["cost"]),
     event: json["event"],
     leaseId: json["lease_id"] == null ? undefined : json["lease_id"],
     quantity: json["quantity"] == null ? undefined : json["quantity"],
@@ -110,6 +128,7 @@ export function EventBodyTrackToJSONTyped(
 
   return {
     company: value["company"],
+    cost: EventBodyTrackCostToJSON(value["cost"]),
     event: value["event"],
     lease_id: value["leaseId"],
     quantity: value["quantity"],
