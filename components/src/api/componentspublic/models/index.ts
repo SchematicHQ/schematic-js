@@ -89,6 +89,7 @@ export * from "./EventBodyIdentify";
 export * from "./EventBodyIdentifyCompany";
 export * from "./EventBodyInference";
 export * from "./EventBodyTrack";
+export * from "./EventBodyTrackCost";
 export * from "./EventSummaryResponseData";
 export * from "./EventType";
 export * from "./FeatureEntitlement";
