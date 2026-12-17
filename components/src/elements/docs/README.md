@@ -26,6 +26,7 @@ names the tier, not the resource.
 | CreditBundles     | `useCatalog`, `useCompany`                             | `deriveCreditBundles`    | `catalog`, `company`                                   | [credit-bundles.md](./credit-bundles.md)         |
 | CreditBurndown    | `useCreditUsageHistory`                                | `deriveCreditBurndown`   | `creditBalances`, `featureUsage`                       | [credit-burndown.md](./credit-burndown.md)       |
 | OverageLimit      | `useOverageLimit`                                      | `deriveOverageLimit`     | `creditBalances`                                       | [overage-limit.md](./overage-limit.md)           |
+| UsageControls     | `useCreditSpendPolicies`, `useCreditUserUsage`         | `deriveUsageControls`    | `spendPolicies`, `creditBalances`, `company`           | [usage-controls.md](./usage-controls.md)         |
 | PlanManager       | `useCompany`, `useFeatureUsage`, `useCreditBalances`   | `derivePlanManager`      | `company`, `featureUsage`, `creditBalances`            | [plan-manager.md](./plan-manager.md)             |
 | UnsubscribeButton | `useCompany`, `useFeatureUsage`, `useUnsubscribe`      | `deriveUnsubscribe`      | `company`, `featureUsage`                              | [unsubscribe-button.md](./unsubscribe-button.md) |
 | Checkout          | `useCatalog`, `useCompany`, `useCheckout`, `useTaxIds` | `deriveCheckout`         | `catalog`, `company`, `paymentMethods`, `featureUsage` | [checkout.md](./checkout.md)                     |

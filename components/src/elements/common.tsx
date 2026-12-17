@@ -365,7 +365,18 @@ export const Dialog: React.FC<{
   title: string;
   /** The title's id, for a host that labels something else by it. */
   titleId?: string;
-}> = ({ children, className, closeLabel, onClose, open, title, titleId }) => {
+  /** False holds the dialog open, e.g. while a write is in flight. Default true. */
+  dismissible?: boolean;
+}> = ({
+  children,
+  className,
+  closeLabel,
+  dismissible = true,
+  onClose,
+  open,
+  title,
+  titleId,
+}) => {
   const ref = useRef<HTMLDialogElement>(null);
   const generatedId = useId();
   const headingId = titleId ?? generatedId;
@@ -392,8 +403,13 @@ export const Dialog: React.FC<{
       onClick={(event) => {
         // The dialog has no padding, so a click on it and not on a child
         // is a click on the backdrop.
-        if (event.target === event.currentTarget) {
+        if (dismissible && event.target === event.currentTarget) {
           onClose();
+        }
+      }}
+      onCancel={(event) => {
+        if (!dismissible) {
+          event.preventDefault();
         }
       }}
       onClose={onClose}
@@ -405,6 +421,7 @@ export const Dialog: React.FC<{
         <button
           aria-label={closeLabel}
           className="schematic-dialog__close"
+          disabled={!dismissible}
           type="button"
           onClick={onClose}
         >

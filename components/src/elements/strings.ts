@@ -268,6 +268,68 @@ export type ElementStrings = {
   creditBurndownColumnDate: string;
   creditBurndownRange: string;
 
+  usageControlsLoading: string;
+  usageControlsHeader: string;
+  usageControlsError: string;
+  usageControlsEmpty: string;
+  usageControlsEmptyNote: string;
+  usageControlsAdd: string;
+  usageControlsEdit: string;
+  usageControlsEditLabel: string;
+  usageControlsEveryone: string;
+  usageControlsEveryoneAt: string;
+  usageControlsUnknownUser: string;
+  usageControlsPerHour: string;
+  usageControlsPerDay: string;
+  usageControlsPerWeek: string;
+  usageControlsPerMonth: string;
+  usageControlsPerBillingPeriod: string;
+  usageControlsPerUse: string;
+  usageControlsResets: string;
+  usageControlsNearLimit: string;
+  usageControlsLimitReached: string;
+  usageControlsAddTitle: string;
+  usageControlsEditTitle: string;
+  usageControlsClose: string;
+  usageControlsAppliesTo: string;
+  usageControlsOnePerson: string;
+  usageControlsPerson: string;
+  usageControlsChoosePerson: string;
+  usageControlsNoPeople: string;
+  usageControlsPeopleShown: string;
+  usageControlsPeopleLoading: string;
+  usageControlsPeopleError: string;
+  usageControlsCredit: string;
+  usageControlsKind: string;
+  usageControlsKindWindow: string;
+  usageControlsKindPerUse: string;
+  usageControlsPeriod: string;
+  usageControlsHourly: string;
+  usageControlsDaily: string;
+  usageControlsWeekly: string;
+  usageControlsMonthly: string;
+  usageControlsBillingPeriod: string;
+  usageControlsAmount: string;
+  usageControlsPreviewWindow: string;
+  usageControlsPreviewPerUse: string;
+  usageControlsPreviewHour: string;
+  usageControlsPreviewDay: string;
+  usageControlsPreviewWeek: string;
+  usageControlsPreviewMonth: string;
+  usageControlsPreviewBillingPeriod: string;
+  usageControlsTaken: string;
+  usageControlsTakenPeriods: string;
+  usageControlsTakenPerUse: string;
+  usageControlsSave: string;
+  usageControlsCancel: string;
+  usageControlsRemove: string;
+  usageControlsRemoveConfirm: string;
+  usageControlsRemoveYes: string;
+  usageControlsRemoveNo: string;
+  usageControlsSaveError: string;
+  usageControlsDuplicateError: string;
+  usageControlsRemoveError: string;
+
   planManagerLoading: string;
   planManagerError: string;
   planManagerUnavailable: string;
@@ -844,6 +906,72 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   creditBurndownChartLabel: "Usage by day, {{start}} to {{end}}",
   creditBurndownColumnDate: "Date",
   creditBurndownRange: "{{start}} to {{end}}",
+
+  usageControlsLoading: "Loading usage controls",
+  usageControlsHeader: "Usage controls",
+  usageControlsError: "There was a problem retrieving usage controls.",
+  usageControlsEmpty: "No usage controls",
+  usageControlsEmptyNote: "Everyone shares the company balance.",
+  usageControlsAdd: "Add a policy",
+  usageControlsEdit: "Edit",
+  usageControlsEditLabel: "Edit limit for {{scope}}: {{cap}}",
+  usageControlsEveryone: "Everyone",
+  usageControlsEveryoneAt: "Everyone at {{company}}",
+  usageControlsUnknownUser: "Unknown user",
+  usageControlsPerHour: "{{amount}} {{credits}} per hour",
+  usageControlsPerDay: "{{amount}} {{credits}} per day",
+  usageControlsPerWeek: "{{amount}} {{credits}} per week",
+  usageControlsPerMonth: "{{amount}} {{credits}} per month",
+  usageControlsPerBillingPeriod: "{{amount}} {{credits}} per billing period",
+  usageControlsPerUse: "{{amount}} {{credits}} per use",
+  usageControlsResets: "Resets {{when}}",
+  usageControlsNearLimit: "Near limit · {{used}} of {{limit}}",
+  usageControlsLimitReached: "Limit reached · {{used}} of {{limit}}",
+  usageControlsAddTitle: "Add a policy",
+  usageControlsEditTitle: "Edit policy",
+  usageControlsClose: "Close",
+  usageControlsAppliesTo: "Applies to",
+  usageControlsOnePerson: "One person",
+  usageControlsPerson: "Person",
+  usageControlsChoosePerson: "Choose a person",
+  usageControlsNoPeople: "This company has no people yet.",
+  usageControlsPeopleShown:
+    "Showing {{shown}} of {{total}} people: those who use these credits most.",
+  usageControlsPeopleLoading: "Loading people…",
+  usageControlsPeopleError: "There was a problem loading people.",
+  usageControlsCredit: "Credit",
+  usageControlsKind: "Limit",
+  usageControlsKindWindow: "Per period",
+  usageControlsKindPerUse: "Per use",
+  usageControlsPeriod: "Period",
+  usageControlsHourly: "Hourly",
+  usageControlsDaily: "Daily",
+  usageControlsWeekly: "Weekly",
+  usageControlsMonthly: "Monthly",
+  usageControlsBillingPeriod: "Billing period",
+  usageControlsAmount: "Amount ({{credits}})",
+  usageControlsPreviewWindow:
+    "Up to {{amount}} {{credits}} {{period}}, resets {{when}}",
+  usageControlsPreviewPerUse: "Up to {{amount}} {{credits}} on any one use",
+  usageControlsPreviewHour: "an hour",
+  usageControlsPreviewDay: "a day",
+  usageControlsPreviewWeek: "a week",
+  usageControlsPreviewMonth: "a month",
+  usageControlsPreviewBillingPeriod: "a billing period",
+  usageControlsTaken: "Already has a limit",
+  usageControlsTakenPeriods:
+    "Periods that already have a limit are turned off.",
+  usageControlsTakenPerUse: "This already has a per-use limit.",
+  usageControlsSave: "Save",
+  usageControlsCancel: "Cancel",
+  usageControlsRemove: "Remove",
+  usageControlsRemoveConfirm: "Remove this limit?",
+  usageControlsRemoveYes: "Remove",
+  usageControlsRemoveNo: "Keep",
+  usageControlsSaveError: "There was a problem saving this limit.",
+  usageControlsDuplicateError:
+    "There is already a limit for that period. Edit that one instead.",
+  usageControlsRemoveError: "There was a problem removing this limit.",
 
   planManagerLoading: "Loading your plan",
   planManagerError: "There was a problem retrieving your plan.",

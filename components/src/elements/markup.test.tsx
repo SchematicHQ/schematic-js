@@ -2,7 +2,13 @@ import {
   BillingDataProvider,
   type BillingData,
 } from "@schematichq/schematic-react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { vi } from "vitest";
 
 import { Checkout } from "./Checkout";
@@ -11,6 +17,7 @@ import { OverageLimit } from "./OverageLimit";
 import { PaymentMethods } from "./PaymentMethods";
 import { PricingTable } from "./PricingTable";
 import { UpcomingBill } from "./UpcomingBill";
+import { UsageControls } from "./UsageControls";
 import {
   NOW,
   cardPaymentMethod,
@@ -31,7 +38,11 @@ import {
   prorationDetail,
   prorationLine,
 } from "./fixtures/checkout";
-import { SCENARIOS, paymentMethodSet } from "./fixtures/scenarios";
+import {
+  SCENARIOS,
+  paymentMethodSet,
+  usageControlsUsers,
+} from "./fixtures/scenarios";
 
 /**
  * A host that skips <SchematicStyles /> writes CSS against these class names
@@ -726,6 +737,64 @@ describe("every node carries a schematic class", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(unclassed(container.firstElementChild as HTMLElement)).toEqual([]);
+  });
+
+  test.each([
+    ["loaded", SCENARIOS.usageControls(), undefined],
+    ["pending", {}, { spendPolicies: pending }],
+    ["failed", {}, { spendPolicies: failed }],
+  ] as const)("UsageControls, %s", (_state, data, status) => {
+    const { container } = render(
+      <BillingDataProvider data={data} status={status}>
+        <UsageControls allowEdit locale="en-US" />
+      </BillingDataProvider>,
+    );
+    expect(unclassed(container.firstElementChild as HTMLElement)).toEqual([]);
+  });
+
+  test("UsageControls, the add dialog on a person after a failed save", async () => {
+    render(
+      <BillingDataProvider
+        actions={{
+          createSpendPolicy: async () => {
+            throw new Error("Boom");
+          },
+        }}
+        creditUserUsage={usageControlsUsers()}
+        data={SCENARIOS.usageControls()}
+      >
+        <UsageControls allowEdit locale="en-US" />
+      </BillingDataProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add a policy" }));
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    fireEvent.change(within(dialog).getByLabelText("Amount (AI credits)"), {
+      target: { value: "5" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await within(dialog).findByRole("alert");
+    fireEvent.click(within(dialog).getByRole("button", { name: "One person" }));
+    expect(unclassed(dialog)).toEqual([]);
+  });
+
+  test("UsageControls, the edit dialog confirming a remove", () => {
+    render(
+      <BillingDataProvider
+        actions={{ removeSpendPolicy: async () => {} }}
+        data={SCENARIOS.usageControls()}
+      >
+        <UsageControls allowEdit locale="en-US" />
+      </BillingDataProvider>,
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Edit limit for Cy: 25 AI credits per use",
+      }),
+    );
+    const dialog = document.querySelector("dialog") as HTMLDialogElement;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(dialog).toHaveTextContent("Remove this limit?");
+    expect(unclassed(dialog)).toEqual([]);
   });
 
   test.each([
