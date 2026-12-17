@@ -7,6 +7,7 @@ export * from "./data";
 export * from "./featureUsage";
 export * from "./invoices";
 export * from "./paymentMethods";
+export * from "./spendPolicies";
 export * from "./taxId";
 export * from "./upcoming";
 export * from "./usageHistory";
