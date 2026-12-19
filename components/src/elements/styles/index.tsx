@@ -1,5 +1,6 @@
 import React from "react";
 
+import { balanceBadgeCss } from "./balance-badge";
 import { cardGroupCss } from "./card-group";
 import { checkoutCss } from "./checkout";
 import { creditBundlesCss } from "./credit-bundles";
@@ -470,6 +471,7 @@ ${creditBundlesCss}
 ${creditBurndownCss}
 ${overageLimitCss}
 ${usageControlsCss}
+${balanceBadgeCss}
 ${planManagerCss}
 ${pricingTableCss}
 ${unsubscribeCss}

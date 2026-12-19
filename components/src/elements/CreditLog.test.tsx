@@ -4,7 +4,9 @@ import {
   type BillingData,
   type CreditLedgerQuery,
 } from "@schematichq/schematic-react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { vi } from "vitest";
 
 import { CreditLog, type CreditLogProps } from "./CreditLog";
@@ -57,6 +59,34 @@ describe("CreditLog", () => {
     renderLog({ creditLedger: { entries: [] } });
     expect(screen.getByText("No credit activity yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "See full log" })).toBeNull();
+  });
+
+  test("leaves clock and time zone text out of a server render", () => {
+    const html = renderToString(
+      <BillingDataProvider data={SCENARIOS.creditLog()}>
+        <CreditLog locale={L} />
+      </BillingDataProvider>,
+    );
+    expect(html).toContain("Dashboard prompt");
+    expect(html).not.toContain("2:14 PM");
+    expect(html).not.toContain("Today");
+  });
+
+  test("fills in the times once a server render hydrates", async () => {
+    const tree = (
+      <BillingDataProvider data={SCENARIOS.creditLog()}>
+        <CreditLog locale={L} />
+      </BillingDataProvider>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(tree);
+    document.body.append(container);
+    expect(container.textContent).not.toContain("2:14 PM");
+    await act(async () => {
+      hydrateRoot(container, tree);
+    });
+    expect(container.textContent).toContain("Today, 2:14 PM");
+    container.remove();
   });
 
   test("shows the newest three, naming their one credit in the header", () => {
