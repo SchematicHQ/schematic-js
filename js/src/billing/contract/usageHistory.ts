@@ -9,6 +9,7 @@ import type {
   CompanyCreditUsageHistoryDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
@@ -18,6 +19,7 @@ export type {
   CompanyCreditUsageHistoryDayResponseData,
   CompanyCreditUsageHistoryEventResponseData,
   CompanyCreditUsageHistoryFeatureResponseData,
+  CompanyCreditUsageHistoryRecentDayResponseData,
   CompanyCreditUsageHistoryResponseData,
   CompanyFeatureUsageHistoryDayResponseData,
   CompanyFeatureUsageHistoryResponseData,
@@ -38,8 +40,12 @@ export { CreditEventType, UsageHistoryPeriod } from "../api/generated/models";
  *   balance without adding to it.
  * * `events` are the grants and zero-outs inside the window; transfers
  *   between grants are left out, as they leave the balance where it was.
- * * `external` — the ledger lives with the billing provider, and `days` is
- *   empty.
+ * * `recentDays` are the last seven UTC days through today whatever the
+ *   window, so a forecast reads a full week in a period's first days.
+ * * `firstActiveAt` is when the company was first granted the credit, live
+ *   or not; absent when it never was.
+ * * `external` — the ledger lives with the billing provider, and `days` and
+ *   `recentDays` are empty.
  */
 export type CreditUsageHistory = CompanyCreditUsageHistoryResponseData;
 
@@ -50,6 +56,9 @@ export type CreditUsageHistoryEvent =
 
 export type CreditUsageHistoryFeature =
   CompanyCreditUsageHistoryFeatureResponseData;
+
+export type CreditUsageHistoryRecentDay =
+  CompanyCreditUsageHistoryRecentDayResponseData;
 
 /**
  * One event-based feature's usage by UTC day, oldest first, through today.
