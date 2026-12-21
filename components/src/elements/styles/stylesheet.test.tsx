@@ -5,6 +5,7 @@ import {
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
+import { BalanceBadge } from "../BalanceBadge";
 import { Checkout } from "../Checkout";
 import { CreditBundles } from "../CreditBundles";
 import { CreditBurndown } from "../CreditBurndown";
@@ -20,6 +21,7 @@ import { PricingTable } from "../PricingTable";
 import { UnsubscribeButton } from "../UnsubscribeButton";
 import { UpcomingBill } from "../UpcomingBill";
 import { UsageControls } from "../UsageControls";
+import { Tooltip } from "../common";
 import {
   arrearsCreditBalance,
   cardPaymentMethod,
@@ -37,6 +39,7 @@ import {
   invoice,
   invoicePage,
   publicCatalogPlan,
+  spendPolicy,
 } from "../fixtures/builders";
 import {
   autoTopup,
@@ -69,7 +72,7 @@ import { SCHEMATIC_TOKENS, schematicStylesCss } from ".";
  * skipped.
  */
 const SHIPPED =
-  /schematic-(invoices|upcoming-bill|payment-methods|checkout|included-features|metered-features|credit-usage|credit-log|credit-bundles|credit-burndown|overage-limit|usage-controls|plan-manager|pricing-table|plan-card|badge|toggle|select|unsubscribe|meter|usage-by-user|tooltip|tiers|dialog|row|chip|small|card|header|status|skeleton|muted|error|link-button)/;
+  /schematic-(invoices|upcoming-bill|payment-methods|checkout|included-features|metered-features|credit-usage|credit-log|credit-bundles|credit-burndown|overage-limit|usage-controls|balance-badge|plan-manager|pricing-table|plan-card|badge|toggle|select|unsubscribe|meter|usage-by-user|tooltip|tiers|dialog|row|chip|small|card|header|status|skeleton|muted|error|link-button)/;
 
 /**
  * The pending fallback for an element that passes no skeleton of its own —
@@ -304,7 +307,7 @@ async function failedWrite() {
 }
 
 /** The dialog opened straight onto the form, whose place is held while it
- * loads. */
+ * loads: a copy, since the form replaces its skeleton once its chunk loads. */
 function adding() {
   const root = tree(
     <PaymentMethods locale="en-US" />,
@@ -313,7 +316,7 @@ function adding() {
   fireEvent.click(
     root.querySelector(".schematic-payment-methods__edit") as Element,
   );
-  return root;
+  return root.cloneNode(true) as HTMLElement;
 }
 
 /** The credit log opened in place, with another page to load. */
@@ -949,6 +952,33 @@ async function everyCard() {
     tree(<CreditBundles locale="en-US" />, {}, {
       catalog: { error: boom },
     } as never),
+    tree(<BalanceBadge locale="en-US" />, {
+      creditBalances: [creditBalance()],
+      spendPolicies: [],
+    }),
+    tree(<BalanceBadge href="/billing" locale="en-US" />, {
+      creditBalances: [creditBalance({ remaining: 0 })],
+      spendPolicies: [],
+    }),
+    tree(<BalanceBadge locale="en-US" onClick={() => {}} />, {
+      creditBalances: [creditBalance({ creditId: "bcr_ai" })],
+      spendPolicies: [
+        spendPolicy({ consumed: 44, scopeType: "company", windowAmount: 50 }),
+      ],
+    }),
+    tree(<BalanceBadge locale="en-US" />, {}),
+    tree(
+      <Tooltip align="start" autoPosition={false} label="About">
+        Details
+      </Tooltip>,
+      {},
+    ),
+    tree(
+      <Tooltip align="center" autoPosition={false} label="About">
+        Details
+      </Tooltip>,
+      {},
+    ),
     tree(<CreditLog locale="en-US" />, SCENARIOS.creditLog()),
     tree(<CreditLog locale="en-US" seeAllUrl="/log" />, SCENARIOS.creditLog()),
     tree(

@@ -8,6 +8,7 @@ import React, {
   useEffect,
   useId,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -93,6 +94,18 @@ export function useResolvedLocale(locale?: string): string {
 const subscribeToNothing = () => () => {};
 /** Server snapshot: the viewer's language is unknown until after hydration. */
 const noViewerLocale = (): undefined => undefined;
+
+/**
+ * False during a server render and its hydration, true after. Text that
+ * depends on the clock or the viewer's time zone waits for it, or the server
+ * and the browser render different times.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(subscribeToNothing, hydrated, notHydrated);
+}
+
+const hydrated = () => true;
+const notHydrated = () => false;
 
 /**
  * Resolves copy in order: the element's `strings`, the provider's `strings`,
@@ -316,32 +329,266 @@ export const StatusFrame: React.FC<{
   );
 };
 
-/**
- * An info glyph that shows `children` while hovered or focused. The trigger
- * is a button so a keyboard reaches it, and the content describes it so a
- * screen reader reads it on focus.
- */
-export const Tooltip: React.FC<{
+export type TooltipSide = "top" | "bottom";
+export type TooltipAlign = "start" | "center" | "end";
+
+export type TooltipProps = {
   children: React.ReactNode;
   className?: string;
-  /** The trigger's accessible name. */
-  label: string;
-}> = ({ children, className, label }) => {
+  /** The side the content prefers to open on. Default `"top"`. */
+  placement?: TooltipSide;
+  /**
+   * How the content prefers to line up with the trigger: its start or end
+   * edge in the text direction, or centred on it. Default `"end"`.
+   */
+  align?: TooltipAlign;
+  /**
+   * Flip to the other side or edge when the preferred one would leave the
+   * viewport. Default true.
+   */
+  autoPosition?: boolean;
+} & (
+  | {
+      /** The info glyph's accessible name. */
+      label: string;
+      trigger?: never;
+    }
+  | {
+      label?: never;
+      /**
+       * Renders the trigger in place of the info glyph. Spread the id on
+       * its `aria-describedby`; the trigger must be focusable.
+       */
+      trigger: (describedBy: string) => React.ReactNode;
+    }
+);
+
+/** Space kept between the content and the viewport edge, in px. */
+const TOOLTIP_MARGIN = 8;
+/** Matches the content's offset from the trigger in styles/tooltip.ts. */
+const TOOLTIP_GAP = 8;
+
+export interface TooltipBounds {
+  left?: number;
+  top?: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The side and edge that keep content of `size` inside `bounds`, keeping
+ * the preferred one when it fits and otherwise the one with more room.
+ */
+export function tooltipPosition(
+  rect: { top: number; bottom: number; left: number; right: number },
+  size: { width: number; height: number },
+  bounds: TooltipBounds,
+  preferred: { side: TooltipSide; align: TooltipAlign },
+  rtl = false,
+): { side: TooltipSide; align: TooltipAlign } {
+  const dx = bounds.left ?? 0;
+  const dy = bounds.top ?? 0;
+  const trigger = {
+    top: rect.top - dy,
+    bottom: rect.bottom - dy,
+    left: rect.left - dx,
+    right: rect.right - dx,
+  };
+  const room: Record<TooltipSide, number> = {
+    top: trigger.top - TOOLTIP_GAP - TOOLTIP_MARGIN,
+    bottom: bounds.height - trigger.bottom - TOOLTIP_GAP - TOOLTIP_MARGIN,
+  };
+  const startEdge = rtl ? trigger.right : trigger.left;
+  const endEdge = rtl ? trigger.left : trigger.right;
+  const spanFrom = (edge: number, towardEnd: boolean) =>
+    towardEnd !== rtl
+      ? bounds.width - TOOLTIP_MARGIN - edge
+      : edge - TOOLTIP_MARGIN;
+  const middle = (trigger.left + trigger.right) / 2;
+  const span: Record<TooltipAlign, number> = {
+    start: spanFrom(startEdge, true),
+    center:
+      2 *
+      Math.min(middle - TOOLTIP_MARGIN, bounds.width - TOOLTIP_MARGIN - middle),
+    end: spanFrom(endEdge, false),
+  };
+  const pick = <K extends string>(
+    rooms: Record<K, number>,
+    want: K,
+    other: K,
+    needed: number,
+  ): K => (rooms[want] >= needed || rooms[want] >= rooms[other] ? want : other);
+  return {
+    side: pick(
+      room,
+      preferred.side,
+      preferred.side === "top" ? "bottom" : "top",
+      size.height,
+    ),
+    align:
+      preferred.align === "center"
+        ? span.center >= size.width
+          ? "center"
+          : pick(span, "end", "start", size.width)
+        : pick(
+            span,
+            preferred.align,
+            preferred.align === "end" ? "start" : "end",
+            size.width,
+          ),
+  };
+}
+
+/**
+ * The part of the window `element` can paint in: an ancestor that clips its
+ * overflow cuts off a tooltip as surely as the window edge does.
+ */
+export function tooltipBounds(element: Element): Required<TooltipBounds> {
+  let left = 0;
+  let top = 0;
+  let right = window.innerWidth;
+  let bottom = window.innerHeight;
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    // Overflow set on <body> or <html> applies to the viewport, not their
+    // own box, which can be shorter than the window.
+    if (node === document.body || node === document.documentElement) {
+      continue;
+    }
+    const { overflowX, overflowY } = getComputedStyle(node);
+    if (overflowX === "visible" && overflowY === "visible") {
+      continue;
+    }
+    const box = node.getBoundingClientRect();
+    if (overflowX !== "visible") {
+      left = Math.max(left, box.left);
+      right = Math.min(right, box.right);
+    }
+    if (overflowY !== "visible") {
+      top = Math.max(top, box.top);
+      bottom = Math.min(bottom, box.bottom);
+    }
+  }
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  };
+}
+
+/**
+ * Shows `children` while the trigger is hovered or focused: an info glyph
+ * by default, or the caller's own element. The content describes the
+ * trigger, so a screen reader reads it on focus.
+ */
+export const Tooltip: React.FC<TooltipProps> = ({
+  align = "end",
+  autoPosition = true,
+  children,
+  className,
+  label,
+  placement = "top",
+  trigger,
+}) => {
   const id = useId();
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const contentRef = useRef<HTMLSpanElement>(null);
+  const [position, setPosition] = useState({
+    side: placement,
+    align,
+    for: `${placement}/${align}`,
+  });
+  const [dismissed, setDismissed] = useState(false);
+  const hovered = useRef(false);
+  const focused = useRef(false);
+
+  // Escape must close it however it opened, hover included, without moving
+  // focus. `:hover` also covers a pointer that sat still while it mounted.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const root = rootRef.current;
+      if (
+        event.key === "Escape" &&
+        root !== null &&
+        (hovered.current || focused.current || root.matches(":hover"))
+      ) {
+        setDismissed(true);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // Measured as it opens: the content is laid out while hidden, so its
+  // size is known before it shows.
+  const place = useCallback(() => {
+    setDismissed(false);
+    const root = rootRef.current;
+    const content = contentRef.current;
+    if (!autoPosition || root === null || content === null) {
+      return;
+    }
+    setPosition({
+      ...tooltipPosition(
+        root.getBoundingClientRect(),
+        { width: content.offsetWidth, height: content.offsetHeight },
+        tooltipBounds(root),
+        { side: placement, align },
+        getComputedStyle(root).direction === "rtl",
+      ),
+      for: `${placement}/${align}`,
+    });
+  }, [align, autoPosition, placement]);
+  const shown =
+    autoPosition && position.for === `${placement}/${align}`
+      ? position
+      : { side: placement, align };
+
   return (
-    <span className={cx("schematic-tooltip", className)}>
-      <button
-        aria-describedby={id}
-        aria-label={label}
-        className="schematic-tooltip__trigger"
-        type="button"
+    <span
+      className={cx("schematic-tooltip", className)}
+      data-align={shown.align}
+      data-placement={shown.side}
+      ref={rootRef}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focused.current = false;
+        }
+      }}
+      onFocus={() => {
+        focused.current = true;
+        place();
+      }}
+      onPointerEnter={() => {
+        hovered.current = true;
+        place();
+      }}
+      onPointerLeave={() => {
+        hovered.current = false;
+      }}
+    >
+      {trigger === undefined ? (
+        <button
+          aria-describedby={id}
+          aria-label={label}
+          className="schematic-tooltip__trigger"
+          type="button"
+        >
+          <i
+            aria-hidden="true"
+            className="schematic-icon schematic-icon--info-rounded"
+          />
+        </button>
+      ) : (
+        trigger(id)
+      )}
+      <span
+        className="schematic-tooltip__content"
+        id={id}
+        ref={contentRef}
+        role="tooltip"
+        style={dismissed ? { visibility: "hidden" } : undefined}
       >
-        <i
-          aria-hidden="true"
-          className="schematic-icon schematic-icon--info-rounded"
-        />
-      </button>
-      <span className="schematic-tooltip__content" id={id} role="tooltip">
         {children}
       </span>
     </span>

@@ -329,6 +329,34 @@ export type ElementStrings = {
   usageControlsSaveError: string;
   usageControlsDuplicateError: string;
   usageControlsRemoveError: string;
+  balanceBadgeLoading: string;
+  balanceBadgeAmount: string;
+  balanceBadgeResetsOn: string;
+  balanceBadgeResetsAt: string;
+  balanceBadgeUnlocksOn: string;
+  balanceBadgeUnlocksAt: string;
+  balanceBadgeOutOf: string;
+  balanceBadgeLimitReachedHourly: string;
+  balanceBadgeLimitReachedDaily: string;
+  balanceBadgeLimitReachedWeekly: string;
+  balanceBadgeLimitReachedMonthly: string;
+  balanceBadgeLeft: string;
+  balanceBadgeResetsExact: string;
+  balanceBadgeLimitUser: string;
+  balanceBadgeLimitCompany: string;
+  balanceBadgePeriodHourly: string;
+  balanceBadgePeriodDaily: string;
+  balanceBadgePeriodWeekly: string;
+  balanceBadgePeriodMonthly: string;
+  balanceBadgePerUse: string;
+  balanceBadgeExtraUsed: string;
+  balanceBadgeOverageReached: string;
+  balanceBadgeOverage: string;
+  balanceBadgeOverageNoLimit: string;
+  balanceBadgeLimitsError: string;
+  balanceBadgeMeterUsed: string;
+  balanceBadgeMeterLimit: string;
+  balanceBadgeMeterOverage: string;
 
   planManagerLoading: string;
   planManagerError: string;
@@ -972,6 +1000,37 @@ export const DEFAULT_STRINGS: ElementStrings & StringCatalog = {
   usageControlsDuplicateError:
     "There is already a limit for that period. Edit that one instead.",
   usageControlsRemoveError: "There was a problem removing this limit.",
+  balanceBadgeLoading: "Loading credit balance",
+  balanceBadgeAmount: "{{amount}} {{units}}",
+  balanceBadgeResetsOn: "Resets {{date}}",
+  balanceBadgeResetsAt: "Resets {{time}}",
+  balanceBadgeUnlocksOn: "Unlocks {{date}}",
+  balanceBadgeUnlocksAt: "Unlocks {{time}}",
+  balanceBadgeOutOf: "Out of {{units}}",
+  balanceBadgeLimitReachedHourly: "Hourly limit reached",
+  balanceBadgeLimitReachedDaily: "Daily limit reached",
+  balanceBadgeLimitReachedWeekly: "Weekly limit reached",
+  balanceBadgeLimitReachedMonthly: "Monthly limit reached",
+  balanceBadgeLeft: "{{remaining}} of {{total}} {{units}} left.",
+  balanceBadgeResetsExact: "Resets {{dateTime}}.",
+  balanceBadgeLimitUser:
+    "Your {{period}} limit: {{consumed}} of {{limit}} used.",
+  balanceBadgeLimitCompany:
+    "Your team's {{period}} limit: {{consumed}} of {{limit}} used.",
+  balanceBadgePeriodHourly: "hourly",
+  balanceBadgePeriodDaily: "daily",
+  balanceBadgePeriodWeekly: "weekly",
+  balanceBadgePeriodMonthly: "monthly",
+  balanceBadgePerUse: "Up to {{limit}} {{units}} per use.",
+  balanceBadgeExtraUsed: "{{amount}} extra {{units}} used",
+  balanceBadgeOverageReached: "Overage limit reached",
+  balanceBadgeOverage: "{{amount}} extra {{units}} used of {{limit}} allowed.",
+  balanceBadgeOverageNoLimit:
+    "{{amount}} extra {{units}} used, billed at the end of the period.",
+  balanceBadgeLimitsError: "Spend limits couldn't be loaded.",
+  balanceBadgeMeterUsed: "{{percent}}% used",
+  balanceBadgeMeterLimit: "{{percent}}% of the {{period}} limit used",
+  balanceBadgeMeterOverage: "{{percent}}% of the overage limit used",
 
   planManagerLoading: "Loading your plan",
   planManagerError: "There was a problem retrieving your plan.",

@@ -112,6 +112,7 @@ export {
   type UserUsage,
 } from "@schematichq/schematic-react";
 export {
+  BALANCE_BADGE_WARN_AT,
   BURNDOWN_SERIES_LIMIT,
   FORECAST_WINDOW_DAYS,
   OVERAGE_LIMIT_CEILING,
@@ -122,7 +123,9 @@ export {
   catalogPriceName,
   checkoutSelectionFor,
   checkoutSelections,
+  creditUnits,
   currentTier,
+  deriveBalanceBadge,
   deriveCheckout,
   deriveCreditBundles,
   deriveCreditBurndown,
@@ -147,15 +150,18 @@ export {
   formatMonthYear,
   formatNumber,
   formatPercent,
+  formatResetExact,
   formatShortDate,
   formatShortDateRange,
   httpStatus,
   initialCart,
   isTieredPrice,
+  isWithinDay,
   nextReset,
   overageLimitInputText,
   overageMoney,
   parseCredits,
+  pickBadgeCredit,
   planSteps,
   plural,
   pricePeriod,
@@ -171,6 +177,10 @@ export {
   type AutoTopupChoice,
   type AutoTopupLine,
   type AutoTopupRow,
+  type BalanceBadgeCap,
+  type BalanceBadgePeriod,
+  type BalanceBadgeTone,
+  type BalanceBadgeView,
   type BillLine,
   type BundleRow,
   type BurndownGroupBy,
@@ -205,6 +215,7 @@ export {
   type CreditLogWho,
   type CreditUsageRow,
   type CustomCreditAmountRow,
+  type DeriveBalanceBadgeOptions,
   type DeriveCheckoutInput,
   type DeriveCreditBundlesOptions,
   type DeriveCreditBurndownOptions,
@@ -311,6 +322,7 @@ export {
 } from "./checkout/launcher";
 export { CreditBundles, type CreditBundlesProps } from "./CreditBundles";
 export { CreditBurndown, type CreditBurndownProps } from "./CreditBurndown";
+export { BalanceBadge, type BalanceBadgeProps } from "./BalanceBadge";
 export { CreditLog, type CreditLogProps } from "./CreditLog";
 export { CreditUsage, type CreditUsageProps } from "./CreditUsage";
 export { UsageControls, type UsageControlsProps } from "./UsageControls";
@@ -342,9 +354,15 @@ export {
   Icon,
   Tooltip,
   billingResources,
+  tooltipBounds,
+  tooltipPosition,
   useResolvedLocale,
   useTranslator,
   type ElementProps,
   type HeadingLevel,
   type ReadsBillingResources,
+  type TooltipAlign,
+  type TooltipBounds,
+  type TooltipProps,
+  type TooltipSide,
 } from "./common";
