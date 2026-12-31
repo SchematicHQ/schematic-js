@@ -1,5 +1,6 @@
+import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
   EmbedContext,
@@ -75,5 +76,106 @@ describe("`PaymentMethodDetails` saving a new card", () => {
     await waitFor(() =>
       expect(updatePaymentMethod).toHaveBeenCalledWith("pm_ext_new", undefined),
     );
+  });
+});
+
+describe("`PaymentMethodDetails` confirming a payment on a saved card", () => {
+  const savedCard = {
+    id: "pm_saved",
+    externalId: "pm_ext_saved",
+    paymentMethodType: "card",
+    cardLast4: "0341",
+  };
+
+  const confirmCardPayment = vi.fn();
+  const callback = vi.fn();
+  const confirmPaymentIntentProps = { clientSecret: "pi_secret", callback };
+
+  beforeEach(() => {
+    confirmCardPayment.mockReset();
+    callback.mockReset();
+    vi.mocked(loadStripe).mockReset();
+    vi.mocked(loadStripe).mockResolvedValue({
+      confirmCardPayment,
+    } as unknown as Stripe);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  function renderSavedCard(
+    createSetupIntent = vi.fn(async () => ({
+      data: {
+        publishableKey: "pk_test",
+        schematicPublishableKey: "pk_test",
+        setupIntentClientSecret: "seti_secret",
+      },
+    })),
+  ) {
+    const context = {
+      ...initialContext,
+      data: {
+        company: {
+          defaultPaymentMethod: savedCard,
+          paymentMethods: [savedCard],
+        },
+      },
+      createSetupIntent,
+    } as unknown as EmbedContextProps;
+    const tree = (confirming: boolean) => (
+      <EmbedContext.Provider value={context}>
+        <PaymentMethodDetails
+          confirmPaymentIntentProps={
+            confirming ? confirmPaymentIntentProps : undefined
+          }
+        />
+      </EmbedContext.Provider>
+    );
+
+    const { rerender } = render(tree(false));
+    expect(createSetupIntent).not.toHaveBeenCalled();
+    rerender(tree(true));
+
+    return { createSetupIntent };
+  }
+
+  test("loads Stripe and confirms, without opening the card form", async () => {
+    confirmCardPayment.mockResolvedValue({ paymentIntent: { id: "pi_ok" } });
+    const { createSetupIntent } = renderSavedCard();
+
+    await waitFor(() => expect(callback).toHaveBeenCalledWith(true));
+    expect(confirmCardPayment).toHaveBeenCalledExactlyOnceWith("pi_secret");
+    expect(createSetupIntent).toHaveBeenCalledOnce();
+    expect(screen.queryByText("fake save")).toBeNull();
+  });
+
+  test("reports a declined card", async () => {
+    confirmCardPayment.mockResolvedValue({
+      error: { message: "Your card was declined." },
+    });
+    renderSavedCard();
+
+    await waitFor(() =>
+      expect(callback).toHaveBeenCalledExactlyOnceWith(
+        false,
+        "Your card was declined.",
+      ),
+    );
+  });
+
+  test("reports a failure when Stripe does not load", async () => {
+    vi.mocked(loadStripe).mockRejectedValue(new Error("blocked"));
+    renderSavedCard();
+
+    await waitFor(() =>
+      expect(callback).toHaveBeenCalledExactlyOnceWith(false),
+    );
+  });
+
+  test("reports a failure when the setup intent cannot be created", async () => {
+    renderSavedCard(vi.fn().mockRejectedValue(new Error("offline")));
+
+    await waitFor(() =>
+      expect(callback).toHaveBeenCalledExactlyOnceWith(false),
+    );
+    expect(loadStripe).not.toHaveBeenCalled();
   });
 });

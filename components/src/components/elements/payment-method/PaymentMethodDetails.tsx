@@ -191,20 +191,22 @@ export const PaymentMethodDetails = ({
 
     const stripePromise = loadStripe(publishableKey, stripeOptions);
 
+    const handleLoadFailure = () => {
+      setError(t("Unable to load payment form."));
+      setShowPaymentForm(false);
+      confirmPaymentIntentProps?.callback(false);
+    };
+
     stripePromise
       .then((instance) => {
         if (!instance) {
-          setError(t("Unable to load payment form."));
-          setShowPaymentForm(false);
+          handleLoadFailure();
           return;
         }
         setStripe(stripePromise);
       })
-      .catch(() => {
-        setError(t("Unable to load payment form."));
-        setShowPaymentForm(false);
-      });
-  }, [t, stripe, setupIntent, locale]);
+      .catch(handleLoadFailure);
+  }, [t, stripe, setupIntent, locale, confirmPaymentIntentProps]);
 
   const initializePaymentMethod = useCallback(() => {
     const pending = createSetupIntent() ?? Promise.resolve(undefined);
@@ -286,6 +288,38 @@ export const PaymentMethodDetails = ({
     showPaymentForm,
     initializePaymentMethod,
   ]);
+
+  // Paying with a saved card never opens the card form, so Stripe may not be
+  // loaded when the payment needs confirming. The setup intent names the
+  // account to load it for.
+  useEffect(() => {
+    if (!confirmPaymentIntentProps || setupIntent) {
+      return;
+    }
+
+    let ignore = false;
+
+    (createSetupIntent() ?? Promise.resolve(undefined))
+      .then((response) => {
+        if (ignore) {
+          return;
+        }
+        if (!response) {
+          confirmPaymentIntentProps.callback(false);
+          return;
+        }
+        setSetupIntent(response.data);
+      })
+      .catch(() => {
+        if (!ignore) {
+          confirmPaymentIntentProps.callback(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [confirmPaymentIntentProps, setupIntent, createSetupIntent]);
 
   return (
     <Flex
