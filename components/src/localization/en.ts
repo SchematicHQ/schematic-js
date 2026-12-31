@@ -281,7 +281,7 @@ const en = {
   "credit composition company grant": "{{amount}} company grant",
   "Renews on the day": "Renews on the {{day}}.",
   "Adding licenses grants more credits today":
-    "Adding {{added}} {{licenseName}} grants {{credits}} more {{creditName}} today, prorated.",
+    "Adding {{added}} {{licenseName}} grants {{credits}} more {{creditName}} today.",
   "Your full credits renew on the day":
     "Your full {{total}} {{creditName}} renew {{cadence}} on the {{day}}.",
   "Your credit grant increases on the day":
