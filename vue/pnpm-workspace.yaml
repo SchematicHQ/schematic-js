@@ -19,13 +19,14 @@ overrides:
   minimatch: ">=11.0.25"
   "minimatch@>=10.0.0 <11.0.25": ^11.0.25
   "cross-spawn@>=7.0.0 <7.1.1": ^7.1.1
-  "glob@>=9.0.0 <14.0.2": ^14.0.2
+  "glob@>=9.0.0 <15.0.14": ^15.0.14
   # `<parent>><child>` scopes an override to one parent.
-  "@eslint/eslintrc>js-yaml": 4.3.2
-  "@istanbuljs/load-nyc-config>js-yaml": 3.15.2
+  "@eslint/eslintrc>js-yaml": 4.3.3
+  "@istanbuljs/load-nyc-config>js-yaml": 3.15.3
   source-map-js: ^1.2.2
   postcss-selector-parser: ~7.1.8
   fast-uri: ^3.1.9
+  "ws@>=8.0.0 <8.23.4": ^8.23.4
 
 allowBuilds:
   # Denied: its postinstall overwrites bin/esbuild with the platform binary,
