@@ -131,7 +131,7 @@ describe("per-license credits", () => {
     ).toBeInTheDocument();
   });
 
-  it("explains the prorated credit delta when increasing the quantity on the current plan", () => {
+  it("explains the credit delta when increasing the quantity on the current plan", () => {
     render(
       <Quantity
         isLoading={false}
@@ -143,9 +143,7 @@ describe("per-license credits", () => {
     );
 
     expect(
-      screen.getByText(
-        "Adding 2 User Seats grants 200 more Credits today, prorated.",
-      ),
+      screen.getByText("Adding 2 User Seats grants 200 more Credits today."),
     ).toBeInTheDocument();
   });
 
