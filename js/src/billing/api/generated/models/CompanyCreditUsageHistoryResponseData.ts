@@ -27,6 +27,13 @@ import {
   CompanyCreditUsageHistoryEventResponseDataToJSON,
   CompanyCreditUsageHistoryEventResponseDataToJSONTyped,
 } from "./CompanyCreditUsageHistoryEventResponseData";
+import type { CompanyCreditUsageHistoryRecentDayResponseData } from "./CompanyCreditUsageHistoryRecentDayResponseData";
+import {
+  CompanyCreditUsageHistoryRecentDayResponseDataFromJSON,
+  CompanyCreditUsageHistoryRecentDayResponseDataFromJSONTyped,
+  CompanyCreditUsageHistoryRecentDayResponseDataToJSON,
+  CompanyCreditUsageHistoryRecentDayResponseDataToJSONTyped,
+} from "./CompanyCreditUsageHistoryRecentDayResponseData";
 
 /**
  *
@@ -59,17 +66,29 @@ export interface CompanyCreditUsageHistoryResponseData {
    */
   events: Array<CompanyCreditUsageHistoryEventResponseData>;
   /**
-   * The credit's ledger lives with an external billing provider, so there is no history to chart and days is empty.
+   * The credit's ledger lives with an external billing provider, so there is no history to chart and days and recent_days are empty.
    * @type {boolean}
    * @memberof CompanyCreditUsageHistoryResponseData
    */
   external: boolean;
+  /**
+   * When the company was first granted the credit, whether or not that grant is still live; null when it never was.
+   * @type {Date}
+   * @memberof CompanyCreditUsageHistoryResponseData
+   */
+  firstActiveAt?: Date | null;
   /**
    * The balance at the start of the first day.
    * @type {number}
    * @memberof CompanyCreditUsageHistoryResponseData
    */
   openingBalance: number;
+  /**
+   * The last seven UTC days through today, oldest first, whatever the window, so a forecast reads a full week in a period's first days. Empty for an external credit.
+   * @type {Array<CompanyCreditUsageHistoryRecentDayResponseData>}
+   * @memberof CompanyCreditUsageHistoryResponseData
+   */
+  recentDays: Array<CompanyCreditUsageHistoryRecentDayResponseData>;
   /**
    * The earliest refresh among the credit's live grants that renew; null when none renews.
    * @type {Date}
@@ -96,6 +115,8 @@ export function instanceOfCompanyCreditUsageHistoryResponseData(
   if (!("events" in value) || value["events"] === undefined) return false;
   if (!("external" in value) || value["external"] === undefined) return false;
   if (!("openingBalance" in value) || value["openingBalance"] === undefined)
+    return false;
+  if (!("recentDays" in value) || value["recentDays"] === undefined)
     return false;
   if (!("startTime" in value) || value["startTime"] === undefined) return false;
   return true;
@@ -124,7 +145,14 @@ export function CompanyCreditUsageHistoryResponseDataFromJSONTyped(
       CompanyCreditUsageHistoryEventResponseDataFromJSON,
     ),
     external: json["external"],
+    firstActiveAt:
+      json["first_active_at"] == null
+        ? undefined
+        : new Date(json["first_active_at"]),
     openingBalance: json["opening_balance"],
+    recentDays: (json["recent_days"] as Array<any>).map(
+      CompanyCreditUsageHistoryRecentDayResponseDataFromJSON,
+    ),
     resetsAt:
       json["resets_at"] == null ? undefined : new Date(json["resets_at"]),
     startTime: new Date(json["start_time"]),
@@ -155,7 +183,14 @@ export function CompanyCreditUsageHistoryResponseDataToJSONTyped(
       CompanyCreditUsageHistoryEventResponseDataToJSON,
     ),
     external: value["external"],
+    first_active_at:
+      value["firstActiveAt"] == null
+        ? undefined
+        : (value["firstActiveAt"] as any).toISOString(),
     opening_balance: value["openingBalance"],
+    recent_days: (value["recentDays"] as Array<any>).map(
+      CompanyCreditUsageHistoryRecentDayResponseDataToJSON,
+    ),
     resets_at:
       value["resetsAt"] == null
         ? undefined

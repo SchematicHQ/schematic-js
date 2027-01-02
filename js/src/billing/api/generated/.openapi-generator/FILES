@@ -74,6 +74,7 @@ models/CompanyCreditOverdraftResponseData.ts
 models/CompanyCreditUsageHistoryDayResponseData.ts
 models/CompanyCreditUsageHistoryEventResponseData.ts
 models/CompanyCreditUsageHistoryFeatureResponseData.ts
+models/CompanyCreditUsageHistoryRecentDayResponseData.ts
 models/CompanyCreditUsageHistoryResponseData.ts
 models/CompanyCreditUserUsageResponseData.ts
 models/CompanyCreditUserUsageRowResponseData.ts

@@ -71,6 +71,7 @@ export * from "./CompanyCreditOverdraftResponseData";
 export * from "./CompanyCreditUsageHistoryDayResponseData";
 export * from "./CompanyCreditUsageHistoryEventResponseData";
 export * from "./CompanyCreditUsageHistoryFeatureResponseData";
+export * from "./CompanyCreditUsageHistoryRecentDayResponseData";
 export * from "./CompanyCreditUsageHistoryResponseData";
 export * from "./CompanyCreditUserUsageResponseData";
 export * from "./CompanyCreditUserUsageRowResponseData";
