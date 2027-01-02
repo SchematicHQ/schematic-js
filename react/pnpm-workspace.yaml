@@ -22,6 +22,7 @@ overrides:
   fast-uri: ^3.1.9
   source-map-js: ^1.2.2
   vite: ^8.2.6
+  "ws@>=8.0.0 <8.23.4": ^8.23.4
 
 allowBuilds:
   # Denied: its postinstall overwrites bin/esbuild with the platform binary,
